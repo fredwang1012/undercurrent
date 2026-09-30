@@ -1,0 +1,16 @@
+[project]
+name = "undercurrent"
+version = "0.1.0"
+description = "Market drivers and foundation model forecasting for commodity prices"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]

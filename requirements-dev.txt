@@ -1,0 +1,5 @@
+# Lightweight tooling only. CI installs just this file (no torch).
+ruff
+pytest
+pre-commit
+nbstripout

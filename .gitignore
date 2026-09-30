@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Data: re-pullable from public sources, so contents are not committed
+data/*
+!data/README.md
+!data/raw/
+!data/interim/
+!data/processed/
+data/raw/*
+data/interim/*
+data/processed/*
+!data/raw/.gitkeep
+!data/interim/.gitkeep
+!data/processed/.gitkeep
+
+# Model weights and caches
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+.cache/
+huggingface/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
