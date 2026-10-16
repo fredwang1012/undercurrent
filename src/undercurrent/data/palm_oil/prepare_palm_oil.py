@@ -26,12 +26,12 @@ from __future__ import annotations
 
 import pandas as pd
 
-from undercurrent.data.schema import write_interim
+from undercurrent.data.schema import write_clean
 from undercurrent.paths import DATA_DIR
 
 SERIES_ID = "palm_oil"
 RAW_PATH = DATA_DIR / "raw" / "palm_oil" / "mpob_cpo_daily.parquet"
-OUT_PATH = DATA_DIR / "interim" / f"{SERIES_ID}.parquet"
+OUT_PATH = DATA_DIR / "clean" / f"{SERIES_ID}.parquet"
 
 
 def next_working_day(dates: pd.Series) -> pd.Series:
@@ -41,7 +41,7 @@ def next_working_day(dates: pd.Series) -> pd.Series:
 
 
 def main() -> None:
-    """Write ``data/interim/palm_oil.parquet``."""
+    """Write ``data/clean/palm_oil.parquet``."""
     raw = pd.read_parquet(RAW_PATH).sort_values("date").reset_index(drop=True)
     frame = pd.DataFrame(
         {
@@ -51,7 +51,7 @@ def main() -> None:
             "release_date": next_working_day(raw["date"]),
         }
     )
-    out = write_interim(frame, OUT_PATH)
+    out = write_clean(frame, OUT_PATH)
     lag = (out.release_date - out.observation_date).dt.days
     print(
         f"Wrote {len(out)} rows to {OUT_PATH}  "

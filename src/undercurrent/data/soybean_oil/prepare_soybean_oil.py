@@ -23,12 +23,12 @@ from __future__ import annotations
 
 import pandas as pd
 
-from undercurrent.data.schema import write_interim
+from undercurrent.data.schema import write_clean
 from undercurrent.paths import DATA_DIR
 
 SERIES_ID = "soybean_oil"
 RAW_PATH = DATA_DIR / "raw" / "soybean_oil" / "soybean_oil.csv"
-OUT_PATH = DATA_DIR / "interim" / f"{SERIES_ID}.parquet"
+OUT_PATH = DATA_DIR / "clean" / f"{SERIES_ID}.parquet"
 
 PRICE_COLUMN = "Soybean Oil_Price (cents/lb)"
 
@@ -51,8 +51,8 @@ def load_card(path=RAW_PATH) -> pd.DataFrame:
 
 
 def main() -> None:
-    """Write ``data/interim/soybean_oil.parquet``."""
-    out = write_interim(load_card(), OUT_PATH)
+    """Write ``data/clean/soybean_oil.parquet``."""
+    out = write_clean(load_card(), OUT_PATH)
     print(
         f"Wrote {len(out)} rows to {OUT_PATH}  "
         f"({out.observation_date.min().date()} -> {out.observation_date.max().date()})"

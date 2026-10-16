@@ -1,7 +1,8 @@
 """Run a backtest experiment from a YAML config.
 
-Writes the per-origin forecast table to ``data/processed/forecasts/<run_name>.parquet``
-and the score summary plus run metadata to ``reports/<run_name>/``.
+Writes everything for one run to ``results/<run_name>/``: the per-origin
+forecast table (``forecasts.parquet``), the score summary (``summary.csv``)
+and the run metadata (``run_meta.json``).
 
 Usage
 -----
@@ -27,7 +28,7 @@ from undercurrent.backtest.metrics import score, summarize
 from undercurrent.backtest.runner import make_origins, run_backtest
 from undercurrent.data.weekly import load_registry, load_weekly
 from undercurrent.models import build_model
-from undercurrent.paths import DATA_DIR, REPO_ROOT
+from undercurrent.paths import REPO_ROOT, RESULTS_DIR
 
 
 def quantile_grid(spec: dict[str, float]) -> np.ndarray:
@@ -104,26 +105,23 @@ def main() -> None:
     scored = run(config)
     summary = summarize(scored)
 
-    forecast_path = DATA_DIR / "processed" / "forecasts" / f"{run_name}.parquet"
-    forecast_path.parent.mkdir(parents=True, exist_ok=True)
-    scored.to_parquet(forecast_path, index=False)
-
-    report_dir = REPO_ROOT / "reports" / run_name
-    report_dir.mkdir(parents=True, exist_ok=True)
-    summary.to_csv(report_dir / "summary.csv", index=False)
+    out_dir = RESULTS_DIR / run_name
+    out_dir.mkdir(parents=True, exist_ok=True)
+    scored.to_parquet(out_dir / "forecasts.parquet", index=False)
+    summary.to_csv(out_dir / "summary.csv", index=False)
     meta = {
         "run_name": run_name,
         "run_at": datetime.now(tz=timezone.utc).isoformat(timespec="seconds"),
         "git_commit": git_commit(),
         "config": config,
     }
-    (report_dir / "run_meta.json").write_text(
+    (out_dir / "run_meta.json").write_text(
         json.dumps(meta, indent=2, default=str) + "\n", encoding="utf-8"
     )
 
     with pd.option_context("display.width", 140, "display.float_format", "{:.4f}".format):
         print(f"\n{summary.to_string(index=False)}")
-    print(f"\nForecasts: {forecast_path}\nSummary:   {report_dir / 'summary.csv'}")
+    print(f"\nResults: {out_dir}")
 
 
 if __name__ == "__main__":

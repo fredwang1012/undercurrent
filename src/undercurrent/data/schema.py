@@ -1,6 +1,6 @@
 """The data contract every series must meet before any model sees it.
 
-Each data owner writes one tidy table per series to ``data/interim/<series_id>.parquet``,
+Each data owner writes one tidy table per series to ``data/clean/<series_id>.parquet``,
 at the series' native frequency (daily, weekly, monthly):
 
 ==================  ==========================================================
@@ -85,7 +85,7 @@ def validate(frame: pd.DataFrame, *, positive: bool = True) -> pd.DataFrame:
     return out.sort_values(["series_id", "observation_date"]).reset_index(drop=True)
 
 
-def write_interim(frame: pd.DataFrame, path: Path, *, positive: bool = True) -> pd.DataFrame:
+def write_clean(frame: pd.DataFrame, path: Path, *, positive: bool = True) -> pd.DataFrame:
     """Validate a series table and write it as parquet."""
     out = validate(frame, positive=positive)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -93,6 +93,6 @@ def write_interim(frame: pd.DataFrame, path: Path, *, positive: bool = True) -> 
     return out
 
 
-def read_interim(path: Path, *, positive: bool = True) -> pd.DataFrame:
+def read_clean(path: Path, *, positive: bool = True) -> pd.DataFrame:
     """Read a series table and validate it on the way in."""
     return validate(pd.read_parquet(path), positive=positive)

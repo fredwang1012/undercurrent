@@ -20,7 +20,7 @@ from typing import Any, Literal
 import pandas as pd
 import yaml
 
-from undercurrent.data.schema import read_interim
+from undercurrent.data.schema import read_clean
 from undercurrent.paths import CONFIG_DIR, REPO_ROOT
 
 #: Weeks end on Friday. Origins, targets and drivers all use this calendar.
@@ -117,7 +117,7 @@ def load_weekly(
     """
     registry = registry or load_registry()
     spec = registry[series_id]
-    frame = read_interim(REPO_ROOT / spec["path"], positive=spec.get("positive", True))
+    frame = read_clean(REPO_ROOT / spec["path"], positive=spec.get("positive", True))
     frame = frame[frame["series_id"] == series_id]
     if frame.empty:
         raise ValueError(f"{spec['path']} has no rows for series_id={series_id!r}")
