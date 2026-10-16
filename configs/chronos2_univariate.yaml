@@ -1,0 +1,32 @@
+# M1: Chronos-2 univariate, with M0 random walk as the reference.
+# Run: python -m undercurrent.backtest.run --config configs/chronos2_univariate.yaml
+
+run_name: chronos2_univariate
+
+targets: [soybean_oil, palm_oil]   # ids from configs/series.yaml
+
+horizon: 4                    # weeks; y = log P[t+4] - log P[t]
+
+origins:
+  start: 2016-01-01           # anchor Friday; every series uses the same origin dates
+  end: null                   # null = last week available for all targets
+  step_weeks: 4               # non-overlapping origins
+
+warmup_origins: 26            # forecast but not scored (design doc, Section 4)
+
+quantile_levels: {start: 0.01, stop: 0.99, step: 0.01}
+
+models:
+  - type: random_walk
+    name: m0_random_walk
+
+  - type: chronos2
+    name: m1_chronos2
+    model_id: amazon/chronos-2
+    # Pinned HF commit. Weights were added 2025-10-30 (95a9710) and unchanged since;
+    # later commits are docs only. Post-release (contamination-free) origins: after 2025-10-30.
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda
+    batch_size: 64
+    context_length: null      # full history
+    log_input: false

@@ -18,16 +18,15 @@ Usage
 -----
 ::
 
-    uv run python scripts/fetch_mpob_exports.py
-    uv run python scripts/fetch_mpob_exports.py --refresh
-    uv run python scripts/fetch_mpob_exports.py --start-year 2014
+    python -m undercurrent.data.palm_oil_exports.fetch_mpob_exports
+    python -m undercurrent.data.palm_oil_exports.fetch_mpob_exports --refresh
+    python -m undercurrent.data.palm_oil_exports.fetch_mpob_exports --start-year 2014
 """
 
 from __future__ import annotations
 
 import argparse
 import re
-import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -35,11 +34,9 @@ import pandas as pd
 import requests
 from bs4 import BeautifulSoup
 
+from undercurrent.paths import DATA_DIR
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT))
-
-DEFAULT_CACHE_DIR = REPO_ROOT / "data" / "mpob"
+DEFAULT_CACHE_DIR = DATA_DIR / "mpob"
 
 MPOB_REPORT_URL = "https://bepi.mpob.gov.my/stat/web_report1.php"
 MPOB_REFERER = "https://bepi.mpob.gov.my/"

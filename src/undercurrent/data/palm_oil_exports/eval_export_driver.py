@@ -16,22 +16,21 @@ Usage
 -----
 ::
 
-    .venv/bin/python scripts/eval_export_driver.py
-    .venv-arm/bin/python scripts/eval_export_driver.py --chronos
+    python -m undercurrent.data.palm_oil_exports.eval_export_driver
+    python -m undercurrent.data.palm_oil_exports.eval_export_driver --chronos
 """
 
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from undercurrent.paths import DATA_DIR
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-PRICE_PATH = REPO_ROOT / "data" / "mpob" / "cpo_daily.parquet"
-EXPORT_PATH = REPO_ROOT / "data" / "mpob" / "palm_oil_exports_monthly.parquet"
+PRICE_PATH = DATA_DIR / "mpob" / "cpo_daily.parquet"
+EXPORT_PATH = DATA_DIR / "mpob" / "palm_oil_exports_monthly.parquet"
 
 ORIGIN_START = pd.Timestamp("2016-01-01")
 ORIGIN_END = pd.Timestamp("2026-09-25")
