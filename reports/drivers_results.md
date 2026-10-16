@@ -14,6 +14,39 @@ Soybean oil runs S1-S4 are **not run**: the weekly Iowa soybean oil target from 
 - **Negative controls:** the block-permuted drivers score -6.7% vs M1 (ref better); no control shows a gain.
 - **Calibration:** 90% coverage for M1 0.85, P3 0.87; 80% coverage 0.72 and 0.75. All models are overconfident.
 
+## Comparison with the 2026-10-15 results (M0, M1, M2-Brent)
+
+Source: `reports/teammate_results_2026-10-15.md`.
+
+Our pipeline was rebuilt from scratch (the teammate's code is not in this repo), so level differences of a few 0.0001 CRPS are expected from the M0 spread definition and data pulls. Soybean oil is not reproduced: its target is unavailable.
+
+|    | commodity   | model   |   teammate CRPS |   ours CRPS |   teammate cov80 |   ours cov80 |   teammate cov90 |   ours cov90 |   CRPS diff (ours - teammate) |
+|---:|:------------|:--------|----------------:|------------:|-----------------:|-------------:|-----------------:|-------------:|------------------------------:|
+|  0 | palm        | M0      |          0.0447 |      0.0445 |           0.7700 |       0.7807 |           0.8900 |       0.8860 |                       -0.0002 |
+|  1 | palm        | M1      |          0.0447 |      0.0448 |           0.7000 |       0.7193 |           0.8400 |       0.8509 |                        0.0001 |
+|  2 | palm        | M2      |          0.0442 |      0.0445 |           0.7400 |       0.7368 |           0.8500 |       0.8596 |                        0.0003 |
+|  3 | soybean     | M0      |          0.0450 |    nan      |           0.7200 |     nan      |           0.8500 |     nan      |                      nan      |
+|  4 | soybean     | M1      |          0.0446 |    nan      |           0.7000 |     nan      |           0.8000 |     nan      |                      nan      |
+|  5 | soybean     | M2      |          0.0454 |    nan      |           0.7300 |     nan      |           0.8300 |     nan      |                      nan      |
+
+Relative changes, same convention as the teammate ("A vs B", positive = A better; CI on the raw CRPS difference):
+
+|    | comparison    |   teammate rel % | teammate CI       |   ours rel % | ours CI            |
+|---:|:--------------|-----------------:|:------------------|-------------:|:-------------------|
+|  0 | palm M1 vs M0 |          -0.1000 | [-0.0018, 0.0015] |      -0.7664 | [-0.0022, +0.0012] |
+|  1 | palm M2 vs M1 |           1.2000 | [-0.0009, 0.002]  |       0.5701 | [-0.0011, +0.0017] |
+
+| # | Teammate finding (2026-10-15) | Palm, ours | Agrees |
+|---|---|---|---|
+| 1 | Chronos-2 univariate is about a random walk | M1 vs M0 -0.77%, CI [-0.0022, +0.0012] includes 0 | yes |
+| 2 | Chronos-2 is overconfident; top PIT decile about 2x expected | M1 90% coverage 0.85; top decile 1.8x expected | yes |
+| 3 | Brent changes little (median shift under 1 pp) | mean median shift 0.90 pp; M2 vs M1 +0.57%, CI includes 0 | yes |
+| 4 | Chronos beats M0 in calm 2018-19, not in volatile 2020-22 | calm M1 0.0342 vs M0 0.0373; volatile M1 0.0680 vs M0 0.0646; 2022 origin 9.3x the mean CRPS (teammate: about 10x) | yes |
+| 5 | Post-release sample is small (11 origins after 2025-10-30) | 11 scored origins after 2025-10-30, 12 after 2025-10-20 | yes |
+
+Both sets of intervals include 0 everywhere, so the conclusion is unchanged: no detectable difference at this power.
+
+
 ## Summary by run
 
 | run               |        n |   crps |   cov80 |   cov90 |   pit_top_decile |

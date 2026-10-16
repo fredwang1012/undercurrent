@@ -1,0 +1,24 @@
+# Numbers copied from reports/teammate_results_2026-10-15.md (M0/M1/M2-Brent, 114 scored origins).
+# Used only by scripts/report_drivers.py to compare our rebuilt palm baselines with theirs.
+# relative change: positive = the first model is better; ci is on the raw CRPS difference.
+crps:
+  palm: {M0: 0.0447, M1: 0.0447, M2: 0.0442}
+  soybean: {M0: 0.0450, M1: 0.0446, M2: 0.0454}
+cover_80:
+  palm: {M0: 0.77, M1: 0.70, M2: 0.74}
+  soybean: {M0: 0.72, M1: 0.70, M2: 0.73}
+cover_90:
+  palm: {M0: 0.89, M1: 0.84, M2: 0.85}
+  soybean: {M0: 0.85, M1: 0.80, M2: 0.83}
+relative_change:
+  palm:
+    M1_vs_M0: {rel_pct: -0.1, ci: [-0.0018, 0.0015]}
+    M2_vs_M1: {rel_pct: 1.2, ci: [-0.0009, 0.0020]}
+  soybean:
+    M1_vs_M0: {rel_pct: 1.0, ci: [-0.0018, 0.0030]}
+    M2_vs_M1: {rel_pct: -1.9, ci: [-0.0023, 0.0003]}
+  both:
+    M1_vs_M0: {rel_pct: 0.5, ci: [-0.0014, 0.0015]}
+    M2_vs_M1: {rel_pct: -0.3, ci: [-0.0010, 0.0008]}
+post_release_origins: 11   # after 2025-10-30
+palm_2022_origin_crps_multiple: 10   # "about 10x the average"

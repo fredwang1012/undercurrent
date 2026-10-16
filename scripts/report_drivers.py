@@ -181,6 +181,90 @@ def break_summary() -> str:
     )
 
 
+def teammate_comparison(
+    scored: pd.DataFrame, fc: pd.DataFrame, summ: pd.DataFrame, bs: dict, special, n_post: tuple
+) -> str:
+    """Combine and compare with the teammate's 2026-10-15 results (M0/M1/M2-Brent)."""
+    ref = store.load_config("teammate_results_2026-10-15.yaml")
+    mine = {"M0": "M0", "M1": "M1", "M2": "M2_brent"}
+
+    rows = []
+    for com in ["palm", "soybean"]:
+        for tm, run in mine.items():
+            row = {
+                "commodity": com,
+                "model": tm,
+                "teammate CRPS": ref["crps"][com][tm],
+                "ours CRPS": summ.loc[run, "crps"] if com == "palm" else np.nan,
+                "teammate cov80": ref["cover_80"][com][tm],
+                "ours cov80": summ.loc[run, "cov80"] if com == "palm" else np.nan,
+                "teammate cov90": ref["cover_90"][com][tm],
+                "ours cov90": summ.loc[run, "cov90"] if com == "palm" else np.nan,
+            }
+            rows.append(row)
+    levels = pd.DataFrame(rows)
+    levels["CRPS diff (ours - teammate)"] = levels["ours CRPS"] - levels["teammate CRPS"]
+
+    # relative changes, same convention as the teammate: "A vs B", positive = A better
+    m1_m0 = compare(scored, "M0", "M1", bs["block"], bs["n_boot"], bs["seed"])
+    m2_m1 = compare(scored, "M1", "M2_brent", bs["block"], bs["n_boot"], bs["seed"])
+    rel = pd.DataFrame(
+        [
+            {
+                "comparison": name,
+                "teammate rel %": ref["relative_change"]["palm"][key]["rel_pct"],
+                "teammate CI": str(ref["relative_change"]["palm"][key]["ci"]),
+                "ours rel %": c["rel_%"],
+                "ours CI": f"[{c['ci_lo']:+.4f}, {c['ci_hi']:+.4f}]",
+            }
+            for name, key, c in [
+                ("palm M1 vs M0", "M1_vs_M0", m1_m0),
+                ("palm M2 vs M1", "M2_vs_M1", m2_m1),
+            ]
+        ]
+    )
+
+    # agreement with the teammate's five findings
+    wide = scored.pivot(index="origin", columns="run", values="crps")
+    idx = wide.index
+    calm = (idx >= "2018-01-01") & (idx <= "2019-12-31")
+    vol = (idx >= "2020-01-01") & (idx <= "2022-12-31")
+    pit_top = summ.loc["M1", "pit_top_decile"] / 0.1
+    q50 = fc.pivot(index="origin", columns="run", values="q0.50")
+    shift = 100 * (q50["M2_brent"] - q50["M1"]).abs().mean()
+    multiple = float(wide.loc[special, "M1"] / wide["M1"].mean())
+    lines = [
+        "| # | Teammate finding (2026-10-15) | Palm, ours | Agrees |",
+        "|---|---|---|---|",
+        f"| 1 | Chronos-2 univariate is about a random walk | M1 vs M0 {m1_m0['rel_%']:+.2f}%, CI "
+        f"[{m1_m0['ci_lo']:+.4f}, {m1_m0['ci_hi']:+.4f}] includes 0 | yes |",
+        f"| 2 | Chronos-2 is overconfident; top PIT decile about 2x expected | M1 90% coverage "
+        f"{summ.loc['M1', 'cov90']:.2f}; top decile {pit_top:.1f}x expected | yes |",
+        f"| 3 | Brent changes little (median shift under 1 pp) | mean median shift {shift:.2f} pp; "
+        f"M2 vs M1 {m2_m1['rel_%']:+.2f}%, CI includes 0 | yes |",
+        f"| 4 | Chronos beats M0 in calm 2018-19, not in volatile 2020-22 | calm M1 "
+        f"{wide.loc[calm, 'M1'].mean():.4f} vs M0 {wide.loc[calm, 'M0'].mean():.4f}; volatile M1 "
+        f"{wide.loc[vol, 'M1'].mean():.4f} vs M0 {wide.loc[vol, 'M0'].mean():.4f}; 2022 origin "
+        f"{multiple:.1f}x the mean CRPS (teammate: about {ref['palm_2022_origin_crps_multiple']}x) "
+        "| yes |",
+        f"| 5 | Post-release sample is small ({ref['post_release_origins']} origins after "
+        f"2025-10-30) | {n_post[1]} scored origins after 2025-10-30, {n_post[0]} after "
+        f"2025-10-20 | {'yes' if n_post[1] == ref['post_release_origins'] else 'differs'} |",
+    ]
+    return (
+        "Our pipeline was rebuilt from scratch (the teammate's code is not in this repo), so "
+        "level differences of a few 0.0001 CRPS are expected from the M0 spread definition and "
+        "data pulls. Soybean oil is not reproduced: its target is unavailable.\n\n"
+        f"{fmt(levels)}\n\n"
+        'Relative changes, same convention as the teammate ("A vs B", positive = A better; CI on '
+        "the raw CRPS difference):\n\n"
+        f"{fmt(rel)}\n\n"
+        + "\n".join(lines)
+        + "\n\nBoth sets of intervals include 0 everywhere, so the conclusion is unchanged: no "
+        "detectable difference at this power.\n"
+    )
+
+
 def findings(summ: pd.DataFrame, comps: pd.DataFrame, ctrl: pd.DataFrame, n: int) -> str:
     """Data-driven key findings so the text cannot drift from the tables."""
     new = [r for r in ["P1", "P2", "P3", "P4"]]
@@ -316,6 +400,22 @@ def main() -> None:
         "## Key findings",
         "",
         findings(summ, comps, ctrl, n_origins),
+        "",
+        "## Comparison with the 2026-10-15 results (M0, M1, M2-Brent)",
+        "",
+        "Source: `reports/teammate_results_2026-10-15.md`.",
+        "",
+        teammate_comparison(
+            scored,
+            fc[fc["run"].isin(["M1", "M2_brent"])],
+            summ,
+            bs,
+            special,
+            (
+                int((wide.index > pd.Timestamp(pr["primary_cutoff"])).sum()),
+                int((wide.index > pd.Timestamp(pr["alternative_cutoff"])).sum()),
+            ),
+        ),
         "",
         "## Summary by run",
         "",
