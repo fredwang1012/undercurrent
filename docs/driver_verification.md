@@ -17,7 +17,7 @@ Status key: **verified** (seen on the live source), **partial** (some checks don
 | ALFRED `output_type=4`, `DEXMAUS` | `api.stlouisfed.org/fred/series/observations` + `series/vintagedates` | FRED API key (in gitignored `.env`) | vintages 2014-03-18 / 2026-10-13 (657 dates); first-release rows for obs 2014-03-17 / 2026-10-09 | 3,140 of 13,964 non-missing obs | 10,824 older obs have no vintage | exact first-publication dates; Mondays (some Tue/Wed), lag median 5, p90 7, max 10 days; no negative lags | notes cite the Fed H.10 | **verified** |
 | ALFRED `output_type=4`, `DDFUELNYH` | same | same | vintages 2011-04-06 / 2026-10-15 (797); first-release rows for obs 2011-04-06 / 2026-10-14 | 3,898 of 5,102 | 1,204 obs (2006-06 to 2011-04) have no vintage; 24 obs share one release date 2018-02-22 (batch) | exact; Wednesdays (some Thursday), lag median 6, p90 8, max 15; 1 row lag -1 | notes link EIA table definitions; no copyright text in the API notes | **verified** |
 | ALFRED `output_type=4`, `DCOILBRENTEU` | same | same | vintages 2011-04-06 / 2026-10-15 (804); first-release rows for obs 2011-04-06 / 2026-10-14 | 3,951 of 9,108 | 5,157 older obs have no vintage | exact; Wednesdays (some Thursday), lag median 6, p90 8, max 15; 1 row lag -1 | notes link EIA table definitions | **verified** |
-| EIA API v2 (NY Harbor ULSD) | `https://api.eia.gov/v2/petroleum/pri/spt/` | **API key**: HTTP 403 `API_KEY_MISSING`, free registration at `eia.gov/opendata/register.php` | n/a | n/a | n/a | n/a | not read | **blocked** (not needed unless FRED fails) |
+| EIA API v2 (NY Harbor ULSD) | `https://api.eia.gov/v2/petroleum/pri/spt/data/?frequency=daily&data[0]=value&facets[series][]=EER_EPD2DXL0_PF4_Y35NY_DPG` | **API key** (403 `API_KEY_MISSING` without; free registration at `eia.gov/opendata/register.php`); key now in gitignored `.env` | 2006-06-14 / 2026-10-14 | 5,114 | none seen | **none**: the response has no release or update field, so it cannot replace ALFRED for release dates | not read | **verified** (route and series work) |
 | USDA MARS API | `https://marsapi.ams.usda.gov/services/v1.1/reports/`, `v1.2/reports/3222`, `v1.2/reports/3511` | **credentials required**: HTTP 403 "Access is denied" with no credentials; scheme and row limits unconfirmed | n/a | n/a | n/a | n/a | not read | **blocked** |
 | ESMIS archive `NW_GR116` | `https://esmis.nal.usda.gov/publication/iowa-soybean-processor-report?page=0..16` | none | 2018-11-27 / 2022-02-01 | 167 unique TXT files (17 repeats of the latest link in the page chrome) | n/a | release date = listing date (`<time datetime>`), a Tuesday; bids "as of 2:30 p.m." | not read | **verified** |
 | Chronos-2 package (installed 2.3.2) | read source in `site-packages/chronos` | n/a | n/a | n/a | n/a | n/a | n/a | **partial**: source read, no model run |
@@ -48,7 +48,9 @@ Status key: **verified** (seen on the live source), **partial** (some checks don
 - FRED notes carry no copyright text through the API; the "review series notes" warning on the website was not read. Terms for publishing derived EIA tables remain unchecked.
 
 ### 3. EIA
-- Every v2 route needs a key. No key, no further information. Not needed if ALFRED turns out to carry `DDFUELNYH`.
+- Every v2 route needs a key. With a key (run 2026-10-16): `petroleum/pri/spt` offers monthly, weekly, annual and daily frequencies; series `EER_EPD2DXL0_PF4_Y35NY_DPG` is "New York Harbor Ultra-Low Sulfur No 2 Diesel Spot Price (Dollars per Gallon)", 2006-06-14 to 2026-10-14, 5,114 rows.
+- It confirms `DDFUELNYH` is NY Harbor ULSD in USD/gal, and matches FRED on 5,087 common dates, but the **largest difference is 0.054 USD/gal**. FRED's stored values are first releases (ALFRED) and EIA's are current values, so this gap is EIA revising prices after first publication. That supports using ALFRED first releases. Dates differ at the edges (27 EIA-only, 24 FRED-only, mostly holidays and the newest days).
+- The EIA response has no release-date field, so it cannot replace ALFRED for the information set. Keep FRED/ALFRED as the diesel source.
 
 ### 4. USDA
 - MARS answers 403 on the master list and on reports 3222 and 3511 without credentials. Auth style, row limits and the earliest date for 3222 are **unverified**.
@@ -73,7 +75,6 @@ Status key: **verified** (seen on the live source), **partial** (some checks don
 
 ## Not verified (carry forward)
 - FRED and EIA terms wording.
-- EIA API route and series (key needed).
 - MARS auth scheme, row limits, earliest date for report 3222, `AMS_3511` meal, series-break size.
 - Older ESMIS file formats; completeness of the 167 files.
 - BNM OpenAPI terms of use; data.gov.my terms-of-use page.
