@@ -16,7 +16,6 @@ from __future__ import annotations
 import os
 
 import pandas as pd
-import requests
 from dotenv import load_dotenv
 
 from undercurrent.drivers import store
