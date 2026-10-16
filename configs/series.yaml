@@ -1,0 +1,28 @@
+# Series registry: one entry per series, targets and drivers alike.
+# Whether a series is a target or a driver is decided by the experiment config.
+#
+#   path:        contract table written by the series' prepare script (see undercurrent.data.schema)
+#   weekly_agg:  last (spot / weekly sources) | median | mean (e.g. futures, to damp roll jumps)
+#   positive:    false for series that can be zero or negative
+#   unit/source: documentation only
+
+soybean_oil:
+  path: data/interim/soybean_oil.parquet
+  weekly_agg: last
+  positive: true
+  unit: US cents/lb
+  source: USDA AMS Iowa crude soybean oil, midpoint (via CARD, Iowa State)
+
+palm_oil:
+  path: data/interim/palm_oil.parquet
+  weekly_agg: last
+  positive: true
+  unit: MYR/tonne
+  source: MPOB daily CPO price, Local Delivered (physical, no futures rolls)
+
+brent:
+  path: data/interim/brent.parquet
+  weekly_agg: last
+  positive: true
+  unit: USD/barrel
+  source: FRED DCOILBRENTEU (EIA), first-release values from ALFRED
