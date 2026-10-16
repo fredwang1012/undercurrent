@@ -19,7 +19,9 @@ Long format: `series_id, observation_date, value, release_date` (+ `release_rule
 | `ulsd_nyh_fred` | NY Harbor ULSD, USD/gal | 2006-06-14 .. 2026-10-14 | same as Brent |
 | `soyoil_iowa_nwgr116`, `soymeal_rail_iowa_nwgr116`, `soymeal_truck_iowa_nwgr116`, `soybeans_iowa_nwgr116` | ESMIS Iowa processor report midpoints (c/lb, $/short ton, $/bu) | 2018-11-27 .. 2022-02-01 | release = report date |
 
-Not available: the weekly soybean oil target (2007-) and `AMS_3511` (need MARS or the CARD extract).
+| `soyoil_iowa_ams3511`, `soymeal_iowa_ams3511` | MARS `AMS_3511`, Iowa rows, range midpoints (c/lb, $/short ton) | 2022-02-11 .. 2026-10-09 | AMS published date (mostly the report-week Friday) |
+
+Not available: the weekly Iowa soybean oil target (2007-). MARS does not serve the old Iowa report (`NW_GR116`) and `AMS_3511` starts in 2022, so the CARD extract from the teammate is still needed. The 2022-02-07 series break is small at the one seam we can measure (oil 0.1, meal 1.0 weekly standard deviations).
 
 ## Conventions to follow
 - **Information set.** At origin `t` use only rows with `release_date <= t`. Align to Fridays first, then derive. A derived series' release date is the max of its inputs'.

@@ -58,6 +58,13 @@ series:
     release_rule: release_date = report date (prices as of 2:30 p.m. that day)
     covers: 2018-11-27 to 2022-02-01 (167 releases); after 2022-02-07 see AMS_3511 (MARS key needed)
 
+  soy_iowa_ams3511:
+    description: USDA AMS AMS_3511 National Grain and Oilseed Processor Feedstuff, Iowa rows (oil c/lb, 46.5-48% meal $/short ton)
+    source_url: https://marsapi.ams.usda.gov/services/v1.2/reports/3511
+    terms_url: https://mymarketnews.ams.usda.gov/mars-api/getting-started/basic-instructions
+    release_rule: report published date; observation date = report week end (Friday)
+    covers: 2022-02-11 onward; MARS does not serve NW_GR116 (slug 3222)
+
 constants:
   lb_per_tonne:
     value: 2204.62262

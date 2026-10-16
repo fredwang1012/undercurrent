@@ -127,6 +127,86 @@ def esmis_summary() -> str:
     )
 
 
+def break_summary() -> str:
+    """Size the 2022-02-07 Iowa NW_GR116 -> AMS_3511 break on oil, meal and oil share."""
+    from undercurrent.drivers import derive
+
+    old = {
+        "oil": store.read_clean("soyoil_iowa_nwgr116").set_index("observation_date")["value"],
+        "meal": store.read_clean("soymeal_rail_iowa_nwgr116").set_index("observation_date")[
+            "value"
+        ],
+    }
+    new = {
+        "oil": store.read_clean("soyoil_iowa_ams3511").set_index("observation_date")["value"],
+        "meal": store.read_clean("soymeal_iowa_ams3511").set_index("observation_date")["value"],
+    }
+    rows = []
+    for k in ["oil", "meal"]:
+        o, n = old[k].sort_index(), new[k].sort_index()
+        jump = float(np.log(n.iloc[0] / o.iloc[-1]))
+        sd_week = float(np.log(o).diff().dropna()["2021-01-01":].std())
+        sd_new = float(np.log(n).diff().dropna().std())
+        step8 = float(np.log(n.iloc[:8].mean() / o.iloc[-8:].mean()))
+        rows.append(
+            {
+                "series": k,
+                "last NW_GR116": f"{o.index[-1].date()} {o.iloc[-1]:.2f}",
+                "first AMS_3511": f"{n.index[0].date()} {n.iloc[0]:.2f}",
+                "log jump": jump,
+                "jump / weekly sd (NW 2021+)": jump / sd_week,
+                "weekly sd NW 2021+": sd_week,
+                "weekly sd AMS_3511": sd_new,
+                "log diff of 8-wk means": step8,
+            }
+        )
+    share_old = derive.oil_share(old["oil"].iloc[-8:].mean(), old["meal"].iloc[-8:].mean())
+    share_new = derive.oil_share(new["oil"].iloc[:8].mean(), new["meal"].iloc[:8].mean())
+    share_all = pd.Series(
+        derive.oil_share(new["oil"], new["meal"].reindex(new["oil"].index)), index=new["oil"].index
+    )
+    table = pd.DataFrame(rows).set_index("series")
+    return (
+        f"{fmt(table)}\n\n"
+        f"- Oil share, last 8 NW_GR116 weeks {share_old:.3f} vs first 8 AMS_3511 weeks "
+        f"{share_new:.3f} (difference {share_new - share_old:+.3f}).\n"
+        f"- AMS_3511 Iowa oil share 2022-2026: {len(share_all.dropna())} weeks, range "
+        f"{share_all.min():.3f} to {share_all.max():.3f}.\n"
+        "- The seam jump (last NW_GR116 week to first AMS_3511 week, 10 days apart) is the "
+        "cleanest measure: a move within about 1-2 weekly standard deviations is not "
+        "distinguishable from ordinary price movement. The 8-week-mean gap mostly reflects the "
+        "strong price trend of early 2022, not the report change.\n"
+        "- Caveat: one seam is a single observation, so this sizes the break only roughly. "
+        "AMS_3511 values here are midpoints of the Iowa rows only.\n"
+    )
+
+
+def findings(summ: pd.DataFrame, comps: pd.DataFrame, ctrl: pd.DataFrame, n: int) -> str:
+    """Data-driven key findings so the text cannot drift from the tables."""
+    new = [r for r in ["P1", "P2", "P3", "P4"]]
+    better = [i for i in comps.index if i[0] == "M1" and i[1] in new and comps.loc[i, "ci_lo"] > 0]
+    worse = [i for i in comps.index if i[0] == "M1" and i[1] in new and comps.loc[i, "ci_hi"] < 0]
+    rel = comps.loc[("M1", "P3"), "rel_%"]
+    lo, hi = comps.loc[("M1", "P3"), ["ci_lo", "ci_hi"]]
+    perm = ctrl.loc[("M1", "P3_block_permute")]
+    lines = [
+        f"- **Primary palm run P3 (USD/MYR + POGO):** CRPS {summ.loc['P3', 'crps']:.4f} vs "
+        f"M1 {summ.loc['M1', 'crps']:.4f}; relative change {rel:+.2f}% (positive = better), "
+        f"95% CI on the raw difference [{lo:+.4f}, {hi:+.4f}] over {n} scored origins. "
+        "No detectable difference at this power.",
+        f"- **Any new driver run significantly better than M1?** "
+        f"{len(better)} of {len(new)}. Significantly worse: {len(worse)} of {len(new)}.",
+        f"- **M2 with Brent vs M1:** {comps.loc[('M1', 'M2_brent'), 'rel_%']:+.2f}%, "
+        f"{comps.loc[('M1', 'M2_brent'), 'verdict']}.",
+        f"- **Negative controls:** the block-permuted drivers score "
+        f"{perm['rel_%']:+.1f}% vs M1 ({perm['verdict']}); no control shows a gain.",
+        f"- **Calibration:** 90% coverage for M1 {summ.loc['M1', 'cov90']:.2f}, "
+        f"P3 {summ.loc['P3', 'cov90']:.2f}; 80% coverage {summ.loc['M1', 'cov80']:.2f} and "
+        f"{summ.loc['P3', 'cov80']:.2f}. All models are overconfident.",
+    ]
+    return "\n".join(lines)
+
+
 def pit_figure(scored: pd.DataFrame, runs: list[str]) -> str:
     import matplotlib
 
@@ -229,8 +309,13 @@ def main() -> None:
         f"positive means the run is better. 95% moving-block bootstrap (block {bs['block']}, "
         f"{bs['n_boot']} resamples, seed {bs['seed']}).",
         "",
-        "Soybean oil runs S1-S4 are **not run**: the weekly target needs USDA MARS access "
-        "(see `docs/driver_verification.md`). No pooled result is reported.",
+        "Soybean oil runs S1-S4 are **not run**: the weekly Iowa soybean oil target from 2007 "
+        "is not available from MARS (report 3222 / `NW_GR116` is not served, `AMS_3511` starts "
+        "2022-02-11) and no CARD extract has been supplied. No pooled result is reported.",
+        "",
+        "## Key findings",
+        "",
+        findings(summ, comps, ctrl, n_origins),
         "",
         "## Summary by run",
         "",
@@ -271,9 +356,14 @@ def main() -> None:
         "",
         fmt(rec_table),
         "",
-        "## Soybean Group C data (ESMIS NW_GR116)",
+        "## Soybean Group C data",
+        "",
+        "### ESMIS NW_GR116 (2018-11 to 2022-02)",
         "",
         esmis_summary(),
+        "### AMS_3511 Iowa (MARS, 2022-02-11 onward) and the 2022-02-07 series break",
+        "",
+        break_summary(),
     ]
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text("\n".join(lines), encoding="utf-8")

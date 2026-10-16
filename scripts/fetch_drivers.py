@@ -20,10 +20,10 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
-from undercurrent.drivers import bnm, esmis, fred_alfred, mpob, store
+from undercurrent.drivers import ams_mars, bnm, esmis, fred_alfred, mpob, store
 
 FRED_SERIES = ["usdmyr_dexmaus", "brent_fred", "ulsd_nyh_fred"]
-ALL = ["palm_mpob", "usdmyr_bnm", *FRED_SERIES, "soy_iowa_esmis"]
+ALL = ["palm_mpob", "usdmyr_bnm", *FRED_SERIES, "soy_iowa_esmis", "soy_iowa_ams3511"]
 BNM_SPOT_DATES = ["2010-03-05", "2015-06-12", "2020-03-20", "2022-07-15", "2025-06-13"]
 
 
@@ -44,6 +44,13 @@ def fetch_one(name: str, cfg: dict) -> list[dict]:
             part = part.drop_duplicates(["series_id", "observation_date"], keep="last")
             results.append(store.write_clean(part, series_id))
         return results
+    elif name == "soy_iowa_ams3511":
+        table, entry = ams_mars.fetch()
+        store.log_fetch(entry)
+        return [
+            store.write_clean(part.drop(columns="n_rows"), series_id)
+            for series_id, part in table.groupby("series_id")
+        ]
     else:
         raise ValueError(name)
     store.log_fetch(entry)
