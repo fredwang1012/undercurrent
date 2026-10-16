@@ -1,0 +1,36 @@
+# Handoff: driver tables for M3 (hierarchical Bayesian driver model)
+
+## Where things are
+- Fetch everything: `python scripts/fetch_drivers.py --all` (idempotent; a second run reports `changed False`). Needs `FRED_API_KEY` in `.env`.
+- Clean tables (git-ignored): `data/interim/<series_id>.parquet`. Raw snapshots: `data/raw/<source>/<download date>.*`. Fetch log with URLs, terms links and row counts: `data/interim/fetch_log.jsonl`.
+- Config and constants: `configs/drivers.yaml`. Frozen M2 design: `configs/frozen_design.yaml`.
+- Alignment: `undercurrent.drivers.align.align_to_fridays` / `build_panel`. Derived series: `undercurrent.drivers.derive`. Point-in-time panel for one origin: `undercurrent.panel.model_frame`.
+
+## Schema
+Long format: `series_id, observation_date, value, release_date` (+ `release_rule`, and `source_report` for ESMIS). Raw levels in native frequency. Dates are naive calendar dates. No forward fill in the raw tables.
+
+## Tables ready
+| series_id | what | span | release rule |
+|---|---|---|---|
+| `palm_mpob` | MPOB CPO, MYR/t | 2008-01-02 .. 2026-10-15 | next MPOB price date |
+| `usdmyr_bnm` | BNM 17:00 middle, MYR per USD | 2003-05-02 .. 2026-10-15 | obs + 1 day |
+| `usdmyr_dexmaus` | FRED DEXMAUS, MYR per USD | 1971 .. 2026-10-09 | ALFRED first release from 2014-03-18; before: first Monday after the week |
+| `brent_fred` | Brent, USD/bbl | 1987 .. 2026-10-14 | ALFRED first release from 2011-04-06; before: obs + 8 days |
+| `ulsd_nyh_fred` | NY Harbor ULSD, USD/gal | 2006-06-14 .. 2026-10-14 | same as Brent |
+| `soyoil_iowa_nwgr116`, `soymeal_rail_iowa_nwgr116`, `soymeal_truck_iowa_nwgr116`, `soybeans_iowa_nwgr116` | ESMIS Iowa processor report midpoints (c/lb, $/short ton, $/bu) | 2018-11-27 .. 2022-02-01 | release = report date |
+
+Not available: the weekly soybean oil target (2007-) and `AMS_3511` (need MARS or the CARD extract).
+
+## Conventions to follow
+- **Information set.** At origin `t` use only rows with `release_date <= t`. Align to Fridays first, then derive. A derived series' release date is the max of its inputs'.
+- **Currency.** Targets stay native: palm in MYR/t, soybean oil in USD c/lb; returns are log returns. USD/MYR is a palm-only driver. `palm_usd = palm_myr / usdmyr` is used only inside POGO and as a diagnostic.
+- **Transforms used in M2.** `log(brent)`, `log(usdmyr)`, `pogo = log(palm_usd_t / (ulsd_usd_gal * 312.6))`. `312.6 gal/t` assumes density 0.845 kg/L and is not from an official table; it shifts POGO by a constant only.
+- **Units.** 1 USD/t = c/lb x 22.0462; meal is per short ton (907.185 kg).
+
+## Quirks
+- MPOB prices are not republished by us; never commit them.
+- `usdmyr_bnm` comes from data.gov.my (CC BY 4.0), a republication; 17:00 rows for the most recent day appear a day later. Spot checks against the live BNM API matched on 5 of 5 dates.
+- `data/exchange-rates (1).csv` in the repo is the 09:00 fixing, not 17:00. Do not mix them.
+- FRED releases arrive in weekly batches (Monday for DEXMAUS, Wednesday for Brent and ULSD), so a Friday origin sees these drivers about a week stale.
+- One Brent row and one ULSD row were released the day before their observation date; their release date is clamped to the observation date and flagged in `release_rule`.
+- Series break at 2022-02-07 (Iowa NW_GR116 to national AMS_3511) is flagged only in `source_report`; its size is not measured.

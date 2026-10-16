@@ -8,7 +8,8 @@ origins:
   step_days: 28            # 141 origins
   warmup: 26               # first 26 unscored (kept for M5 training by teammates)
   # An origin is scored only if its outcome (origin + 4 weeks) is already released.
-  # On 2026-10-16 that drops 2026-09-25, leaving 114 scored origins (2018-12-14 .. 2026-08-28).
+  # On 2026-10-16 that drops 2026-09-25, leaving 114 scored origins (2017-12-29 .. 2026-08-28).
+  # (Comment corrected after the freeze commit; the original said 2018-12-14. No setting changed.)
 
 target:
   horizon_weeks: 4

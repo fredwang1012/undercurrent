@@ -1,0 +1,284 @@
+"""Score the frozen palm grid and write ``reports/drivers_results.md`` plus PIT figures.
+
+Only derived summaries are written (CRPS, coverage, PIT counts, differences); no raw MPOB
+prices leave ``data/``.
+
+Usage
+-----
+::
+
+    python scripts/report_drivers.py
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from undercurrent import scoring
+from undercurrent.drivers import align, store
+from undercurrent.forecast import QUANTILE_LEVELS
+
+FORECASTS = store.DATA_DIR / "processed" / "palm_forecasts.parquet"
+REPORT = store.REPO_ROOT / "reports" / "drivers_results.md"
+FIG_DIR = store.REPO_ROOT / "reports" / "figures"
+QCOLS = [f"q{lv:.2f}" for lv in QUANTILE_LEVELS]
+LEVELS = np.array(QUANTILE_LEVELS)
+
+
+def score_rows(df: pd.DataFrame) -> pd.DataFrame:
+    """Per-row CRPS, interval hits and PIT."""
+    q = df[QCOLS].to_numpy()
+    y = df["y"].to_numpy()
+    out = df[["run", "origin", "y"]].copy()
+    out["crps"] = [scoring.crps_from_quantiles(LEVELS, qi, yi) for qi, yi in zip(q, y, strict=True)]
+    out["cov80"] = [scoring.interval_hit(LEVELS, qi, yi, 0.8) for qi, yi in zip(q, y, strict=True)]
+    out["cov90"] = [scoring.interval_hit(LEVELS, qi, yi, 0.9) for qi, yi in zip(q, y, strict=True)]
+    out["pit"] = [scoring.pit(LEVELS, qi, yi) for qi, yi in zip(q, y, strict=True)]
+    return out
+
+
+def summary(scored: pd.DataFrame) -> pd.DataFrame:
+    g = scored.groupby("run")
+    pit_top = g["pit"].apply(lambda p: float((p >= 0.9).mean()))
+    return pd.DataFrame(
+        {
+            "n": g.size(),
+            "crps": g["crps"].mean(),
+            "cov80": g["cov80"].mean(),
+            "cov90": g["cov90"].mean(),
+            "pit_top_decile": pit_top,
+        }
+    )
+
+
+def compare(scored: pd.DataFrame, ref: str, run: str, block: int, n_boot: int, seed: int) -> dict:
+    """CRPS difference ``ref - run`` (positive = run better) with block-bootstrap CI."""
+    wide = scored.pivot(index="origin", columns="run", values="crps")
+    d = (wide[ref] - wide[run]).dropna().to_numpy()
+    mean, lo, hi = scoring.moving_block_bootstrap(d, block, n_boot, seed)
+    rel = 100 * mean / wide[ref].mean()
+    verdict = (
+        "run better"
+        if lo > 0
+        else "ref better"
+        if hi < 0
+        else "no detectable difference at this power"
+    )
+    return {
+        "ref": ref,
+        "run": run,
+        "n": len(d),
+        "n_eff": round(scoring.effective_n(d), 1),
+        "diff": mean,
+        "ci_lo": lo,
+        "ci_hi": hi,
+        "rel_%": rel,
+        "verdict": verdict,
+    }
+
+
+def fmt(df: pd.DataFrame, digits: int = 4) -> str:
+    return df.to_markdown(floatfmt=f".{digits}f")
+
+
+def reconciliation() -> tuple[str, pd.DataFrame]:
+    """BNM 17:00 middle vs DEXMAUS (NY noon) on common observation dates."""
+    bnm = store.read_clean("usdmyr_bnm").set_index("observation_date")["value"]
+    fred = store.read_clean("usdmyr_dexmaus").set_index("observation_date")["value"]
+    both = pd.concat([bnm.rename("bnm"), fred.rename("dexmaus")], axis=1, join="inner")
+    both = both["2008-01-01":]
+    pct = 100 * (both["dexmaus"] / both["bnm"] - 1)
+    rets = np.log(both).diff().dropna()
+    text = (
+        f"- Common dates 2008 onward: {len(both)}; correlation of levels "
+        f"{both.corr().iloc[0, 1]:.5f}, of daily log changes {rets.corr().iloc[0, 1]:.3f} "
+        f"(different fixing times: 17:00 KL vs noon New York, so daily changes differ).\n"
+        f"- |DEXMAUS / BNM - 1|: median {pct.abs().median():.3f}%, 99th pct "
+        f"{pct.abs().quantile(0.99):.3f}%, share within 0.5%: {(pct.abs() <= 0.5).mean():.4f}.\n"
+    )
+    worst = pct.abs().sort_values(ascending=False).head(5)
+    table = pd.DataFrame(
+        {
+            "bnm": both.loc[worst.index, "bnm"],
+            "dexmaus": both.loc[worst.index, "dexmaus"],
+            "pct_diff": pct.loc[worst.index],
+        }
+    )
+    table.index = table.index.date
+    return text, table
+
+
+def esmis_summary() -> str:
+    oil = store.read_clean("soyoil_iowa_nwgr116")
+    meal = store.read_clean("soymeal_rail_iowa_nwgr116")
+    fr = align.friday_grid("2018-11-30", "2022-02-04")
+    panel = align.build_panel({"oil": oil, "meal": meal}, fr).dropna(subset=["oil", "meal"])
+    from undercurrent.drivers import derive
+
+    share = derive.oil_share(panel["oil"], panel["meal"])
+    return (
+        f"- NW_GR116 weekly rows: oil {len(oil)}, meal (rail) {len(meal)}, "
+        f"{oil.observation_date.min().date()} to {oil.observation_date.max().date()}.\n"
+        f"- Friday-aligned oil share: {len(share)} weeks, range {share.min():.3f} to "
+        f"{share.max():.3f}, mean {share.mean():.3f}.\n"
+        "- This covers only 2018-11 to 2022-02, so it cannot support S2/S3 over the 2018-2026 "
+        "scored window without AMS_3511 (MARS key). Series break at 2022-02-07 not sized.\n"
+    )
+
+
+def pit_figure(scored: pd.DataFrame, runs: list[str]) -> str:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    FIG_DIR.mkdir(parents=True, exist_ok=True)
+    fig, axes = plt.subplots(1, len(runs), figsize=(3 * len(runs), 2.6), sharey=True)
+    for ax, run in zip(np.atleast_1d(axes), runs, strict=True):
+        p = scored.loc[scored["run"] == run, "pit"]
+        ax.hist(p, bins=np.linspace(0, 1, 11), color="#4C72B0", edgecolor="white")
+        ax.axhline(len(p) / 10, color="#444", lw=1, ls="--")
+        ax.set_title(run, fontsize=9)
+        ax.set_xticks([0, 0.5, 1])
+    fig.suptitle("Palm: PIT histograms (10 bins, dashed = uniform)", fontsize=10)
+    fig.tight_layout()
+    path = FIG_DIR / "palm_pit.png"
+    fig.savefig(path, dpi=130)
+    plt.close(fig)
+    return path.relative_to(store.REPO_ROOT).as_posix()
+
+
+def main() -> None:
+    design = store.load_config("frozen_design.yaml")
+    ev = design["evaluation"]
+    bs = ev["bootstrap"]
+    fc = pd.read_parquet(FORECASTS)
+    origins = sorted(fc["origin"].unique())
+    warm = set(origins[: design["origins"]["warmup"]])
+    fc = fc[~fc["origin"].isin(warm) & fc["y"].notna()]
+    scored = score_rows(fc)
+    n_origins = scored["origin"].nunique()
+
+    runs_main = ["M0", "M1", "M2_brent", "P1", "P2", "P3", "P4"]
+    controls = [r for r in scored["run"].unique() if r.startswith("P3_")]
+    summ = summary(scored).loc[runs_main + controls]
+
+    def cmp_table(sub, refs, runs):
+        rows = [
+            compare(sub, ref, r, bs["block"], bs["n_boot"], bs["seed"])
+            for ref in refs
+            for r in runs
+        ]
+        return pd.DataFrame(rows).set_index(["ref", "run"])
+
+    comps = cmp_table(scored, ["M1", "M2_brent"], ["M0", "M2_brent", "P1", "P2", "P3", "P4"])
+    comps = comps.drop(index=[("M2_brent", "M2_brent")])
+    ctrl = cmp_table(scored, ["M1"], ["P3", *controls])
+
+    # 2022 special origin
+    y2022 = scored[(scored["run"] == "M1") & (scored["origin"].dt.year == 2022)]
+    special = y2022.loc[y2022["y"].idxmin(), "origin"]
+    wide = scored.pivot(index="origin", columns="run", values="crps")
+    sp = pd.DataFrame(
+        {
+            "crps_all": wide.mean(),
+            "crps_without_2022_origin": wide.drop(index=special).mean(),
+            "share_of_total_crps": wide.loc[special] / wide.sum(),
+        }
+    ).loc[runs_main]
+    no_special = scored[scored["origin"] != special]
+    comps_ns = cmp_table(no_special, ["M1"], ["M2_brent", "P3"])
+
+    # subperiods
+    def sub_mean(mask, label):
+        return wide.loc[mask, runs_main].mean().rename(f"{label} (n={int(mask.sum())})")
+
+    idx = wide.index
+    pr = ev["post_release"]
+    subs = pd.concat(
+        [
+            sub_mean(idx > pd.Timestamp(pr["primary_cutoff"]), f"post {pr['primary_cutoff']}"),
+            sub_mean(
+                idx > pd.Timestamp(pr["alternative_cutoff"]), f"post {pr['alternative_cutoff']}"
+            ),
+            *[
+                sub_mean(
+                    (idx >= pd.Timestamp(a)) & (idx <= pd.Timestamp(b)),
+                    f"{k} {pd.Timestamp(a).year}-{pd.Timestamp(b).year}",
+                )
+                for k, (a, b) in ev["regimes"].items()
+            ],
+            sub_mean(idx >= pd.Timestamp("2026-03-01"), "diesel stress 2026-03+"),
+        ],
+        axis=1,
+    ).T
+
+    rec_text, rec_table = reconciliation()
+    fig = pit_figure(scored, ["M1", "M2_brent", "P3"])
+
+    first, last = min(scored["origin"]).date(), max(scored["origin"]).date()
+    lines = [
+        "# Palm oil drivers: M2 results (frozen grid)",
+        "",
+        f"Generated by `scripts/report_drivers.py` from the design frozen in "
+        f"`configs/frozen_design.yaml` (frozen {design['frozen_on']}).",
+        f"Scored origins: **{n_origins}** ({first} to {last}); 26 warm-up origins excluded; "
+        "the 2026-09-25 origin has no outcome yet.",
+        "CRPS is on the 4-week log return, from 99 quantiles. Differences are `ref - run`: "
+        f"positive means the run is better. 95% moving-block bootstrap (block {bs['block']}, "
+        f"{bs['n_boot']} resamples, seed {bs['seed']}).",
+        "",
+        "Soybean oil runs S1-S4 are **not run**: the weekly target needs USDA MARS access "
+        "(see `docs/driver_verification.md`). No pooled result is reported.",
+        "",
+        "## Summary by run",
+        "",
+        fmt(summ),
+        "",
+        "## Comparisons",
+        "",
+        fmt(comps),
+        "",
+        "## Negative controls (P3 inputs replaced; must not beat M1)",
+        "",
+        fmt(ctrl),
+        "",
+        f"## 2022 export-ban origin ({pd.Timestamp(special).date()}, realised return "
+        f"{float(y2022['y'].min()):.3f})",
+        "",
+        fmt(sp),
+        "",
+        "Without that origin:",
+        "",
+        fmt(comps_ns),
+        "",
+        "## Subperiods (mean CRPS)",
+        "",
+        "Post-release rows are a contamination sensitivity check only; do not draw conclusions "
+        "from them.",
+        "",
+        fmt(subs),
+        "",
+        "## PIT",
+        "",
+        f"![PIT]({fig.replace('reports/', '')})",
+        "",
+        "## USD/MYR reconciliation (BNM 17:00 vs DEXMAUS)",
+        "",
+        rec_text,
+        "Largest disagreements:",
+        "",
+        fmt(rec_table),
+        "",
+        "## Soybean Group C data (ESMIS NW_GR116)",
+        "",
+        esmis_summary(),
+    ]
+    REPORT.parent.mkdir(parents=True, exist_ok=True)
+    REPORT.write_text("\n".join(lines), encoding="utf-8")
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()
