@@ -1,0 +1,66 @@
+"""BNM USD/MYR from the data.gov.my republication, with a live OpenAPI spot check.
+
+The data.gov.my parquet is wide (one row per ``date`` x ``rate_type``); ``USD`` is MYR per
+1 USD. We keep the 17:00 middle rate. The posting time of the republication is not
+documented, so ``release_date = observation_date + 1 day``.
+"""
+
+from __future__ import annotations
+
+import io
+
+import pandas as pd
+
+from undercurrent.drivers import store
+
+BNM_API = "https://api.bnm.gov.my/public/exchange-rate/USD/date/{date}"
+BNM_HEADERS = {"Accept": "application/vnd.BNM.API.v1+json"}
+
+
+def parse_datagovmy(raw: bytes, series_id: str, lag_days: int = 1) -> pd.DataFrame:
+    """Turn the data.gov.my parquet into the long schema (USD middle rate)."""
+    wide = pd.read_parquet(io.BytesIO(raw))
+    mid = wide[wide["rate_type"] == "middle"].dropna(subset=["USD"])
+    obs = pd.to_datetime(mid["date"]).astype("datetime64[ns]")
+    return pd.DataFrame(
+        {
+            "series_id": series_id,
+            "observation_date": obs.values,
+            "value": mid["USD"].astype(float).values,
+            "release_date": (obs + pd.Timedelta(days=lag_days)).values,
+            "release_rule": f"observation_date_plus_{lag_days}d",
+        }
+    )
+
+
+def fetch_datagovmy(series_id: str, cfg: dict) -> tuple[pd.DataFrame, dict]:
+    """Download, snapshot and parse the 17:00 file."""
+    response = store.get_with_retry(cfg["source_url"])
+    response.raise_for_status()
+    store.snapshot("datagovmy_exr_1700", response.content, "parquet")
+    table = parse_datagovmy(response.content, series_id, int(cfg["release_lag_days"]))
+    entry = {
+        "series_id": series_id,
+        "source_url": cfg["source_url"],
+        "terms_url": cfg["terms_url"],
+        "last_modified": response.headers.get("last-modified"),
+        "rows": len(table),
+    }
+    return table, entry
+
+
+def spot_check(table: pd.DataFrame, dates: list[str]) -> list[dict]:
+    """Compare stored 17:00 middle rates with the live BNM OpenAPI on given dates."""
+    stored = table.set_index("observation_date")["value"]
+    out = []
+    for date in dates:
+        response = store.get_with_retry(
+            BNM_API.format(date=date),
+            params={"session": "1700", "quote": "rm"},
+            headers=BNM_HEADERS,
+        )
+        live = None
+        if response.status_code == 200:
+            live = response.json()["data"]["rate"]["middle_rate"]
+        out.append({"date": date, "stored": stored.get(pd.Timestamp(date)), "live": live})
+    return out

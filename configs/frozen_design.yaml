@@ -1,0 +1,69 @@
+# Frozen experiment design. Committed BEFORE any scored run (brief Section 8).
+# Changing anything below after the first scored run must be reported as a deviation.
+frozen_on: 2026-10-16
+
+origins:
+  start: 2016-01-01        # Friday
+  end: 2026-09-25
+  step_days: 28            # 141 origins
+  warmup: 26               # first 26 unscored (kept for M5 training by teammates)
+  # An origin is scored only if its outcome (origin + 4 weeks) is already released.
+  # On 2026-10-16 that drops 2026-09-25, leaving 114 scored origins (2018-12-14 .. 2026-08-28).
+
+target:
+  horizon_weeks: 4
+  quantity: log P[t+4] - log P[t] on the Friday-aligned grid
+  quantile_levels: 0.01..0.99 step 0.01 (99)
+
+chronos:
+  model: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cpu
+  context: all Fridays from 2008-01-04 up to the origin (max 8192)
+  covariate_transform: log level (brent, usdmyr); log ratio (pogo)
+  past_only: true          # future_df = None
+
+models:
+  M0: zero-drift random walk; quantiles of past realised 4-week log returns (demeaned)
+  M1: Chronos-2, target only
+  M2_brent: Chronos-2 + brent (reference, reproduces the teammate's M2 design)
+
+palm:
+  target_series: palm_mpob
+  primary: P3
+  runs:
+    P1: {covariates: [usdmyr], status: secondary}
+    P2: {covariates: [pogo], status: secondary}
+    P3: {covariates: [usdmyr, pogo], status: primary}
+    P4: {covariates: [brent, usdmyr], status: incremental-value check}
+
+soybean:
+  status: BLOCKED. The weekly AMS Iowa soybean oil target (2007-) needs the MARS API or the
+    teammate's CARD extract; ESMIS NW_GR116 only covers 2018-11-27..2022-02-01.
+  s2_choice: oil_share     # chosen now, before any scoring
+  runs:
+    S1: {covariates: [oil_diesel_log_ratio], status: secondary}
+    S2: {covariates: [oil_share], status: secondary}
+    S3: {covariates: [oil_diesel_log_ratio, oil_share], status: primary}
+    S4: {covariates: [brent, oil_diesel_log_ratio], status: incremental-value check}
+
+negative_controls:   # applied to P3; raw new-driver inputs (usdmyr_bnm, ulsd_nyh_fred) only
+  block_permute: {block_len: 65, seed: 2026}    # 65 business days = 13 weeks
+  circular_shift: {shift: 130}                  # 130 business days = 26 weeks
+  irrelevant: {seed: 7}                         # seeded log random walk on the same dates
+
+evaluation:
+  metrics: [crps, coverage_80, coverage_90, pit_10_bins, pit_top_decile_share]
+  comparisons: [vs M1, vs M2_brent]   # positive difference = second model better
+  bootstrap: {type: moving_block, block: 4, n_boot: 5000, seed: 20261016, ci: 0.95}
+  effective_n: AR(1) on the CRPS-difference series
+  null_wording: no detectable difference at this power
+  special_origin_2022: scored 2022 origin with the most negative realised return
+  post_release:
+    primary_cutoff: 2025-10-20     # official Chronos-2 release (GitHub news)
+    alternative_cutoff: 2025-10-30 # teammate's date
+  regimes:
+    calm: [2018-01-01, 2019-12-31]
+    volatile: [2020-01-01, 2022-12-31]
+    recent: [2023-01-01, 2026-12-31]
+  stress_period: diesel 2026 (origins from 2026-03-01), reported separately

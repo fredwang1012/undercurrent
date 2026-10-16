@@ -3,3 +3,12 @@ ruff
 pytest
 pre-commit
 nbstripout
+# needed by the (torch-free) data and scoring tests
+numpy
+pandas
+pyarrow
+scipy
+pyyaml
+requests
+beautifulsoup4
+python-dotenv

@@ -1,0 +1,88 @@
+# Driver verification (Task 0)
+
+Run 2026-10-16 from the `undercurrent` conda env (Python 3.11). Every row below comes from a real request made in that run. No raw data is committed; probes ran from a scratch directory outside the repo.
+
+Status key: **verified** (seen on the live source), **partial** (some checks done, others blocked), **blocked** (needs a key, a login or a person), **failed**.
+
+## Summary
+
+| Source | URL probed | Auth | Earliest / latest | Rows | Missing pattern | Release dates | Terms | Status |
+|---|---|---|---|---|---|---|---|---|
+| data.gov.my BNM daily 17:00 | `https://storage.data.gov.my/finsector/exr/daily_1700.parquet` | none | 2003-05-02 / 2026-10-15 | 5,763 dates x 3 rate types (USD middle: 5,763) | no NaN in USD; 357 business days with no row (MY holidays); max gap 7 days; no weekend rows | none; republication time undocumented (use `observation_date + 1`) | CC BY 4.0 (stated on the catalogue page) | **verified** |
+| data.gov.my BNM daily 09:00 | `.../daily_0900.parquet` | none | 2003-05-02 / 2026-10-16 | 5,753 (USD middle) | no NaN; 368 business days with no row | none | CC BY 4.0 | **verified** |
+| data.gov.my BNM daily 12:00 | `.../daily_1200.parquet` | none | 1997-01-02 / 2026-10-15 | 7,339 (USD middle) | 4 weekend rows, `middle` has more rows than buying/selling | none | CC BY 4.0 | **verified** |
+| data.gov.my catalogue API | `https://api.data.gov.my/data-catalogue?id=exchangerates_daily_1700&limit=3` | none | n/a | n/a | n/a | n/a | CC BY 4.0 | **verified** (lowercase column names `usd`, `date`, `rate_type`) |
+| BNM OpenAPI | `https://api.bnm.gov.my/public/exchange-rate/USD/date/{date}?session=1700&quote=rm` + header `Accept: application/vnd.BNM.API.v1+json` | none | 2010-03-05 .. 2026-10-16 spot-checked | 4 dated 17:00 checks + 3 live sessions | latest-day 17:00 returns 404 "No records found" until it is published | none; `meta.last_updated` is a fetch time, not a first-seen time | not yet read (BNM terms page) | **verified** for access, terms **blocked** |
+| FRED `DEXMAUS`, `DDFUELNYH`, `DCOILBRENTEU` (keyless CSV) | `https://fred.stlouisfed.org/graph/fredgraph.csv?id={id}&vintage_date={d}` | none | DEXMAUS 1971-01-04 / 2026-10-09; DDFUELNYH 2006-06-14 / 2026-10-14; BRENT 1987-05-20 / 2026-10-14 | 14,550 / 5,308 / 10,281 | holidays are empty cells (`.` in the API) | **keyless endpoint ignores `vintage_date`**: three vintages gave identical files; use the keyed API instead (next rows) | not yet read | current values **verified**; not usable for vintages |
+| ALFRED `output_type=4`, `DEXMAUS` | `api.stlouisfed.org/fred/series/observations` + `series/vintagedates` | FRED API key (in gitignored `.env`) | vintages 2014-03-18 / 2026-10-13 (657 dates); first-release rows for obs 2014-03-17 / 2026-10-09 | 3,140 of 13,964 non-missing obs | 10,824 older obs have no vintage | exact first-publication dates; Mondays (some Tue/Wed), lag median 5, p90 7, max 10 days; no negative lags | notes cite the Fed H.10 | **verified** |
+| ALFRED `output_type=4`, `DDFUELNYH` | same | same | vintages 2011-04-06 / 2026-10-15 (797); first-release rows for obs 2011-04-06 / 2026-10-14 | 3,898 of 5,102 | 1,204 obs (2006-06 to 2011-04) have no vintage; 24 obs share one release date 2018-02-22 (batch) | exact; Wednesdays (some Thursday), lag median 6, p90 8, max 15; 1 row lag -1 | notes link EIA table definitions; no copyright text in the API notes | **verified** |
+| ALFRED `output_type=4`, `DCOILBRENTEU` | same | same | vintages 2011-04-06 / 2026-10-15 (804); first-release rows for obs 2011-04-06 / 2026-10-14 | 3,951 of 9,108 | 5,157 older obs have no vintage | exact; Wednesdays (some Thursday), lag median 6, p90 8, max 15; 1 row lag -1 | notes link EIA table definitions | **verified** |
+| EIA API v2 (NY Harbor ULSD) | `https://api.eia.gov/v2/petroleum/pri/spt/` | **API key**: HTTP 403 `API_KEY_MISSING`, free registration at `eia.gov/opendata/register.php` | n/a | n/a | n/a | n/a | not read | **blocked** (not needed unless FRED fails) |
+| USDA MARS API | `https://marsapi.ams.usda.gov/services/v1.1/reports/`, `v1.2/reports/3222`, `v1.2/reports/3511` | **credentials required**: HTTP 403 "Access is denied" with no credentials; scheme and row limits unconfirmed | n/a | n/a | n/a | n/a | not read | **blocked** |
+| ESMIS archive `NW_GR116` | `https://esmis.nal.usda.gov/publication/iowa-soybean-processor-report?page=0..16` | none | 2018-11-27 / 2022-02-01 | 167 unique TXT files (17 repeats of the latest link in the page chrome) | n/a | release date = listing date (`<time datetime>`), a Tuesday; bids "as of 2:30 p.m." | not read | **verified** |
+| Chronos-2 package (installed 2.3.2) | read source in `site-packages/chronos` | n/a | n/a | n/a | n/a | n/a | n/a | **partial**: source read, no model run |
+| Hugging Face revision | `https://huggingface.co/api/models/amazon/chronos-2/refs` | none | n/a | n/a | n/a | n/a | n/a | **verified** |
+| Teammate answers (AMS report behind the soybean oil target; endpoint) | none | n/a | n/a | n/a | n/a | n/a | n/a | **blocked** (needs the teammate) |
+
+## Findings
+
+### 1. data.gov.my / BNM
+- Licence: the catalogue page for `exchangerates_daily_1700` says "This data is made open under the Creative Commons Attribution 4.0 International License (CC BY 4.0)". That settles the licence on the dataset itself. BNM's own terms for the upstream data were not read.
+- Orientation: `USD` is **MYR per 1 USD** (3.8 in 2003, 4.0815 on 2026-10-15). `JPY` is per 1 yen (0.0258), unlike BNM's per-100 convention, so the file is not unit-compatible with the BNM CSV for JPY.
+- Shape: wide, one row per `(date, rate_type)`; `rate_type` is buying / middle / selling.
+- Gaps in the 17:00 file: 357 business days without a row, max gap 7 days, 6 gaps over 5 days. This is consistent with Malaysian public holidays, but I did not match them to a holiday calendar.
+- Restatement spot check, 17:00 middle, parquet vs live BNM OpenAPI: 2010-03-05 3.364 = 3.364; 2015-06-12 3.7595 = 3.7595; 2020-03-20 4.38 = 4.38; 2022-07-15 4.449 = 4.449. 4 of 4 identical. This is a small sample, so it is evidence of no restatement, not proof. The 09:00 value for 2026-10-16 (4.0825) also matches the live 09:00 call.
+- **The local file `data/exchange-rates (1).csv` is the 09:00 session middle rate, not 17:00.** It matches the `daily_0900` USD middle series on 5,753 of 5,753 dates (max difference 0.0000), and matches 17:00 on only 14.2% of dates (max difference 0.1225). Anyone using that CSV as "the BNM rate" is using the morning fixing.
+- Timing: the 09:00 session sits in Malaysian morning, well before the US Friday close; 17:00 is also before the US open on the same calendar date. The brief's `release_date = observation_date + 1` stays conservative for both. For a Friday origin, the 09:00 file would allow same-day use, but only if the posting time is shown; it is not.
+- The 17:00 file's latest row on 2026-10-16 (fetch day) is 2026-10-15, because the file updates after the 17:00 fixing. 09:00 already had 2026-10-16.
+- Live BNM API: the plain `/exchange-rate/USD` call returns the **latest session** (here 11:30, with `middle_rate: null`), so it is not a reliable 17:00 source. Use `/date/{date}?session=1700`.
+
+### 2. FRED / ALFRED
+- The keyless `fredgraph.csv` accepts `vintage_date` but returns the same current file for every date. It cannot answer the vintage question.
+- Vintages exist for all three, with `output_type=4` and the full real-time window:
+  - `DEXMAUS`: from **2014-03-18** (matches the brief). Observations before 2014-03-17 need the conservative rule (first Monday strictly after the observation week). First release is a Monday batch for the previous Monday to Friday: lag median 5 days, p90 7, max 10, no negative lags.
+  - `DDFUELNYH` and `DCOILBRENTEU`: from **2011-04-06**. `DDFUELNYH` lacks vintages for 2006-06 to 2011-04 (1,204 observations), so those need the fallback `observation_date + 7 days`. `DCOILBRENTEU` lacks them before 2011-04 (matches the brief's "exact from 2011-04").
+- **Correction to the brief on diesel timing:** the brief says FRED posts `DDFUELNYH` "about 2 days late". That is the current-value update time. The first-release lag is **median 6 days, p90 8, max 15**, batched on Wednesdays (some Thursdays, a few Mondays in 2025), same as Brent. So a Friday origin sees diesel from the previous week, not from two days earlier. The fallback of 7 days is consistent with this but should be 8 to cover p90.
+- One batch: 24 `DDFUELNYH` observations all show release date 2018-02-22. Using the recorded dates verbatim is safe (late is conservative). One row each for `DDFUELNYH` and `DCOILBRENTEU` has a lag of -1 (release one day before its observation date), which must be clamped or flagged; the Task 2 acceptance test (`release_date >= observation_date`) would fail on it.
+- Current-data facts: `DDFUELNYH` ends 2026-10-14 at 5.066 USD/gal (well above the 2.50 / 3.94 in the brief, so the 2026 diesel shock has continued); `DCOILBRENTEU` ends 2026-10-14 at 126.55; `DEXMAUS` ends 2026-10-09 (a week behind BNM, the H.10 batch effect).
+- FRED notes carry no copyright text through the API; the "review series notes" warning on the website was not read. Terms for publishing derived EIA tables remain unchecked.
+
+### 3. EIA
+- Every v2 route needs a key. No key, no further information. Not needed if ALFRED turns out to carry `DDFUELNYH`.
+
+### 4. USDA
+- MARS answers 403 on the master list and on reports 3222 and 3511 without credentials. Auth style, row limits and the earliest date for 3222 are **unverified**.
+- ESMIS: 17 listing pages, 167 unique weekly `NW_GR116.TXT` files, **2018-11-27 to 2022-02-01**. The text confirms the fields: crude soybean oil (cents/lb, offer range), 46.5% soybean meal R and T ($/ton), soybeans ($/bu, bid range), a monthly price block, and a notice that the report merges into national feedstuff reports on 2022-02-07.
+- Only the oldest and newest listing pages were sampled. I did not parse all 167 files, so gaps or format changes inside the archive are unchecked. The two TXT fetches in this run both returned the 2022-02-01 file (a link-selection bug in the probe), so older-format files have **not** been inspected.
+- Archive depth vs the scored window: the first scored origin is index 26 = **2018-12-14**, so ESMIS starts 17 days earlier. Context windows before that have no meal data, which Chronos-2 treats as masked NaN for covariates, but check that on real input.
+- The series-break size (Iowa meal vs `AMS_3511` meal around 2022-02-07) is **not measured**: `AMS_3511` needs MARS.
+- `NW_GR116` before 2018-11 is not on ESMIS. The earliest date through MARS is unknown.
+
+### 5. Chronos-2 (source read, no model executed)
+- Installed `chronos-forecasting` 2.3.2; `predict_df` signature is `(df, future_df=None, id_column='item_id', timestamp_column='timestamp', target='target', prediction_length=None, quantile_levels=[0.1..0.9], batch_size=256, context_length=None, cross_learning=False, validate_inputs=True, freq=None, **predict_kwargs)`. Note the default `quantile_levels` is nine deciles, so the 99-level list must always be passed explicitly, and `id_column` defaults to `item_id`, not `id`.
+- `revision`: `Chronos2Pipeline.from_pretrained(path, *args, **kwargs)` forwards `**kwargs` to `AutoConfig.from_pretrained` and the model loader (`chronos/base.py:337`), so `revision=` is passed through to Hugging Face. **Not exercised**: no model was downloaded.
+- Pinned commit: `refs/heads/main` of `amazon/chronos-2` is `29ec3766d36d6f73f0696f85560a422f50e8498c`, and the short hash `29ec376` resolves through the HF revision API. The teammate's pin matches the current head of `main`. The full hash must still be used in code.
+- NaNs: the model builds `context_mask` from NaNs in the context when none is supplied (`chronos2/model.py:398`), so NaN in target or past covariates is masked, not imputed. Future covariates with NaN need a mask or are treated as unknown.
+- Context: `context_length` larger than the model maximum is reset to the model maximum with a warning (`pipeline.py:571-576`). Default `default_context_length` is 2048.
+- Determinism and covariate-count advice: not found in the source. Unverified; needs a repeated-run test.
+
+### 6. Origin counts (computed, not requested)
+- `pd.date_range("2016-01-01", "2026-09-25", freq="28D")` gives **141 origins**, first 2016-01-01 (a Friday), last 2026-09-25.
+- 141 - 26 warm-up = 115, but the **last origin (2026-09-25) has no outcome yet** (it needs the 2026-10-23 price), so **114 scored origins** is right on 2026-10-16. That reconciles the brief.
+- Post-release origins: after 2025-10-20 (official release) **13**, including 2025-10-24; after 2025-10-30 (teammate's date) **12**. With the unscorable last origin removed, that is **12 scored** (official cut-off) or **11 scored** (teammate's cut-off), which explains the teammate's 11. The 13 origins are 2025-10-24, 11-21, 12-19, 2026-01-16, 02-13, 03-13, 04-10, 05-08, 06-05, 07-03, 07-31, 08-28 and 09-25.
+
+## Not verified (carry forward)
+- FRED and EIA terms wording.
+- EIA API route and series (key needed).
+- MARS auth scheme, row limits, earliest date for report 3222, `AMS_3511` meal, series-break size.
+- Older ESMIS file formats; completeness of the 167 files.
+- BNM OpenAPI terms of use; data.gov.my terms-of-use page.
+- Crush yields (11 lb oil / 44 lb meal / 60 lb per bushel) and the ULSD gallons-per-tonne constant: no source checked.
+- Chronos-2 determinism; effect of `revision=` in a real load.
+- Which AMS report and endpoint the soybean oil target uses (teammate).
+
+## Deviations from the brief
+- The brief says the existing pipeline can be reused. The repo contains no such code (see the report in chat); only a scaffold and two untracked fetch scripts.
+- Scored origins: 114 holds only because the last origin is not yet scorable. Post-release scored origins: 12 under the official 2025-10-20 cut-off (11 under the teammate's date).
+- `DDFUELNYH` first-release lag is about 6 days, not 2.
+- The local BNM CSV is the 09:00 fixing, not 17:00.

@@ -1,0 +1,79 @@
+# Driver sources, constants and release-date rules.
+# All dates are calendar dates in each source's local market time; we treat them as
+# naive dates. Friday origins are compared with release_date using <= (see align.py).
+# Terms: working assumption (2026-10-16) is that all licence questions are cleared;
+# links are recorded so they can be revisited before anything is published.
+
+timezone_note: >-
+  observation_date and release_date are naive calendar dates. BNM and MPOB dates are
+  Malaysian dates, FRED/ALFRED dates are US dates. Release rules below are chosen so the
+  difference cannot leak information into a US Friday origin.
+
+series:
+  palm_mpob:
+    description: MPOB daily crude palm oil price, Local Delivered, MYR per tonne
+    source_url: https://bepi.mpob.gov.my/admin2/price_local_daily_view_cpo_msia.php
+    terms_url: https://mpob.gov.my/  # copyright notice: no republishing without DG consent
+    release_rule: next MPOB working day (next date with a published price)
+    commit_raw: false
+
+  usdmyr_bnm:
+    description: BNM USD/MYR, 17:00 session, middle rate, MYR per 1 USD (data.gov.my)
+    source_url: https://storage.data.gov.my/finsector/exr/daily_1700.parquet
+    catalogue_url: https://data.gov.my/data-catalogue/exchangerates_daily_1700
+    terms_url: https://creativecommons.org/licenses/by/4.0/
+    release_rule: observation_date + 1 calendar day (republication time undocumented)
+    release_lag_days: 1
+
+  usdmyr_dexmaus:
+    description: FRED DEXMAUS, Fed H.10 noon NY rate, MYR per 1 USD
+    fred_id: DEXMAUS
+    source_url: https://fred.stlouisfed.org/series/DEXMAUS
+    terms_url: https://fred.stlouisfed.org/legal/
+    release_rule: ALFRED first release; before vintages start, first Monday strictly after the observation week
+    fallback: next_monday_after_week
+
+  brent_fred:
+    description: FRED DCOILBRENTEU, Brent spot, USD per barrel (EIA)
+    fred_id: DCOILBRENTEU
+    source_url: https://fred.stlouisfed.org/series/DCOILBRENTEU
+    terms_url: https://www.eia.gov/about/copyrights_reuse.php
+    release_rule: ALFRED first release; before vintages start, observation_date + 8 days
+    fallback: fixed_lag
+    fallback_lag_days: 8  # measured p90 first-release lag 2011-2026 is 8 days
+
+  ulsd_nyh_fred:
+    description: FRED DDFUELNYH, NY Harbor ULSD No. 2 diesel spot, USD per gallon (EIA)
+    fred_id: DDFUELNYH
+    source_url: https://fred.stlouisfed.org/series/DDFUELNYH
+    terms_url: https://www.eia.gov/about/copyrights_reuse.php
+    release_rule: ALFRED first release; before vintages start, observation_date + 8 days
+    fallback: fixed_lag
+    fallback_lag_days: 8  # brief said 7; measured p90 is 8
+
+  soy_iowa_esmis:
+    description: USDA AMS NW_GR116 Iowa Soybean Processor Report (oil, meal, beans), weekly TXT
+    source_url: https://esmis.nal.usda.gov/publication/iowa-soybean-processor-report
+    terms_url: https://www.usda.gov/policies-and-links
+    release_rule: release_date = report date (prices as of 2:30 p.m. that day)
+    covers: 2018-11-27 to 2022-02-01 (167 releases); after 2022-02-07 see AMS_3511 (MARS key needed)
+
+constants:
+  lb_per_tonne:
+    value: 2204.62262
+    source: exact definition, 1 lb = 0.45359237 kg
+  short_ton_kg:
+    value: 907.18474
+    source: exact definition, 2000 lb
+  gal_per_tonne_ulsd:
+    value: 312.6
+    source: >-
+      ASSUMPTION, not from an official table. Density 0.845 kg/L (top of the EN 590 range,
+      typical for US ULSD) -> 1000/0.845 = 1183.4 L = 312.6 US gal (3.785411784 L/gal).
+      Only shifts log_ratio by a constant; verify before quoting USD/t levels.
+  crush_oil_lb_per_bu:
+    value: 11.0
+    source: "[recalled] standard board-crush yield; not verified against a USDA table"
+  crush_meal_short_ton_per_bu:
+    value: 0.022
+    source: "[recalled] 44 lb meal per 60 lb bushel; not verified"
