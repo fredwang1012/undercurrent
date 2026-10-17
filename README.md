@@ -73,7 +73,7 @@ At each forecast date, only data available on that date may be used: lagged driv
 configs/        drivers.yaml (sources, constants, release rules), frozen_design.yaml (frozen grid),
                 teammate_results_2026-10-15.yaml (their numbers, for comparison)
 data/           raw / clean (contents are gitignored; see data/README.md)
-docs/           driver_verification.md, chronos2_notes.md, handoff_m3.md, briefs/
+docs/           driver_verification.md, chronos2_notes.md, handoff_m3.md, pipeline.md
 notebooks/      analysis notebooks (outputs stripped on commit)
 reports/        drivers_results.md (generated), 2026.10.15_results.md (teammate), figures/
 src/undercurrent/
