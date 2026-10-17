@@ -60,13 +60,13 @@ CRPS on the 4-week log return; lower is better. Difference is M1 minus the run (
 | E2 | Nino 3.4 lagged 26 and 52 weeks | 0.0444 | +0.0004 [-0.0010, +0.0019] |
 | E3 | palm-belt rain | 0.0439 | +0.0009 [-0.0001, +0.0019] |
 | E4 | deep sea freight PPI | 0.0448 | +0.0000 [-0.0015, +0.0016] |
-| E5 | IMF soybean oil | 0.0448 | +0.0000 [-0.0013, +0.0012] |
+| E5 | IMF soybean oil | 0.0447 | +0.0001 [-0.0011, +0.0012] |
 | E6 | Iowa soybean oil (from 2018-11) | 0.0447 | +0.0001 [-0.0004, +0.0007] |
-| E7 | all full-history drivers together | 0.0443 | +0.0005 [-0.0016, +0.0027] |
+| E7 | all full-history drivers together | 0.0441 | +0.0007 [-0.0012, +0.0027] |
 
 - Every interval includes zero: **no detectable difference at this power**, for every driver and for all of them together.
 - Rain (E3) comes closest (+2.0%, interval [-0.0001, +0.0019] only just includes zero). Treat it as a lead to check, not a result.
-- Negative controls (POGO inputs shuffled, shifted or replaced) show no gain (-0.3% to -0.6%, all intervals include zero).
+- Negative controls (POGO inputs shuffled, shifted or replaced) show no gain (-0.4% to -0.5%, all intervals include zero).
 - Our M0/M1/M2 are within 0.0004 CRPS of the 2026-10-15 numbers, and all five of those findings reproduce. Both use the pipeline on main; the gap comes from M0 mean vs median centring, log-price input to Chronos-2, and a later data pull.
 - Chronos-2 is overconfident (90% intervals cover 85% for M1 and 83% for P1). The June 2022 export-ban origin carries a large share of total CRPS; dropping it changes nothing.
 - E1-E7 were added after the design was frozen, so they are exploratory.

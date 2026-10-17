@@ -26,7 +26,7 @@ chronos:
   revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
   device: cpu
   batch_size: 4            # small batches keep CPU memory low; scores differ only by ~1e-6
-  num_threads: 4           # cap CPU threads; full-core runs overheated the laptop
+  num_threads: 2           # cap CPU threads; 4 threads overheated the laptop (2026-10-17)
   context: all Fridays from 2008-01-04 up to the origin (max 8192)
   covariate_transform: log level (brent); log ratio (pogo)
   past_only: true          # future_df = None

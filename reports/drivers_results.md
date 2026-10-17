@@ -11,7 +11,7 @@ Soybean oil runs S1-S4 are **not run**: the weekly Iowa soybean oil target from 
 - **Primary palm run P1 (pogo):** CRPS 0.0448 vs M1 0.0448; relative change +0.06% (positive = better), 95% CI on the raw difference [-0.0010, +0.0011] over 114 scored origins. No detectable difference at this power.
 - **Any new driver run significantly better than M1?** 0 of 2. Significantly worse: 0 of 2.
 - **M2 with Brent vs M1:** +0.56%, no detectable difference at this power.
-- **Negative controls:** the block-permuted drivers score -0.6% vs M1 (no detectable difference at this power); no control shows a gain.
+- **Negative controls:** the block-permuted drivers score -0.4% vs M1 (no detectable difference at this power); no control shows a gain.
 - **Calibration:** 90% coverage for M1 0.85, P1 0.83; 80% coverage 0.72 and 0.73. All of these runs are overconfident (90% coverage below 0.90).
 
 ## Comparison with the 2026-10-15 results (M0, M1, M2-Brent)
@@ -56,9 +56,9 @@ Both sets of intervals include 0 everywhere, so the conclusion is unchanged: no 
 | M2_brent          | 114.0000 | 0.0446 |  0.7368 |  0.8596 |           0.1667 |
 | P1                | 114.0000 | 0.0448 |  0.7281 |  0.8333 |           0.1842 |
 | P2                | 114.0000 | 0.0442 |  0.7632 |  0.8421 |           0.1579 |
-| P1_block_permute  | 114.0000 | 0.0451 |  0.7368 |  0.8246 |           0.1754 |
-| P1_circular_shift | 114.0000 | 0.0450 |  0.7456 |  0.8421 |           0.1667 |
-| P1_irrelevant     | 114.0000 | 0.0450 |  0.7281 |  0.8246 |           0.1842 |
+| P1_block_permute  | 114.0000 | 0.0450 |  0.7281 |  0.8333 |           0.1754 |
+| P1_circular_shift | 114.0000 | 0.0450 |  0.7368 |  0.8421 |           0.1667 |
+| P1_irrelevant     | 114.0000 | 0.0450 |  0.7018 |  0.8333 |           0.1930 |
 
 ## Comparisons
 
@@ -66,11 +66,11 @@ Both sets of intervals include 0 everywhere, so the conclusion is unchanged: no 
 |:-------------------|----:|---------:|--------:|--------:|--------:|--------:|:---------------------------------------|
 | ('M1', 'M0')       | 114 | 114.0000 |  0.0003 | -0.0012 |  0.0022 |  0.7605 | no detectable difference at this power |
 | ('M1', 'M2_brent') | 114 | 114.0000 |  0.0003 | -0.0011 |  0.0017 |  0.5617 | no detectable difference at this power |
-| ('M1', 'P1')       | 114 | 114.0000 |  0.0000 | -0.0010 |  0.0011 |  0.0590 | no detectable difference at this power |
+| ('M1', 'P1')       | 114 | 114.0000 |  0.0000 | -0.0010 |  0.0011 |  0.0586 | no detectable difference at this power |
 | ('M1', 'P2')       | 114 |  91.2000 |  0.0006 | -0.0010 |  0.0023 |  1.2648 | no detectable difference at this power |
 | ('M2_brent', 'M0') | 114 | 112.1000 |  0.0001 | -0.0024 |  0.0028 |  0.2000 | no detectable difference at this power |
-| ('M2_brent', 'P1') | 114 | 114.0000 | -0.0002 | -0.0011 |  0.0007 | -0.5055 | no detectable difference at this power |
-| ('M2_brent', 'P2') | 114 | 111.2000 |  0.0003 | -0.0005 |  0.0013 |  0.7072 | no detectable difference at this power |
+| ('M2_brent', 'P1') | 114 | 114.0000 | -0.0002 | -0.0011 |  0.0007 | -0.5059 | no detectable difference at this power |
+| ('M2_brent', 'P2') | 114 | 111.2000 |  0.0003 | -0.0005 |  0.0013 |  0.7071 | no detectable difference at this power |
 
 ## Negative controls (P1 inputs replaced; must not beat M1)
 
@@ -78,10 +78,10 @@ Both sets of intervals include 0 everywhere, so the conclusion is unchanged: no 
 
 |                             |   n |    n_eff |    diff |   ci_lo |   ci_hi |   rel_% | verdict                                |
 |:----------------------------|----:|---------:|--------:|--------:|--------:|--------:|:---------------------------------------|
-| ('M1', 'P1')                | 114 | 114.0000 |  0.0000 | -0.0010 |  0.0011 |  0.0590 | no detectable difference at this power |
-| ('M1', 'P1_block_permute')  | 114 | 114.0000 | -0.0003 | -0.0017 |  0.0010 | -0.6277 | no detectable difference at this power |
-| ('M1', 'P1_circular_shift') | 114 | 114.0000 | -0.0002 | -0.0011 |  0.0006 | -0.4525 | no detectable difference at this power |
-| ('M1', 'P1_irrelevant')     | 114 | 114.0000 | -0.0002 | -0.0011 |  0.0008 | -0.3476 | no detectable difference at this power |
+| ('M1', 'P1')                | 114 | 114.0000 |  0.0000 | -0.0010 |  0.0011 |  0.0586 | no detectable difference at this power |
+| ('M1', 'P1_block_permute')  | 114 | 105.6000 | -0.0002 | -0.0018 |  0.0014 | -0.4323 | no detectable difference at this power |
+| ('M1', 'P1_circular_shift') | 114 | 114.0000 | -0.0002 | -0.0011 |  0.0007 | -0.4465 | no detectable difference at this power |
+| ('M1', 'P1_irrelevant')     | 114 | 114.0000 | -0.0002 | -0.0012 |  0.0007 | -0.4986 | no detectable difference at this power |
 
 ## Exploratory drivers (added after the freeze; not part of the frozen comparison)
 
@@ -97,9 +97,9 @@ Same origins, model and scoring as the frozen grid. Covariates: Nino 3.4 SST ano
 | E2_nino34_lags | climate    | 114 | 0.0444 |  0.7281 |  0.8509 |           0.1842 |
 | E3_rain        | weather    | 114 | 0.0439 |  0.7895 |  0.9123 |           0.1316 |
 | E4_freight     | freight    | 114 | 0.0448 |  0.7368 |  0.8421 |           0.1842 |
-| E5_soyoil      | substitute | 114 | 0.0448 |  0.6930 |  0.8333 |           0.1930 |
+| E5_soyoil      | substitute | 114 | 0.0447 |  0.7105 |  0.8509 |           0.1930 |
 | E6_soyoil_iowa | substitute | 114 | 0.0447 |  0.7368 |  0.8947 |           0.1754 |
-| E7_all         | all        | 114 | 0.0443 |  0.7193 |  0.8421 |           0.2018 |
+| E7_all         | all        | 114 | 0.0441 |  0.7105 |  0.8596 |           0.2105 |
 
 |                          |   n |    n_eff |    diff |   ci_lo |   ci_hi |   rel_% | verdict                                |
 |:-------------------------|----:|---------:|--------:|--------:|--------:|--------:|:---------------------------------------|
@@ -107,16 +107,16 @@ Same origins, model and scoring as the frozen grid. Covariates: Nino 3.4 SST ano
 | ('M1', 'E2_nino34_lags') | 114 | 114.0000 |  0.0004 | -0.0010 |  0.0019 |  0.9180 | no detectable difference at this power |
 | ('M1', 'E3_rain')        | 114 | 114.0000 |  0.0009 | -0.0001 |  0.0019 |  1.9502 | no detectable difference at this power |
 | ('M1', 'E4_freight')     | 114 |  91.8000 |  0.0000 | -0.0015 |  0.0016 |  0.0271 | no detectable difference at this power |
-| ('M1', 'E5_soyoil')      | 114 | 103.2000 |  0.0000 | -0.0013 |  0.0012 |  0.0347 | no detectable difference at this power |
+| ('M1', 'E5_soyoil')      | 114 | 105.2000 |  0.0001 | -0.0011 |  0.0012 |  0.1949 | no detectable difference at this power |
 | ('M1', 'E6_soyoil_iowa') | 114 | 114.0000 |  0.0001 | -0.0004 |  0.0007 |  0.2811 | no detectable difference at this power |
-| ('M1', 'E7_all')         | 114 | 114.0000 |  0.0005 | -0.0016 |  0.0027 |  1.0343 | no detectable difference at this power |
+| ('M1', 'E7_all')         | 114 | 114.0000 |  0.0007 | -0.0012 |  0.0027 |  1.5286 | no detectable difference at this power |
 | ('M0', 'E1_nino34')      | 114 | 114.0000 | -0.0001 | -0.0020 |  0.0018 | -0.1759 | no detectable difference at this power |
 | ('M0', 'E2_nino34_lags') | 114 | 106.2000 |  0.0001 | -0.0023 |  0.0022 |  0.1587 | no detectable difference at this power |
 | ('M0', 'E3_rain')        | 114 | 114.0000 |  0.0005 | -0.0009 |  0.0017 |  1.1988 | no detectable difference at this power |
 | ('M0', 'E4_freight')     | 114 | 114.0000 | -0.0003 | -0.0023 |  0.0016 | -0.7391 | no detectable difference at this power |
-| ('M0', 'E5_soyoil')      | 114 | 114.0000 | -0.0003 | -0.0029 |  0.0018 | -0.7313 | no detectable difference at this power |
+| ('M0', 'E5_soyoil')      | 114 | 114.0000 | -0.0003 | -0.0025 |  0.0017 | -0.5699 | no detectable difference at this power |
 | ('M0', 'E6_soyoil_iowa') | 114 | 114.0000 | -0.0002 | -0.0019 |  0.0013 | -0.4831 | no detectable difference at this power |
-| ('M0', 'E7_all')         | 114 |  96.1000 |  0.0001 | -0.0031 |  0.0030 |  0.2759 | no detectable difference at this power |
+| ('M0', 'E7_all')         | 114 |  96.5000 |  0.0003 | -0.0025 |  0.0031 |  0.7740 | no detectable difference at this power |
 
 ## 2022 export-ban origin (2022-06-10, realised return -0.486)
 
@@ -133,7 +133,7 @@ Without that origin:
 |                    |   n |    n_eff |    diff |   ci_lo |   ci_hi |   rel_% | verdict                                |
 |:-------------------|----:|---------:|--------:|--------:|--------:|--------:|:---------------------------------------|
 | ('M1', 'M2_brent') | 113 | 113.0000 |  0.0001 | -0.0012 |  0.0016 |  0.3062 | no detectable difference at this power |
-| ('M1', 'P1')       | 113 | 113.0000 | -0.0000 | -0.0010 |  0.0011 | -0.0049 | no detectable difference at this power |
+| ('M1', 'P1')       | 113 | 113.0000 | -0.0000 | -0.0010 |  0.0011 | -0.0053 | no detectable difference at this power |
 
 ## Subperiods (mean CRPS)
 
