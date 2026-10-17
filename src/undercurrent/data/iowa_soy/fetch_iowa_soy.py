@@ -21,6 +21,18 @@ from undercurrent.data.iowa_soy import fetch_ams3511, fetch_nwgr116
 FOLDER = "iowa_soy"
 
 
+def nwgr116_entry(releases: list[dict]) -> dict:
+    """Fetch-log entry for NW_GR116 with the parsed row count and releases nothing parsed from."""
+    table, unparsed = fetch_nwgr116.parse_releases(releases)
+    return {
+        "series_id": "nwgr116_*",
+        "source_url": fetch_nwgr116.LISTING_URL,
+        "releases": len(releases),
+        "rows": len(table),
+        "unparsed_releases": unparsed,
+    }
+
+
 def main() -> list[dict]:
     releases = fetch_nwgr116.fetch_releases()
     common.snapshot(
@@ -31,13 +43,7 @@ def main() -> list[dict]:
         source_url=fetch_nwgr116.LISTING_URL,
         series_ids=list(fetch_nwgr116.FIELDS),
     )
-    entries = [
-        {
-            "series_id": "nwgr116_*",
-            "source_url": fetch_nwgr116.LISTING_URL,
-            "releases": len(releases),
-        }
-    ]
+    entries = [nwgr116_entry(releases)]
     _, raw = fetch_ams3511.fetch_report()
     url = f"{fetch_ams3511.MARS_BASE}/{fetch_ams3511.SLUG}"
     common.snapshot(

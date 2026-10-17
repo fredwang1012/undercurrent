@@ -37,7 +37,7 @@ def summary(scored: pd.DataFrame) -> pd.DataFrame:
             "cov90": g["cover90"].mean(),
             "pit_top_decile": pit_top,
         }
-    )
+    ).rename_axis("run")
 
 
 def compare(scored: pd.DataFrame, ref: str, run: str, block: int, n_boot: int, seed: int) -> dict:
@@ -433,13 +433,17 @@ def main() -> None:
     y2022 = scored[(scored["model"] == "M1") & (scored["origin"].dt.year == 2022)]
     special = y2022.loc[y2022["y_true"].idxmin(), "origin"]
     wide = scored.pivot(index="origin", columns="model", values="crps")
-    sp = pd.DataFrame(
-        {
-            "crps_all": wide.mean(),
-            "crps_without_2022_origin": wide.drop(index=special).mean(),
-            "share_of_total_crps": wide.loc[special] / wide.sum(),
-        }
-    ).loc[runs_main]
+    sp = (
+        pd.DataFrame(
+            {
+                "crps_all": wide.mean(),
+                "crps_without_2022_origin": wide.drop(index=special).mean(),
+                "share_of_total_crps": wide.loc[special] / wide.sum(),
+            }
+        )
+        .loc[runs_main]
+        .rename_axis("run")
+    )
     no_special = scored[scored["origin"] != special]
     comps_ns = cmp_table(no_special, ["M1"], ["M2_brent", primary])
 
@@ -465,7 +469,7 @@ def main() -> None:
             sub_mean(idx >= pd.Timestamp("2026-03-01"), "diesel stress 2026-03+"),
         ],
         axis=1,
-    ).T
+    ).T.rename_axis(columns="run")
 
     rec_text, rec_table = reconciliation()
     fig = pit_figure(scored, ["M1", "M2_brent", primary])

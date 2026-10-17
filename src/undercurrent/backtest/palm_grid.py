@@ -160,7 +160,7 @@ def main() -> None:
     config = {"design": design, "exploratory_runs": list(explo)}
     if args.convert_legacy:  # return before torch and Chronos2 are imported
         table = convert_legacy(pd.read_parquet(args.convert_legacy), LEVELS)
-        write_outputs(table, config)
+        write_outputs(table, {**config, "converted_from": str(args.convert_legacy)})
         print(f"converted {len(table)} rows to {OUT_DIR}")
         return
 

@@ -114,3 +114,17 @@ def test_iowa_prepare_keeps_esmis_release_dates(dirs):
     out = pd.read_parquet(common.CLEAN_DIR / "soyoil_iowa_nwgr116.parquet")
     assert out["value"].iloc[0] == 56.0
     assert out["release_date"].iloc[0] == pd.Timestamp("2020-01-07")
+
+
+def test_nwgr116_fetch_log_entry_counts_rows_and_unparsed():
+    from undercurrent.data.iowa_soy import fetch_iowa_soy, fetch_nwgr116
+
+    releases = [
+        {"release_date": "2020-01-03", "url": "u1", "text": "no report here"},
+        {"release_date": "2020-01-10", "url": "u2", "text": ""},
+    ]
+    entry = fetch_iowa_soy.nwgr116_entry(releases)
+    assert entry["releases"] == 2
+    assert entry["rows"] == 0
+    assert entry["unparsed_releases"] == ["2020-01-03", "2020-01-10"]
+    assert entry["source_url"] == fetch_nwgr116.LISTING_URL
