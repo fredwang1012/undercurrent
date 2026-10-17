@@ -25,8 +25,9 @@ Not available: the weekly Iowa soybean oil target (2007-). MARS does not serve t
 
 ## Conventions to follow
 - **Information set.** At origin `t` use only rows with `release_date <= t`. Align to Fridays first, then derive. A derived series' release date is the max of its inputs'.
-- **Currency.** Targets stay native: palm in MYR/t, soybean oil in USD c/lb; returns are log returns. USD/MYR is a palm-only driver. `palm_usd = palm_myr / usdmyr` is used only inside POGO and as a diagnostic.
-- **Transforms used in M2.** `log(brent)`, `log(usdmyr)`, `pogo = log(palm_usd_t / (ulsd_usd_gal * 312.6))`. `312.6 gal/t` assumes density 0.845 kg/L and is not from an official table; it shifts POGO by a constant only.
+- **Currency.** Targets stay native: palm in MYR/t, soybean oil in USD c/lb; returns are log returns. USD/MYR is no longer a covariate (design change 2026-10-17); it is only a conversion input. `palm_usd = palm_myr / usdmyr` is used only inside POGO and as a diagnostic.
+- **Current covariates.** Frozen: `brent`, `pogo`. Exploratory (`configs/exploratory_drivers.yaml`): `nino34`, `nino34_lag26`, `nino34_lag52`, `rain_palm`, `freight_ppi`, `soyoil_imf`, `soyoil_iowa`.
+- **Transforms.** `log(brent)`, `pogo = log(palm_usd_t / (ulsd_usd_gal * 312.6))`. `312.6 gal/t` assumes density 0.845 kg/L and is not from an official table; it shifts POGO by a constant only.
 - **Units.** 1 USD/t = c/lb x 22.0462; meal is per short ton (907.185 kg).
 
 ## Quirks

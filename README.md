@@ -7,19 +7,47 @@ Head-to-head test of two ways to feed market drivers (exchange rates, energy pri
 
 Deliverables are one notebook and a short report. A finding that feeding drivers in directly is sufficient counts as a full result.
 
-## Status (2026-10-16)
+## Status (2026-10-17)
 
-**Short version:** the new palm oil drivers are built, tested and scored. None of them gives a detectable improvement over Chronos-2 alone or Chronos-2 + Brent. The soybean oil half is blocked on one missing data series.
+**Short version:** the palm oil drivers are built and tested. On the old 2026-10-16 grid none of them gave a detectable improvement over Chronos-2 alone or Chronos-2 + Brent. The design changed on 2026-10-17, so the palm grid needs a rerun. The soybean oil half is blocked on one missing data series.
+
+### Branches
+
+| Branch | Who | What |
+|---|---|---|
+| `main` | Dennis | PR #1 merged: data contract, Friday as-of alignment, M0/M1/M2 with Brent, backtest runner and scoring. Targets are palm and soybean oil. |
+| `yifei` | Yifei | Renames backtest modules, shared FRED module, soybean oil drivers (Gulf diesel, natural gas, broad USD, BRL, CNY, MYR), Granger/CCF driver screening. |
+| `driver-exports` | Siyi | MPOB monthly palm oil exports driver. |
+| `data/drivers` | this branch | See below. |
+
+### What this branch adds
+
+- Palm drivers POGO (palm vs NY Harbor diesel, both in USD/t) and Brent.
+- Negative controls and leakage tests.
+- The frozen palm grid, run on the shared runner.
+- Iowa soybean data from 2018-11 onward.
+- Exploratory climate, weather, freight and soybean oil drivers.
+
+### Design change, 2026-10-17
+
+USD/MYR is no longer a covariate. It only converts palm to USD inside POGO. Runs are now P1 = POGO (primary) and P2 = Brent + POGO. The change is recorded as a deviation in `configs/frozen_design.yaml`.
+
+### Currency note
+
+Palm is in MYR/t, soybean oil in US cents/lb, Brent in USD/bbl. All models use 4-week log returns, so units do not affect them. USD conversion matters only for spreads.
 
 | Piece | State |
 |---|---|
 | M0, M1, M2 on palm and soybean oil (teammate, 2026-10-15) | done, see `reports/2026.10.15_results.md` |
-| New palm drivers: USD/MYR (BNM), POGO (palm vs NY Harbor diesel) | **done and scored**, `reports/drivers_results.md` |
+| Palm drivers: POGO, Brent | built; grid rerun pending after the design change |
+| Exploratory runs E1-E6 | built, not yet run (see below) |
 | Soybean oil drivers: oil vs diesel, meal / oil share | **blocked**: no weekly soybean oil target before 2022 |
-| Driver data fetchers, Friday alignment, leakage tests | done (30 tests; Chronos leakage test with `UNDERCURRENT_SLOW=1`) |
+| Driver data fetchers, Friday alignment, leakage tests | done (Chronos leakage test with `UNDERCURRENT_SLOW=1`) |
 | M3 hierarchical driver model, M4 BPS, M5 linear pool | not started (teammates); handoff note in `docs/handoff_m3.md` |
 
-### Palm oil results (114 scored origins, CRPS on the 4-week log return)
+### Palm oil results
+
+2026-10-16 grid (old run definitions, before the design change); rerun pending. The P1 to P4 labels below are the old ones. 114 scored origins, CRPS on the 4-week log return.
 
 | Run | CRPS | Difference vs Chronos-2 alone |
 |---|---|---|
@@ -34,11 +62,13 @@ Deliverables are one notebook and a short report. A finding that feeding drivers
 - Our rebuilt baselines are within 0.0003 CRPS of the teammate's, and all five of their findings reproduce.
 - Chronos-2 is overconfident (90% intervals cover 85-87%). The June 2022 export-ban origin carries about 8% of total CRPS; dropping it changes nothing.
 
-Full tables, 2022 and post-release splits, regimes and PIT: `reports/drivers_results.md`.
+Full tables, 2022 and post-release splits, regimes and PIT: `reports/drivers_results.md` (old grid).
+
+Exploratory runs E1-E6 (Nino 3.4, Nino 3.4 lagged 26/52 weeks, palm-belt rain, deep sea freight PPI, IMF soybean oil, Iowa soybean oil) are built, not yet run. The hypothesis is no gain.
 
 ### What is blocked, and what we need
 
-1. **Weekly Iowa soybean oil target (2007 onward).** USDA's MARS API does not serve the old Iowa report (`NW_GR116`) and its replacement `AMS_3511` starts 2022-02-11. We need the teammate's CARD extract and the AMS report ID it came from. Until then soybean runs S1-S4 are not run.
+1. **Weekly Iowa soybean oil target (2007 onward).** The IMF monthly soybean oil price (FRED PSOILUSDM) is scripted and covers 1992 onward, but a weekly soybean oil target still needs the CARD extract. USDA's MARS API does not serve the old Iowa report (`NW_GR116`) and its replacement `AMS_3511` starts 2022-02-11. We need the teammate's CARD extract and the AMS report ID it came from. Until then soybean runs S1-S4 are not run.
 2. **Terms confirmation from the partner (Khashayar).** Working assumption is that all source terms are fine. Nothing derived from MPOB (copyright notice) should be published until he confirms.
 3. **Two numbers to confirm:** diesel gallons per tonne (312.6, assumed from density 0.845 kg/L) and the soybean crush yields (11 lb oil / 44 lb meal per bushel). Both are unverified; the palm results only depend on the first through a constant shift.
 
@@ -71,7 +101,7 @@ At each forecast date, only data available on that date may be used: lagged driv
 
 ```
 configs/        drivers.yaml (sources, constants, release rules), frozen_design.yaml (frozen grid),
-                teammate_results_2026-10-15.yaml (their numbers, for comparison)
+                exploratory_drivers.yaml, teammate_results_2026-10-15.yaml (their numbers, for comparison)
 data/           raw / clean (contents are gitignored; see data/README.md)
 docs/           driver_verification.md, chronos2_notes.md, handoff_m3.md, pipeline.md
 notebooks/      analysis notebooks (outputs stripped on commit)
@@ -79,7 +109,7 @@ reports/        drivers_results.md (generated), 2026.10.15_results.md (teammate)
 src/undercurrent/
   data/         one folder per series (fetch_*.py, prepare_*.py), schema.py, weekly.py, alfred.py, fetch_all.py
   drivers/      derive.py (spreads, units), controls.py (negative controls), panel.py (point-in-time model frames)
-  models/       base.py, random_walk.py, chronos2.py, chronos2_frame.py (frozen palm grid)
+  models/       base.py, random_walk.py, chronos2.py (shared by all runs)
   backtest/     runner.py, metrics.py, inference.py (bootstrap), palm_grid.py (frozen grid)
   reporting/    drivers_report.py
 tests/          pytest tests, run in CI
@@ -96,9 +126,12 @@ cp .env.example .env             # then add FRED_API_KEY, MARS_API_KEY, EIA_API_
 
 python -m undercurrent.data.fetch_all      # idempotent; writes data/raw and data/clean
 python -m undercurrent.backtest.palm_grid  # frozen palm grid, about 7 minutes on CPU; writes results/palm_grid/
+python -m undercurrent.backtest.palm_grid --exploratory  # also run the exploratory E1-E6 runs
 python -m undercurrent.reporting.drivers_report  # writes reports/drivers_results.md
 pytest                                      # UNDERCURRENT_SLOW=1 adds the Chronos leakage test
 ```
+
+The grid caps CPU at 4 threads and pauses between runs (`--cooldown`, default 15 s), because full-core runs overheated the laptop.
 
 Data comes from public sources (MPOB, BNM/data.gov.my, FRED/ALFRED, EIA, USDA AMS/ESMIS). No company data is used and no NDA applies. Keys live in `.env` only.
 
