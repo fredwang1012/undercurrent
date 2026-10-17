@@ -1,5 +1,5 @@
 # Lightweight tooling only. CI installs just this file (no torch).
-ruff
+ruff==0.16.9  # same version as .pre-commit-config.yaml
 pytest
 pre-commit
 nbstripout
