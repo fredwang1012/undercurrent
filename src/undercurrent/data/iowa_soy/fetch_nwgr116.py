@@ -5,6 +5,9 @@ crude soybean oil (cents/lb, offer range), 46.5% soybean meal rail and truck ($/
 and soybeans ($/bu, bid range). We store range midpoints, as for the oil target.
 ``release_date`` is the ESMIS release date. ``source_report`` marks the report family so
 the 2022-02-07 merger into ``AMS_3511`` can be flagged as a series break.
+
+The raw snapshot is JSON ``[{"release_date", "url", "text"}, ...]`` so the ESMIS release
+dates survive; ``fetch_iowa_soy.py`` writes it and ``prepare_iowa_soy.py`` parses it.
 """
 
 from __future__ import annotations
@@ -51,8 +54,8 @@ def parse_report(text: str) -> dict[str, float]:
     return out
 
 
-def fetch(max_pages: int = 30) -> tuple[pd.DataFrame, dict]:
-    """Walk the listing, download every TXT once, and return the long table."""
+def fetch_releases(max_pages: int = 30) -> list[dict]:
+    """Walk the listing and download every TXT once; return ``release_date``, ``url``, ``text``."""
     pairs: dict[str, str] = {}
     for page in range(max_pages):
         response = common.get_with_retry(LISTING_URL, params={"page": page})
@@ -61,13 +64,19 @@ def fetch(max_pages: int = 30) -> tuple[pd.DataFrame, dict]:
             break
         for date, path in found:
             pairs.setdefault(path, date)
-    rows = []
-    unparsed = []
-    texts = []
+    releases = []
     for path, date in sorted(pairs.items(), key=lambda kv: kv[1]):
         text = common.get_with_retry(ESMIS_ROOT + path).text
-        texts.append(f"===== {date} {path}\n{text}")
-        values = parse_report(text)
+        releases.append({"release_date": date, "url": ESMIS_ROOT + path, "text": text})
+    return releases
+
+
+def parse_releases(releases: list[dict]) -> tuple[pd.DataFrame, list[str]]:
+    """Long table from saved releases, and the release dates where no field parsed."""
+    rows, unparsed = [], []
+    for release in releases:
+        date = release["release_date"]
+        values = parse_report(release["text"])
         if not values:
             unparsed.append(date)
         for series_id, value in values.items():
@@ -81,20 +90,4 @@ def fetch(max_pages: int = 30) -> tuple[pd.DataFrame, dict]:
                     "source_report": "NW_GR116",
                 }
             )
-    common.snapshot(
-        "iowa_soy",
-        "\n".join(texts).encode("utf-8"),
-        "txt",
-        tag="nwgr116",
-        source_url=LISTING_URL,
-        series_ids=list(FIELDS),
-    )
-    table = pd.DataFrame(rows)
-    entry = {
-        "series_id": "nwgr116_*",
-        "source_url": LISTING_URL,
-        "releases": len(pairs),
-        "unparsed_releases": unparsed,
-        "rows": len(table),
-    }
-    return table, entry
+    return pd.DataFrame(rows), unparsed

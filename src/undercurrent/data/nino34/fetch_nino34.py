@@ -5,6 +5,14 @@ Source: ``wksst9120.for``, weekly OISST v2.1 regional means since 1981, anomalie
 release date is a conservative rule: centre date + 7 days (the file is updated on the Monday
 after the week ends, centre + 5). Recent weeks can be revised slightly; the as-of rule uses
 today's values, which is a small, documented look-ahead in levels, not in timing.
+
+Parsing is :func:`parse`, used by ``prepare_nino34.py``.
+
+Usage
+-----
+::
+
+    python -m undercurrent.data.nino34.fetch_nino34
 """
 
 from __future__ import annotations
@@ -38,17 +46,17 @@ def parse(text: str, series_id: str = "nino34") -> pd.DataFrame:
     return out
 
 
-def fetch(series_id: str, cfg: dict) -> tuple[pd.DataFrame, dict]:
-    """Download, snapshot and parse the weekly file."""
+def main() -> dict:
+    """Download the weekly file into ``data/raw/nino34/`` and log the fetch."""
+    series_id = "nino34"
+    cfg = common.load_config()["series"][series_id]
     response = common.get_with_retry(URL)
     response.raise_for_status()
     common.snapshot(series_id, response.content, "txt", source_url=URL, series_ids=[series_id])
-    table = parse(response.text, series_id)
-    entry = {
-        "series_id": series_id,
-        "source_url": URL,
-        "terms_url": cfg["terms_url"],
-        "rows": len(table),
-        "last_week": str(table["observation_date"].max().date()),
-    }
-    return table, entry
+    entry = {"series_id": series_id, "source_url": URL, "terms_url": cfg["terms_url"]}
+    common.log_fetch(entry)
+    return entry
+
+
+if __name__ == "__main__":
+    print(main())

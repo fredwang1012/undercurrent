@@ -1,4 +1,4 @@
-"""NOAA CPC weekly Nino 3.4 anomaly -> ``data/clean/nino34.parquet``.
+"""NOAA CPC weekly Nino 3.4 anomaly: latest raw text -> ``data/clean/nino34.parquet`` (offline).
 
 Usage
 -----
@@ -12,11 +12,13 @@ from __future__ import annotations
 from undercurrent.data import common
 from undercurrent.data.nino34 import fetch_nino34
 
+SERIES_ID = "nino34"
+
 
 def main() -> list[dict]:
-    table, entry = fetch_nino34.fetch("nino34", common.load_config()["series"]["nino34"])
-    common.log_fetch(entry)
-    return [common.write_clean(table, "nino34", positive=False)]
+    text = common.latest_snapshot(SERIES_ID, ".txt").read_text(encoding="utf-8")
+    table = fetch_nino34.parse(text, SERIES_ID)
+    return [common.write_clean(table, SERIES_ID, positive=False)]
 
 
 if __name__ == "__main__":

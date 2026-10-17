@@ -29,16 +29,16 @@ src/undercurrent/data/
 ├── palm_oil/     fetch_palm_oil.py  prepare_palm_oil.py
 ├── soybean_oil/                     prepare_soybean_oil.py   (raw CSV downloaded by hand)
 ├── usdmyr_bnm/   fetch_usdmyr_bnm.py  prepare_usdmyr_bnm.py
-├── usdmyr_dexmaus/                  prepare_usdmyr_dexmaus.py   (via alfred.py)
-├── ulsd_nyh_fred/                   prepare_ulsd_nyh_fred.py    (via alfred.py)
+├── usdmyr_dexmaus/ fetch_usdmyr_dexmaus.py  prepare_usdmyr_dexmaus.py   (via alfred.py)
+├── ulsd_nyh_fred/  fetch_ulsd_nyh_fred.py   prepare_ulsd_nyh_fred.py    (via alfred.py)
 ├── nino34/       fetch_nino34.py    prepare_nino34.py
 ├── rain_palm/    fetch_rain_palm.py prepare_rain_palm.py
-├── iowa_soy/     fetch_nwgr116.py, fetch_ams3511.py  prepare_iowa_soy.py   (exception: one USDA pull yields several series)
-├── freight_ppi/                     prepare_freight_ppi.py
-└── soyoil_imf/                      prepare_soyoil_imf.py
+├── iowa_soy/     fetch_iowa_soy.py  prepare_iowa_soy.py   (exception: one USDA pull yields several series; helpers in fetch_nwgr116.py, fetch_ams3511.py)
+├── freight_ppi/  fetch_freight_ppi.py       prepare_freight_ppi.py      (via alfred.py)
+└── soyoil_imf/   fetch_soyoil_imf.py        prepare_soyoil_imf.py       (via alfred.py)
 ```
 
-`python -m undercurrent.data.fetch_all` runs the driver-study prepare scripts (each fetches, then writes `data/clean/`; raw snapshots go to `data/raw/<id>/<date>[_<tag>].<ext>` with a `manifest.json`, the fetch log to `data/raw/fetch_log.jsonl`) (needs `FRED_API_KEY`, `MARS_API_KEY`).
+The driver series follow the same split as the team modules: `fetch_<id>.py` downloads to `data/raw/<id>/<date>[_<tag>].<ext>` with a `manifest.json` (and logs to `data/raw/fetch_log.jsonl`), and `prepare_<id>.py` reads the latest raw snapshot offline and writes `data/clean/`. `python -m undercurrent.data.fetch_all` runs fetch then prepare for every folder (needs `FRED_API_KEY`, `MARS_API_KEY`); `python -m undercurrent.data.fetch_all --offline` runs prepare only, from the raw files already on disk.
 The exploratory runs are `python -m undercurrent.backtest.palm_grid --exploratory` (configs/exploratory_drivers.yaml).
 Derived driver series (spreads such as POGO), negative controls and point-in-time model frames live in `src/undercurrent/drivers/`; the frozen palm grid is `python -m undercurrent.backtest.palm_grid`.
 

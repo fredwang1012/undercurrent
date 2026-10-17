@@ -1,7 +1,9 @@
-"""US PPI deep sea freight (FRED PCU483111483111), monthly -> ``data/clean/freight_ppi.parquet``.
+"""US PPI deep sea freight (FRED PCU483111483111): raw snapshots to clean (offline).
 
-First releases from ALFRED (see :mod:`undercurrent.data.alfred`); months published before
-the vintage archive starts get the conservative fallback lag in ``configs/drivers.yaml``.
+Writes ``data/clean/freight_ppi.parquet`` from the snapshots in ``data/raw/freight_ppi/``
+(``fetch_freight_ppi.py``). First releases from ALFRED (see :mod:`undercurrent.data.alfred`);
+periods published before the vintage archive starts get the conservative fallback lag
+in ``configs/drivers.yaml``.
 
 Usage
 -----
@@ -19,8 +21,7 @@ SERIES_ID = "freight_ppi"
 
 def main() -> list[dict]:
     cfg = common.load_config()["series"][SERIES_ID]
-    table, entry = alfred.fetch_series(SERIES_ID, cfg)
-    common.log_fetch(entry)
+    table, _ = alfred.prepare_from_raw(SERIES_ID, cfg)
     return [common.write_clean(table, SERIES_ID)]
 
 

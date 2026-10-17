@@ -95,6 +95,22 @@ def snapshot(
     return path
 
 
+def latest_snapshot(folder: str, suffix: str) -> Path:
+    """Return the newest ``data/raw/<folder>/`` file whose name ends with ``suffix``.
+
+    Snapshot names start with the download date, so the newest is the last in name order.
+    Raises ``FileNotFoundError`` (naming the folder) when none exists.
+    """
+    matches = sorted((RAW_DIR / folder).glob(f"*{suffix}")) if (RAW_DIR / folder).is_dir() else []
+    matches = [p for p in matches if p.name != "manifest.json"]
+    if not matches:
+        raise FileNotFoundError(
+            f"no '*{suffix}' snapshot in {RAW_DIR / folder}; run the fetch for {folder!r} first "
+            f"(python -m undercurrent.data.{folder}.fetch_{folder})"
+        )
+    return matches[-1]
+
+
 def validate_long(frame: pd.DataFrame, positive: bool = True) -> pd.DataFrame:
     """Check the data contract; return a sorted copy that keeps any flag columns."""
     checked = validate(frame[LONG_COLUMNS], positive=positive)

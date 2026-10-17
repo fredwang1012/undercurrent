@@ -10,6 +10,7 @@ The API key is read from ``FRED_API_KEY`` (repo-root ``.env``) and is never logg
 
 from __future__ import annotations
 
+import json
 import os
 
 import pandas as pd
@@ -111,20 +112,30 @@ def build_release_table(
     return out
 
 
-def fetch_series(series_id: str, cfg: dict) -> tuple[pd.DataFrame, dict]:
-    """Fetch one FRED series with first-release dates; return the table and a log entry."""
+def fetch_raw(series_id: str, cfg: dict) -> dict:
+    """Download one FRED series (initial releases and current vintage), snapshot both.
+
+    Returns the fetch-log entry. Offline cleaning is :func:`prepare_from_raw`.
+    """
     fred_id = cfg["fred_id"]
-    initial, raw_initial = _get(
+    _, raw_initial = _get(
         "series/observations",
         series_id=fred_id,
         output_type=4,
         realtime_start=_REALTIME_MIN,
         realtime_end=_REALTIME_MAX,
     )
-    current, raw_current = _get("series/observations", series_id=fred_id)
+    _, raw_current = _get("series/observations", series_id=fred_id)
     url, ids = cfg["source_url"], [series_id]
     common.snapshot(series_id, raw_initial, "json", tag="initial", source_url=url, series_ids=ids)
     common.snapshot(series_id, raw_current, "json", tag="current", source_url=url, series_ids=ids)
+    return {"series_id": series_id, "source_url": url, "terms_url": cfg["terms_url"]}
+
+
+def prepare_from_raw(series_id: str, cfg: dict) -> tuple[pd.DataFrame, dict]:
+    """Build the release table from the latest saved snapshots; return it and a summary entry."""
+    initial = json.loads(common.latest_snapshot(series_id, "_initial.json").read_bytes())
+    current = json.loads(common.latest_snapshot(series_id, "_current.json").read_bytes())
     table = build_release_table(
         initial["observations"],
         current["observations"],
@@ -134,8 +145,6 @@ def fetch_series(series_id: str, cfg: dict) -> tuple[pd.DataFrame, dict]:
     )
     entry = {
         "series_id": series_id,
-        "source_url": cfg["source_url"],
-        "terms_url": cfg["terms_url"],
         "rows": len(table),
         "rule_counts": table["release_rule"].value_counts().to_dict(),
     }

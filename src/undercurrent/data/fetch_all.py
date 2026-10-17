@@ -1,10 +1,12 @@
-"""Fetch and prepare every driver series for the driver study.
+"""Fetch (network -> raw) and prepare (raw -> clean) every driver series for the driver study.
 
-Raw responses go to ``data/raw/<id>/<date>[_<tag>].*`` with a ``manifest.json`` per folder;
-contract tables to ``data/clean/<series_id>.parquet``; one JSON line per fetch to
-``data/raw/fetch_log.jsonl``.
-Re-running is idempotent: a table is rewritten only when its content changed, and the
-summary says which ones did. Needs ``FRED_API_KEY`` and ``MARS_API_KEY`` in ``.env``.
+Each folder has ``fetch_<id>.py`` (downloads to ``data/raw/<id>/<date>[_<tag>].*`` with a
+``manifest.json``; one JSON line per fetch in ``data/raw/fetch_log.jsonl``) and
+``prepare_<id>.py`` (offline: latest raw snapshot -> ``data/clean/<series_id>.parquet``).
+This runner does fetch then prepare for each folder; ``--offline`` skips the fetch and
+prepares from the raw files already on disk. Re-running is idempotent: a table is rewritten
+only when its content changed, and the summary says which ones did. Fetching needs
+``FRED_API_KEY`` and ``MARS_API_KEY`` in ``.env``.
 
 Usage
 -----
@@ -12,56 +14,65 @@ Usage
 
     python -m undercurrent.data.fetch_all
     python -m undercurrent.data.fetch_all --only usdmyr_bnm ulsd_nyh_fred
+    python -m undercurrent.data.fetch_all --offline
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib
 import subprocess
 import sys
 
 import pandas as pd
-
-from undercurrent.data.freight_ppi import prepare_freight_ppi
-from undercurrent.data.iowa_soy import prepare_iowa_soy
-from undercurrent.data.nino34 import prepare_nino34
-from undercurrent.data.rain_palm import prepare_rain_palm
-from undercurrent.data.soyoil_imf import prepare_soyoil_imf
-from undercurrent.data.ulsd_nyh_fred import prepare_ulsd_nyh_fred
-from undercurrent.data.usdmyr_bnm import prepare_usdmyr_bnm
-from undercurrent.data.usdmyr_dexmaus import prepare_usdmyr_dexmaus
 
 #: Dennis's series (own CLI): run as modules, fetch then prepare.
 MODULE_SERIES = {
     "palm_oil": ["fetch_palm_oil", "prepare_palm_oil"],
     "brent": ["fetch_brent", "prepare_brent"],
 }
-PREPARE = {
-    "usdmyr_bnm": prepare_usdmyr_bnm,
-    "usdmyr_dexmaus": prepare_usdmyr_dexmaus,
-    "ulsd_nyh_fred": prepare_ulsd_nyh_fred,
-    "iowa_soy": prepare_iowa_soy,
-    "nino34": prepare_nino34,
-    "rain_palm": prepare_rain_palm,
-    "freight_ppi": prepare_freight_ppi,
-    "soyoil_imf": prepare_soyoil_imf,
-}
+#: Driver folders, each with ``fetch_<id>`` and ``prepare_<id>`` modules.
+DRIVER_FOLDERS = [
+    "usdmyr_bnm",
+    "usdmyr_dexmaus",
+    "ulsd_nyh_fred",
+    "iowa_soy",
+    "nino34",
+    "rain_palm",
+    "freight_ppi",
+    "soyoil_imf",
+]
+
+
+def _module(folder: str, stage: str):
+    return importlib.import_module(f"undercurrent.data.{folder}.{stage}_{folder}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--only", nargs="+", choices=[*MODULE_SERIES, *PREPARE], default=None)
+    parser.add_argument(
+        "--only", nargs="+", choices=[*MODULE_SERIES, *DRIVER_FOLDERS], default=None
+    )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="skip the network fetch and prepare from the raw files on disk",
+    )
     args = parser.parse_args()
     results = []
-    for name in args.only or [*MODULE_SERIES, *PREPARE]:
-        print(f"fetching {name} ...", flush=True)
+    for name in args.only or [*MODULE_SERIES, *DRIVER_FOLDERS]:
         if name in MODULE_SERIES:
-            for module in MODULE_SERIES[name]:
+            for module in MODULE_SERIES[name][1:] if args.offline else MODULE_SERIES[name]:
+                print(f"{module} ...", flush=True)
                 subprocess.run(
                     [sys.executable, "-m", f"undercurrent.data.{name}.{module}"], check=True
                 )
-        else:
-            results.extend(PREPARE[name].main())
+            continue
+        if not args.offline:
+            print(f"fetching {name} ...", flush=True)
+            _module(name, "fetch").main()
+        print(f"preparing {name} ...", flush=True)
+        results.extend(_module(name, "prepare").main())
     if results:
         print(pd.DataFrame(results)[["series_id", "rows", "changed"]].to_string(index=False))
 
