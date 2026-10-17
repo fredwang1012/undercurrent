@@ -98,8 +98,13 @@ def write_clean(frame: pd.DataFrame, series_id: str, positive: bool = True) -> d
 
 
 def read_clean(series_id: str) -> pd.DataFrame:
-    """Read a clean long table written by :func:`write_clean`."""
-    return pd.read_parquet(CLEAN_DIR / f"{series_id}.parquet")
+    """Read a clean long table written by :func:`write_clean`, validated on read.
+
+    ``positive`` comes from ``configs/series.yaml`` when the series is registered there
+    (default True), so anomaly and rainfall tables may be zero or negative.
+    """
+    positive = load_config("series.yaml").get(series_id, {}).get("positive", True)
+    return validate_long(pd.read_parquet(CLEAN_DIR / f"{series_id}.parquet"), positive=positive)
 
 
 def log_fetch(entry: dict) -> None:

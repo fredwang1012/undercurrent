@@ -46,6 +46,8 @@ def inputs_for(cov: str) -> list[str]:
     if base in SIMPLE_COVARIATES:
         return [SIMPLE_COVARIATES[base][0]]
     return COVARIATE_INPUTS[base]
+
+
 #: raw tables a negative control replaces (the new drivers only; never the target)
 CONTROLLED_INPUTS = ["usdmyr_bnm", "ulsd_nyh_fred"]
 

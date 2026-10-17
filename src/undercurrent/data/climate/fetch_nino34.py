@@ -21,7 +21,7 @@ _ROW = re.compile(r"^\s*(\d{2}[A-Z]{3}\d{4})\s+(.*)$")
 
 
 def parse(text: str, series_id: str = "nino34") -> pd.DataFrame:
-    """Parse the fixed-width file; keep the Nino 3.4 anomaly (5th of 8 numbers)."""
+    """Parse the fixed-width file; keep the Nino 3.4 anomaly (6th of 8 numbers, index 5)."""
     rows = []
     for line in text.splitlines():
         match = _ROW.match(line)

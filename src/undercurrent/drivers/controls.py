@@ -6,8 +6,12 @@ so the information-set logic is identical to the real driver.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
-import pandas as pd  # noqa: F401  (type of the tables handled here)
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 
 def block_permute(table: pd.DataFrame, block_len: int, seed: int) -> pd.DataFrame:

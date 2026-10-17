@@ -73,7 +73,8 @@ def load_tables(exploratory: bool) -> dict[str, pd.DataFrame]:
         soy = pd.concat(
             [common.read_clean("soyoil_iowa_nwgr116"), common.read_clean("soyoil_iowa_ams3511")]
         )
-        soy = soy.sort_values("observation_date").drop_duplicates("observation_date", keep="last")
+        soy = soy.sort_values("observation_date", kind="stable")
+        soy = soy.drop_duplicates("observation_date", keep="last")  # AMS_3511 wins on overlap
         tables["soyoil_iowa"] = soy.assign(series_id="soyoil_iowa").reset_index(drop=True)
     return tables
 
@@ -84,6 +85,22 @@ def check_information_set(releases: pd.DataFrame) -> None:
         late = releases[col].notna() & (releases[col] > releases.index)
         if late.any():
             raise AssertionError(f"{col}: {int(late.sum())} values released after their week")
+
+
+def format_result(frame: pd.DataFrame) -> pd.DataFrame:
+    """Rename a backtest frame to the stored schema (``run``, ``y``, ``q0.01`` ...)."""
+    names = [f"q{v:.2f}" for v in LEVELS]
+    out = frame.rename(columns={"model": "run", "y_true": "y"})
+    out = out.rename(columns=dict(zip(quantile_columns(LEVELS), names, strict=True)))
+    return out.drop(columns=["series_id", "origin_index", "horizon"])
+
+
+def merge_results(old: pd.DataFrame | None, new: pd.DataFrame, valid: set[str]) -> pd.DataFrame:
+    """Replace rows of the runs in ``new`` and drop rows of runs not in ``valid``."""
+    if old is None or old.empty:
+        return new
+    keep = old[old["run"].isin(valid) & ~old["run"].isin(new["run"].unique())]
+    return pd.concat([keep, new], ignore_index=True)
 
 
 def main() -> None:
@@ -100,13 +117,19 @@ def main() -> None:
     if args.limit:
         origins = origins[: args.limit]
     horizon = design["target"]["horizon_weeks"]
-    tables = load_tables(args.exploratory)
+    explo = exploratory_specs()
+    exploratory = args.exploratory or bool(set(args.runs or []) & set(explo))
+    tables = load_tables(exploratory)
     last_week = pd.Timestamp(tables[TARGET]["release_date"].max()).to_period("W-FRI").end_time
     last_week = last_week.normalize()
     specs = run_specs(design)
-    if args.exploratory:
-        specs.update(exploratory_specs())
+    valid = set(specs) | set(explo)  # runs allowed in the output file
+    if exploratory:
+        specs.update(explo)
     if args.runs:
+        unknown = sorted(set(args.runs) - valid)
+        if unknown:
+            parser.error(f"unknown run(s) {unknown}; valid names: {sorted(valid)}")
         specs = {k: v for k, v in specs.items() if k in args.runs}
 
     chronos = design["chronos"]
@@ -125,7 +148,6 @@ def main() -> None:
         deterministic=True,
     )
     walk = RandomWalk(center="mean")
-    frames = []
     for name, spec in specs.items():
         start = time.time()
         run_tables = panel.apply_control(tables, spec["control"])
@@ -137,7 +159,7 @@ def main() -> None:
             forecaster = model
             model.use_covariates = bool(spec["covariates"])
         forecaster.name = name
-        frames.append(
+        result = format_result(
             run_backtest(
                 forecaster,
                 {TARGET: prices},
@@ -148,24 +170,16 @@ def main() -> None:
                 {TARGET: cov} if cov is not None else None,
             )
         )
+        assert np.isfinite(result.filter(like="q0.").to_numpy()).all()
+        if args.limit:
+            print(result[["q0.50"]].describe().round(4))
+        else:  # save after each run so an interrupted grid keeps finished runs
+            OUT.parent.mkdir(parents=True, exist_ok=True)
+            old = pd.read_parquet(OUT) if OUT.exists() else None
+            merge_results(old, result, valid).to_parquet(OUT, index=False)
         print(f"{name:<22} {len(origins)} origins in {time.time() - start:6.1f}s", flush=True)
         if spec["model"] != "rw":
             time.sleep(args.cooldown)  # let the CPU cool between runs
-
-    result = pd.concat(frames, ignore_index=True).rename(columns={"model": "run", "y_true": "y"})
-    names = [f"q{v:.2f}" for v in LEVELS]
-    result = result.rename(columns=dict(zip(quantile_columns(LEVELS), names, strict=True)))
-    result = result.drop(columns=["series_id", "origin_index", "horizon"])
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    if args.runs and OUT.exists() and not args.limit:
-        old = pd.read_parquet(OUT)
-        result = pd.concat([old[~old["run"].isin(result["run"].unique())], result])
-    if not args.limit:
-        result.to_parquet(OUT, index=False)
-        print(f"wrote {len(result)} rows to {OUT}")
-    else:
-        print(result.groupby("run")[["q0.50"]].describe().round(4))
-    assert np.isfinite(result.filter(like="q0.").to_numpy()).all()
 
 
 if __name__ == "__main__":

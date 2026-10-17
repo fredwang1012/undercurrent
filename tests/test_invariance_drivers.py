@@ -14,6 +14,7 @@ from undercurrent.drivers import panel
 
 ORIGINS = pd.to_datetime(["2012-03-02", "2015-06-26", "2018-12-14"])
 COVS = ["brent", "pogo"]
+EXPLORATORY_COVS = ["nino34_lag26", "freight_ppi", "soyoil_imf"]
 END = pd.Timestamp("2019-12-27")
 
 
@@ -31,9 +32,28 @@ def _daily(series_id, start, end, lag_days, level, seed):
     )
 
 
+def _monthly(series_id, start, end, lag_days, level, seed, signed=False):
+    """Month-start observations released ``lag_days`` after the observation date."""
+    rng = np.random.default_rng(seed)
+    obs = pd.date_range(start, end, freq="MS")
+    steps = rng.normal(0, 0.02, len(obs))
+    values = np.cumsum(steps) if signed else level * np.exp(np.cumsum(steps))
+    return pd.DataFrame(
+        {
+            "series_id": series_id,
+            "observation_date": obs,
+            "value": values,
+            "release_date": obs + pd.Timedelta(days=lag_days),
+        }
+    )
+
+
 @pytest.fixture(scope="module")
 def tables():
     return {
+        "nino34": _monthly("nino34", "2005-01-01", "2019-12-01", 7, 0, 5, signed=True),
+        "freight_ppi": _monthly("freight_ppi", "2005-01-01", "2019-12-01", 45, 100, 6),
+        "soyoil_imf": _monthly("soyoil_imf", "2005-01-01", "2019-12-01", 30, 900, 7),
         "palm_oil": _daily("palm_oil", "2008-01-02", "2019-12-31", 1, 2500, 1),
         "usdmyr_bnm": _daily("usdmyr_bnm", "2005-01-03", "2019-12-31", 1, 3.5, 2),
         "brent": _daily("brent", "2005-01-03", "2019-12-31", 6, 80, 3),
@@ -53,20 +73,33 @@ def corrupt_after(tables, true_release, origin, seed=99):
     return out
 
 
-def inputs_at(tables, origin):
+def inputs_at(tables, origin, covs=COVS):
     """Weekly inputs known at ``origin`` (target, covariates, releases)."""
-    return panel.weekly_inputs(tables, COVS, origin)
+    return panel.weekly_inputs(tables, covs, origin)
 
 
-def inputs_equal(tables, true_release, origin):
-    a = inputs_at(tables, origin)
-    b = inputs_at(corrupt_after(tables, true_release, origin), origin)
+def inputs_equal(tables, true_release, origin, covs=COVS):
+    a = inputs_at(tables, origin, covs)
+    b = inputs_at(corrupt_after(tables, true_release, origin), origin, covs)
     return all(x.equals(y) for x, y in zip(a, b, strict=True))
 
 
 @pytest.mark.parametrize("origin", ORIGINS)
 def test_inputs_invariant_to_future_data(tables, origin):
     assert inputs_equal(tables, tables, origin)
+
+
+@pytest.mark.parametrize("origin", ORIGINS)
+def test_exploratory_inputs_invariant_to_future_data(tables, origin):
+    assert inputs_equal(tables, tables, origin, EXPLORATORY_COVS)
+
+
+@pytest.mark.parametrize("origin", ORIGINS)
+def test_exploratory_cut_equals_build_at_origin(tables, origin):
+    full = panel.weekly_inputs(tables, EXPLORATORY_COVS, END)
+    short = inputs_at(tables, origin, EXPLORATORY_COVS)
+    for f, sh in zip(full, short, strict=True):
+        assert f.loc[:origin].equals(sh)
 
 
 @pytest.mark.parametrize("origin", ORIGINS)

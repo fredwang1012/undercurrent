@@ -79,6 +79,19 @@ def compare(scored: pd.DataFrame, ref: str, run: str, block: int, n_boot: int, s
     }
 
 
+NULL_VERDICT = "no detectable difference at this power"
+
+
+def includes_zero(lo: float, hi: float) -> bool:
+    """True if the interval ``[lo, hi]`` contains 0."""
+    return bool(lo <= 0 <= hi)
+
+
+def verdict_sentence(verdict: str) -> str:
+    """Capitalised sentence for a ``compare`` verdict."""
+    return verdict[0].upper() + verdict[1:] + "."
+
+
 def fmt(df: pd.DataFrame, digits: int = 4) -> str:
     return df.to_markdown(floatfmt=f".{digits}f")
 
@@ -234,24 +247,46 @@ def teammate_comparison(
     q50 = fc.pivot(index="origin", columns="run", values="q0.50")
     shift = 100 * (q50["M2_brent"] - q50["M1"]).abs().mean()
     multiple = float(wide.loc[special, "M1"] / wide["M1"].mean())
+    zero1 = includes_zero(m1_m0["ci_lo"], m1_m0["ci_hi"])
+    zero3 = includes_zero(m2_m1["ci_lo"], m2_m1["ci_hi"])
+    overconf = bool(summ.loc["M1", "cov90"] < 0.9 and pit_top >= 1.5)
+    small3 = bool(shift < 1.0)
+    calm_win = wide.loc[calm, "M1"].mean() < wide.loc[calm, "M0"].mean()
+    vol_win = wide.loc[vol, "M1"].mean() < wide.loc[vol, "M0"].mean()
+    agree4 = "yes" if calm_win and not vol_win else "no"
     lines = [
         "| # | Teammate finding (2026-10-15) | Palm, ours | Agrees |",
         "|---|---|---|---|",
         f"| 1 | Chronos-2 univariate is about a random walk | M1 vs M0 {m1_m0['rel_%']:+.2f}%, CI "
-        f"[{m1_m0['ci_lo']:+.4f}, {m1_m0['ci_hi']:+.4f}] includes 0 | yes |",
+        f"[{m1_m0['ci_lo']:+.4f}, {m1_m0['ci_hi']:+.4f}] {'includes' if zero1 else 'excludes'} 0 | "
+        f"{'yes' if zero1 else 'no'} |",
         f"| 2 | Chronos-2 is overconfident; top PIT decile about 2x expected | M1 90% coverage "
-        f"{summ.loc['M1', 'cov90']:.2f}; top decile {pit_top:.1f}x expected | yes |",
+        f"{summ.loc['M1', 'cov90']:.2f}; top decile {pit_top:.1f}x expected | "
+        f"{'yes' if overconf else 'no'} |",
         f"| 3 | Brent changes little (median shift under 1 pp) | mean median shift {shift:.2f} pp; "
-        f"M2 vs M1 {m2_m1['rel_%']:+.2f}%, CI includes 0 | yes |",
+        f"M2 vs M1 {m2_m1['rel_%']:+.2f}%, CI "
+        f"{'includes' if zero3 else 'excludes'} 0 | {'yes' if small3 and zero3 else 'no'} |",
         f"| 4 | Chronos beats M0 in calm 2018-19, not in volatile 2020-22 | calm M1 "
         f"{wide.loc[calm, 'M1'].mean():.4f} vs M0 {wide.loc[calm, 'M0'].mean():.4f}; volatile M1 "
         f"{wide.loc[vol, 'M1'].mean():.4f} vs M0 {wide.loc[vol, 'M0'].mean():.4f}; 2022 origin "
         f"{multiple:.1f}x the mean CRPS (teammate: about {ref['palm_2022_origin_crps_multiple']}x) "
-        "| yes |",
+        f"| {agree4} |",
         f"| 5 | Post-release sample is small ({ref['post_release_origins']} origins after "
         f"2025-10-30) | {n_post[1]} scored origins after 2025-10-30, {n_post[0]} after "
         f"2025-10-20 | {'yes' if n_post[1] == ref['post_release_origins'] else 'differs'} |",
     ]
+    tm_zero = all(
+        includes_zero(*ref["relative_change"]["palm"][k]["ci"]) for k in ("M1_vs_M0", "M2_vs_M1")
+    )
+    both_zero = zero1 and zero3 and tm_zero
+    tail = (
+        "\n\nBoth sets of intervals include 0 everywhere, so the conclusion is unchanged: "
+        f"{NULL_VERDICT}.\n"
+        if both_zero
+        else "\n\nNot every interval includes 0 (ours, M1 vs M0: "
+        f"{m1_m0['verdict']}; ours, M2 vs M1: {m2_m1['verdict']}; teammate intervals all include "
+        f"0: {'yes' if tm_zero else 'no'}).\n"
+    )
     return (
         "Our pipeline was rebuilt from scratch (the teammate's code is not in this repo), so "
         "level differences of a few 0.0001 CRPS are expected from the M0 spread definition and "
@@ -259,10 +294,7 @@ def teammate_comparison(
         f"{fmt(levels)}\n\n"
         'Relative changes, same convention as the teammate ("A vs B", positive = A better; CI on '
         "the raw CRPS difference):\n\n"
-        f"{fmt(rel)}\n\n"
-        + "\n".join(lines)
-        + "\n\nBoth sets of intervals include 0 everywhere, so the conclusion is unchanged: no "
-        "detectable difference at this power.\n"
+        f"{fmt(rel)}\n\n" + "\n".join(lines) + tail
     )
 
 
@@ -281,22 +313,35 @@ def findings(
     rel = comps.loc[("M1", primary), "rel_%"]
     lo, hi = comps.loc[("M1", primary), ["ci_lo", "ci_hi"]]
     perm = ctrl.loc[("M1", f"{primary}_block_permute")]
+    prim = comps.loc[("M1", primary)]
+    ctrl_gain = [i[1] for i in ctrl.index if i[0] == "M1" and ctrl.loc[i, "ci_lo"] > 0]
+    ctrl_text = (
+        "no control shows a gain."
+        if not ctrl_gain
+        else f"controls with a significant gain: {', '.join(ctrl_gain)}."
+    )
+    cov = {r: summ.loc[r, "cov90"] for r in ("M1", primary)}
+    calib_text = (
+        "All of these runs are overconfident (90% coverage below 0.90)."
+        if all(c < 0.9 for c in cov.values())
+        else "90% coverage is near nominal for at least one of these runs."
+    )
     lines = [
         f"- **Primary palm run {primary} ({primary_label}):** CRPS "
         f"{summ.loc[primary, 'crps']:.4f} vs "
         f"M1 {summ.loc['M1', 'crps']:.4f}; relative change {rel:+.2f}% (positive = better), "
         f"95% CI on the raw difference [{lo:+.4f}, {hi:+.4f}] over {n} scored origins. "
-        "No detectable difference at this power.",
+        f"{verdict_sentence(prim['verdict'])}",
         f"- **Any new driver run significantly better than M1?** "
         f"{len(better)} of {len(new)}. Significantly worse: {len(worse)} of {len(new)}.",
         f"- **M2 with Brent vs M1:** {comps.loc[('M1', 'M2_brent'), 'rel_%']:+.2f}%, "
         f"{comps.loc[('M1', 'M2_brent'), 'verdict']}.",
         f"- **Negative controls:** the block-permuted drivers score "
-        f"{perm['rel_%']:+.1f}% vs M1 ({perm['verdict']}); no control shows a gain.",
+        f"{perm['rel_%']:+.1f}% vs M1 ({perm['verdict']}); {ctrl_text}",
         f"- **Calibration:** 90% coverage for M1 {summ.loc['M1', 'cov90']:.2f}, "
         f"{primary} {summ.loc[primary, 'cov90']:.2f}; 80% coverage "
         f"{summ.loc['M1', 'cov80']:.2f} and "
-        f"{summ.loc[primary, 'cov80']:.2f}. All models are overconfident.",
+        f"{summ.loc[primary, 'cov80']:.2f}. {calib_text}",
     ]
     return "\n".join(lines)
 
@@ -470,6 +515,13 @@ def main() -> None:
         fmt(comps),
         "",
         f"## Negative controls ({primary} inputs replaced; must not beat M1)",
+        "",
+        "`block_permute` and `circular_shift` move real driver values to other dates (including "
+        "later values onto earlier dates) while keeping release dates, so they are "
+        "scrambled-timing controls, not leak-free noise. The palm price inside POGO is not "
+        "replaced, so with `irrelevant` POGO is roughly the palm log level minus noise. "
+        '"Must not beat M1" checks that scrambled or irrelevant inputs give no gain, not that '
+        "the covariate is pure noise.",
         "",
         fmt(ctrl),
         "",

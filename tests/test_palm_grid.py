@@ -166,3 +166,51 @@ def test_exploratory_section_with_e_run():
     text = "\n".join(lines)
     assert "E1_nino34" in text
     assert "climate" in text
+
+
+def _cmp_row(lo, hi, ref="M1", run="E"):
+    verdict = "run better" if lo > 0 else "ref better" if hi < 0 else drivers_report.NULL_VERDICT
+    return {"ref": ref, "run": run, "ci_lo": lo, "ci_hi": hi, "verdict": verdict, "rel_%": 1.0}
+
+
+def test_findings_wording_follows_the_intervals():
+    summ = pd.DataFrame(
+        {"crps": 0.03, "cov80": 0.7, "cov90": 0.95}, index=["M1", "P1", "P1_block_permute"]
+    )
+    summ.loc["M2_brent"] = summ.loc["M1"]
+    comps = pd.DataFrame(
+        [_cmp_row(0.001, 0.003, run="P1"), _cmp_row(-0.001, 0.001, run="M2_brent")]
+    ).set_index(["ref", "run"])
+    ctrl = pd.DataFrame(
+        [_cmp_row(-0.001, 0.001, run="P1"), _cmp_row(0.0005, 0.002, run="P1_block_permute")]
+    ).set_index(["ref", "run"])
+    text = drivers_report.findings(summ, comps, ctrl, 99, "P1", "pogo", ["P1"])
+    assert "Run better." in text and "No detectable difference at this power." not in text
+    assert "controls with a significant gain: P1_block_permute" in text
+    assert "near nominal" in text and "overconfident" not in text
+
+
+def test_findings_null_wording_when_intervals_include_zero():
+    summ = pd.DataFrame(
+        {"crps": 0.03, "cov80": 0.7, "cov90": 0.85}, index=["M1", "P1", "P1_block_permute"]
+    )
+    summ.loc["M2_brent"] = summ.loc["M1"]
+    row = _cmp_row(-0.001, 0.001)
+    comps = pd.DataFrame([{**row, "run": "P1"}, {**row, "run": "M2_brent"}]).set_index(
+        ["ref", "run"]
+    )
+    ctrl = pd.DataFrame([{**row, "run": "P1"}, {**row, "run": "P1_block_permute"}]).set_index(
+        ["ref", "run"]
+    )
+    text = drivers_report.findings(summ, comps, ctrl, 99, "P1", "pogo", ["P1"])
+    assert "No detectable difference at this power." in text
+    assert "no control shows a gain" in text and "All of these runs are overconfident" in text
+
+
+def test_merge_results_replaces_runs_and_prunes_stale():
+    old = pd.DataFrame({"run": ["M1", "M1", "P3", "E1"], "v": [1, 1, 2, 3]})
+    new = pd.DataFrame({"run": ["M1"], "v": [9]})
+    merged = palm_grid.merge_results(old, new, {"M1", "E1"})
+    assert sorted(merged["run"]) == ["E1", "M1"]
+    assert merged.loc[merged["run"] == "M1", "v"].tolist() == [9]
+    assert palm_grid.merge_results(None, new, {"M1"}).equals(new)
