@@ -185,7 +185,10 @@ def test_findings_wording_follows_the_intervals():
         [_cmp_row(-0.001, 0.001, run="P1"), _cmp_row(0.0005, 0.002, run="P1_block_permute")]
     ).set_index(["ref", "run"])
     text = drivers_report.findings(summ, comps, ctrl, 99, "P1", "pogo", ["P1"])
-    assert "Run better." in text and "No detectable difference at this power." not in text
+    assert (
+        "P1 is significantly better than M1 at this power." in text
+        and "No detectable difference at this power." not in text
+    )
     assert "controls with a significant gain: P1_block_permute" in text
     assert "near nominal" in text and "overconfident" not in text
 
@@ -214,3 +217,19 @@ def test_merge_results_replaces_runs_and_prunes_stale():
     assert sorted(merged["run"]) == ["E1", "M1"]
     assert merged.loc[merged["run"] == "M1", "v"].tolist() == [9]
     assert palm_grid.merge_results(None, new, {"M1"}).equals(new)
+
+
+def test_findings_primary_gain_is_not_a_control_gain():
+    summ = pd.DataFrame(
+        {"crps": 0.03, "cov80": 0.7, "cov90": 0.85}, index=["M1", "P1", "P1_block_permute"]
+    )
+    summ.loc["M2_brent"] = summ.loc["M1"]
+    comps = pd.DataFrame(
+        [_cmp_row(0.001, 0.003, run="P1"), _cmp_row(-0.001, 0.001, run="M2_brent")]
+    ).set_index(["ref", "run"])
+    ctrl = pd.DataFrame(
+        [_cmp_row(0.001, 0.003, run="P1"), _cmp_row(-0.001, 0.001, run="P1_block_permute")]
+    ).set_index(["ref", "run"])
+    text = drivers_report.findings(summ, comps, ctrl, 99, "P1", "pogo", ["P1"])
+    assert "no control shows a gain" in text
+    assert "controls with a significant gain" not in text

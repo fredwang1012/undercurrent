@@ -87,9 +87,13 @@ def includes_zero(lo: float, hi: float) -> bool:
     return bool(lo <= 0 <= hi)
 
 
-def verdict_sentence(verdict: str) -> str:
-    """Capitalised sentence for a ``compare`` verdict."""
-    return verdict[0].upper() + verdict[1:] + "."
+def verdict_sentence(verdict: str, run: str, ref: str = "M1") -> str:
+    """Explicit sentence for a ``compare`` verdict of ``run`` against ``ref``."""
+    if verdict == "run better":
+        return f"{run} is significantly better than {ref} at this power."
+    if verdict == "ref better":
+        return f"{run} is significantly worse than {ref} at this power."
+    return "No detectable difference at this power."
 
 
 def fmt(df: pd.DataFrame, digits: int = 4) -> str:
@@ -314,7 +318,11 @@ def findings(
     lo, hi = comps.loc[("M1", primary), ["ci_lo", "ci_hi"]]
     perm = ctrl.loc[("M1", f"{primary}_block_permute")]
     prim = comps.loc[("M1", primary)]
-    ctrl_gain = [i[1] for i in ctrl.index if i[0] == "M1" and ctrl.loc[i, "ci_lo"] > 0]
+    ctrl_gain = [
+        i[1]
+        for i in ctrl.index
+        if i[0] == "M1" and i[1].startswith(f"{primary}_") and ctrl.loc[i, "ci_lo"] > 0
+    ]
     ctrl_text = (
         "no control shows a gain."
         if not ctrl_gain
@@ -331,7 +339,7 @@ def findings(
         f"{summ.loc[primary, 'crps']:.4f} vs "
         f"M1 {summ.loc['M1', 'crps']:.4f}; relative change {rel:+.2f}% (positive = better), "
         f"95% CI on the raw difference [{lo:+.4f}, {hi:+.4f}] over {n} scored origins. "
-        f"{verdict_sentence(prim['verdict'])}",
+        f"{verdict_sentence(prim['verdict'], primary)}",
         f"- **Any new driver run significantly better than M1?** "
         f"{len(better)} of {len(new)}. Significantly worse: {len(worse)} of {len(new)}.",
         f"- **M2 with Brent vs M1:** {comps.loc[('M1', 'M2_brent'), 'rel_%']:+.2f}%, "
