@@ -67,7 +67,7 @@ CRPS on the 4-week log return; lower is better. Difference is M1 minus the run (
 - Every interval includes zero: **no detectable difference at this power**, for every driver and for all of them together.
 - Rain (E3) comes closest (+2.0%, interval [-0.0001, +0.0019] only just includes zero). Treat it as a lead to check, not a result.
 - Negative controls (POGO inputs shuffled, shifted or replaced) show no gain (-0.3% to -0.6%, all intervals include zero).
-- Our rebuilt baselines are within 0.0004 CRPS of the teammate's, and all five of their findings reproduce.
+- Our M0/M1/M2 are within 0.0004 CRPS of the 2026-10-15 numbers, and all five of those findings reproduce. Both use the pipeline on main; the gap comes from M0 mean vs median centring, log-price input to Chronos-2, and a later data pull.
 - Chronos-2 is overconfident (90% intervals cover 85% for M1 and 83% for P1). The June 2022 export-ban origin carries a large share of total CRPS; dropping it changes nothing.
 - E1-E7 were added after the design was frozen, so they are exploratory.
 

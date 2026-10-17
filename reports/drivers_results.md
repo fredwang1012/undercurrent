@@ -18,7 +18,7 @@ Soybean oil runs S1-S4 are **not run**: the weekly Iowa soybean oil target from 
 
 Source: `reports/2026.10.15_results.md`.
 
-Our pipeline was rebuilt from scratch (the teammate's code is not in this repo), so level differences of a few 0.0001 CRPS are expected from the M0 spread definition and data pulls. Soybean oil is not reproduced: its target is unavailable.
+Both sets of numbers come from the team pipeline on main (alignment, Chronos2 class, runner, metrics). Small level differences remain from three settings: our M0 centres past returns on their mean (main's default is the median), our Chronos-2 runs take log prices (log_input=True; main's configs feed price levels) on CPU with a fixed seed, and our data were pulled later (2026-10-17). Soybean oil is not reproduced: its target is unavailable.
 
 |    | commodity   | model   |   teammate CRPS |   ours CRPS |   teammate cov80 |   ours cov80 |   teammate cov90 |   ours cov90 |   CRPS diff (ours - teammate) |
 |---:|:------------|:--------|----------------:|------------:|-----------------:|-------------:|-----------------:|-------------:|------------------------------:|

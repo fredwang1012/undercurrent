@@ -292,9 +292,12 @@ def teammate_comparison(
         f"0: {'yes' if tm_zero else 'no'}).\n"
     )
     return (
-        "Our pipeline was rebuilt from scratch (the teammate's code is not in this repo), so "
-        "level differences of a few 0.0001 CRPS are expected from the M0 spread definition and "
-        "data pulls. Soybean oil is not reproduced: its target is unavailable.\n\n"
+        "Both sets of numbers come from the team pipeline on main (alignment, Chronos2 class, "
+        "runner, metrics). Small level differences remain from three settings: our M0 centres "
+        "past returns on their mean (main's default is the median), our Chronos-2 runs take "
+        "log prices (log_input=True; main's configs feed price levels) on CPU with a fixed seed, "
+        "and our data were pulled later (2026-10-17). Soybean oil is not reproduced: its target "
+        "is unavailable.\n\n"
         f"{fmt(levels)}\n\n"
         'Relative changes, same convention as the teammate ("A vs B", positive = A better; CI on '
         "the raw CRPS difference):\n\n"
