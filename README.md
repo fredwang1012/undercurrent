@@ -40,7 +40,7 @@ Palm is in MYR/t, soybean oil in US cents/lb, Brent in USD/bbl. All models use 4
 |---|---|
 | M0, M1, M2 on palm and soybean oil (teammate, 2026-10-15) | done, see `reports/2026.10.15_results.md` |
 | Palm drivers: POGO, Brent | built; grid rerun pending after the design change |
-| Exploratory runs E1-E6 | built, not yet run (see below) |
+| Exploratory runs E1-E7 | built, not yet run (see below) |
 | Soybean oil drivers: oil vs diesel, meal / oil share | **blocked**: no weekly soybean oil target before 2022 |
 | Driver data fetchers, Friday alignment, leakage tests | done (Chronos leakage test with `UNDERCURRENT_SLOW=1`) |
 | M3 hierarchical driver model, M4 BPS, M5 linear pool | not started (teammates); handoff note in `docs/handoff_m3.md` |
@@ -64,7 +64,7 @@ Palm is in MYR/t, soybean oil in US cents/lb, Brent in USD/bbl. All models use 4
 
 Full tables, 2022 and post-release splits, regimes and PIT: `reports/drivers_results.md` (old grid).
 
-Exploratory runs E1-E6 (Nino 3.4, Nino 3.4 lagged 26/52 weeks, palm-belt rain, deep sea freight PPI, IMF soybean oil, Iowa soybean oil) are built, not yet run. The hypothesis is no gain.
+Exploratory runs E1-E7 (Nino 3.4, Nino 3.4 lagged 26/52 weeks, palm-belt rain, deep sea freight PPI, IMF soybean oil, Iowa soybean oil) are built, not yet run. E7 = all full-history drivers together (Brent, POGO, Nino 3.4 with lags, rain, freight, IMF soybean oil). The hypothesis is no gain.
 
 ### What is blocked, and what we need
 
@@ -126,7 +126,7 @@ cp .env.example .env             # then add FRED_API_KEY, MARS_API_KEY, EIA_API_
 
 python -m undercurrent.data.fetch_all      # idempotent; writes data/raw and data/clean
 python -m undercurrent.backtest.palm_grid  # frozen palm grid, about 7 minutes on CPU; writes results/palm_grid/
-python -m undercurrent.backtest.palm_grid --exploratory  # also run the exploratory E1-E6 runs
+python -m undercurrent.backtest.palm_grid --exploratory  # also run the exploratory E1-E7 runs
 python -m undercurrent.reporting.drivers_report  # writes reports/drivers_results.md
 pytest                                      # UNDERCURRENT_SLOW=1 adds the Chronos leakage test
 ```

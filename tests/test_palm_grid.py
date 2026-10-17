@@ -68,6 +68,7 @@ def test_exploratory_specs_match_config_and_covariates_are_known():
         "E4_freight",
         "E5_soyoil",
         "E6_soyoil_iowa",
+        "E7_all",
     ]
     for name, spec in specs.items():
         assert spec["model"] == "chronos"

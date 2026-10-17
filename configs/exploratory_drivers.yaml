@@ -11,3 +11,5 @@ runs:
   E4_freight:       {covariates: [freight_ppi], family: freight}     # US PPI deep sea freight, monthly
   E5_soyoil:        {covariates: [soyoil_imf], family: substitute}   # IMF soybean oil, monthly, USD/t
   E6_soyoil_iowa:   {covariates: [soyoil_iowa], family: substitute}  # Iowa crude soy oil, weekly, 2018-11+
+  # Iowa soy oil is left out here because it only starts in 2018-11.
+  E7_all:           {covariates: [brent, pogo, nino34, nino34_lag26, nino34_lag52, rain_palm, freight_ppi, soyoil_imf], family: all}  # every full-history driver together
