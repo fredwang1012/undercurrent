@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from undercurrent.drivers import derive, store
+from undercurrent.data import common
+from undercurrent.drivers import derive
 
 
 def test_cents_lb_to_usd_t():
@@ -15,21 +16,21 @@ def test_myr_to_usd():
 
 
 def test_usd_gal_to_usd_t_uses_config_constant():
-    gal = store.constant("gal_per_tonne_ulsd")
+    gal = common.constant("gal_per_tonne_ulsd")
     assert derive.usd_gal_to_usd_t(2.0) == pytest.approx(2.0 * gal)
     assert derive.usd_gal_to_usd_t(2.0, gal_per_tonne=300.0) == pytest.approx(600.0)
 
 
 def test_gal_per_tonne_matches_stated_density():
     # 1000 kg / 0.845 kg/L / 3.785411784 L/gal
-    assert store.constant("gal_per_tonne_ulsd") == pytest.approx(
+    assert common.constant("gal_per_tonne_ulsd") == pytest.approx(
         1000 / 0.845 / 3.785411784, abs=0.1
     )
 
 
 def test_exact_mass_constants():
-    assert store.constant("lb_per_tonne") == pytest.approx(1000 / 0.45359237, rel=1e-8)
-    assert store.constant("short_ton_kg") == pytest.approx(2000 * 0.45359237, rel=1e-8)
+    assert common.constant("lb_per_tonne") == pytest.approx(1000 / 0.45359237, rel=1e-8)
+    assert common.constant("short_ton_kg") == pytest.approx(2000 * 0.45359237, rel=1e-8)
 
 
 def test_log_ratio_is_scale_free_in_constant():

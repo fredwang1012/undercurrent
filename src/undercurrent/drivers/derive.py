@@ -9,12 +9,12 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from undercurrent.drivers import store
+from undercurrent.data import common
 
 
 def cents_lb_to_usd_t(cents_per_lb, lb_per_tonne: float | None = None):
     """Soybean oil: cents/lb -> USD/tonne (100 c/lb = 2204.62 USD/t)."""
-    lb = store.constant("lb_per_tonne") if lb_per_tonne is None else lb_per_tonne
+    lb = common.constant("lb_per_tonne") if lb_per_tonne is None else lb_per_tonne
     return np.asarray(cents_per_lb, dtype=float) / 100.0 * lb
 
 
@@ -25,7 +25,7 @@ def myr_t_to_usd_t(myr_per_tonne, myr_per_usd):
 
 def usd_gal_to_usd_t(usd_per_gal, gal_per_tonne: float | None = None):
     """Diesel: USD/gal x gallons per tonne."""
-    gal = store.constant("gal_per_tonne_ulsd") if gal_per_tonne is None else gal_per_tonne
+    gal = common.constant("gal_per_tonne_ulsd") if gal_per_tonne is None else gal_per_tonne
     return np.asarray(usd_per_gal, dtype=float) * gal
 
 
@@ -46,8 +46,8 @@ def oil_share(
     meal_st_bu: float | None = None,
 ):
     """Oil share of crush value per bushel: oil_value / (oil_value + meal_value)."""
-    oil_lb = store.constant("crush_oil_lb_per_bu") if oil_lb_bu is None else oil_lb_bu
-    meal_st = store.constant("crush_meal_short_ton_per_bu") if meal_st_bu is None else meal_st_bu
+    oil_lb = common.constant("crush_oil_lb_per_bu") if oil_lb_bu is None else oil_lb_bu
+    meal_st = common.constant("crush_meal_short_ton_per_bu") if meal_st_bu is None else meal_st_bu
     oil_value = oil_lb * np.asarray(oil_cents_lb, dtype=float) / 100.0
     meal_value = meal_st * np.asarray(meal_usd_short_ton, dtype=float)
     return oil_value / (oil_value + meal_value)
@@ -55,8 +55,8 @@ def oil_share(
 
 def board_crush(oil_cents_lb, meal_usd_short_ton, soybean_usd_bu, oil_lb_bu=None, meal_st_bu=None):
     """Board crush margin in USD/bu: oil value + meal value - soybean price."""
-    oil_lb = store.constant("crush_oil_lb_per_bu") if oil_lb_bu is None else oil_lb_bu
-    meal_st = store.constant("crush_meal_short_ton_per_bu") if meal_st_bu is None else meal_st_bu
+    oil_lb = common.constant("crush_oil_lb_per_bu") if oil_lb_bu is None else oil_lb_bu
+    meal_st = common.constant("crush_meal_short_ton_per_bu") if meal_st_bu is None else meal_st_bu
     return (
         oil_lb * np.asarray(oil_cents_lb, dtype=float) / 100.0
         + meal_st * np.asarray(meal_usd_short_ton, dtype=float)

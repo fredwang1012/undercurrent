@@ -2,21 +2,41 @@
 
 Point forecast of zero return; the spread comes from the empirical
 distribution of past h-week log returns up to the origin, re-centred so its
-median is zero.
+median (default) or mean is zero. The frozen palm grid uses ``center="mean"``.
 """
 
 from __future__ import annotations
+
+from typing import Literal
 
 import numpy as np
 
 from undercurrent.models.base import Forecaster, ForecastInput
 
 
+def random_walk_quantiles(
+    log_price: np.ndarray, horizon: int, levels: np.ndarray, center: str = "median"
+) -> np.ndarray:
+    """Quantiles of past ``horizon``-step log returns, re-centred to zero median or mean.
+
+    Uses only returns that end inside ``log_price`` (``s + horizon <= t``).
+    """
+    returns = log_price[horizon:] - log_price[:-horizon]
+    returns = returns - (np.median(returns) if center == "median" else returns.mean())
+    return np.quantile(returns, levels)
+
+
 class RandomWalk(Forecaster):
     """No-change forecast with empirical h-week return quantiles."""
 
-    def __init__(self, name: str = "m0_random_walk", min_history: int = 52):
+    def __init__(
+        self,
+        name: str = "m0_random_walk",
+        min_history: int = 52,
+        center: Literal["median", "mean"] = "median",
+    ):
         self.name = name
+        self.center = center
         self.min_history = min_history
 
     def predict(
@@ -31,5 +51,5 @@ class RandomWalk(Forecaster):
                     f"{inp.series_id} @ {inp.origin.date()}: {len(returns)} past returns, "
                     f"need {self.min_history}"
                 )
-            out[i] = np.quantile(returns - np.median(returns), quantile_levels)
+            out[i] = random_walk_quantiles(log_price, horizon, quantile_levels, self.center)
         return out

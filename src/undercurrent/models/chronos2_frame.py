@@ -1,7 +1,10 @@
-"""Forecasters: M0 random walk and Chronos-2 (M1 univariate, M2 with past-only covariates).
+"""Chronos-2 on a long-format frame (``predict_df``), as used by the frozen palm grid.
 
-All models forecast the 4-week log return at 99 quantile levels. Chronos-2 forecasts the
-weekly log price 4 steps ahead; the return quantiles are ``q(log P[t+4]) - log P[t]``.
+Same pinned checkpoint as :class:`undercurrent.models.chronos2.Chronos2`, but with CPU
+inference made deterministic (seeded, deterministic algorithms) and the log price as the
+target. Chronos-2 forecasts the weekly log price ``horizon`` steps ahead; the return
+quantiles are ``q(log P[t+h]) - log P[t]``. The grid's numbers were produced with this
+class; folding it into ``Chronos2`` needs a numeric equivalence check first.
 """
 
 from __future__ import annotations
@@ -14,19 +17,7 @@ CHRONOS_MODEL = "amazon/chronos-2"
 CHRONOS_REVISION = "29ec3766d36d6f73f0696f85560a422f50e8498c"
 
 
-def random_walk_quantiles(frame: pd.DataFrame, horizon: int, levels=QUANTILE_LEVELS) -> np.ndarray:
-    """M0: zero-drift random walk, spread from past realised h-step log returns.
-
-    Uses only returns whose end point is inside the context (``log P[s+h] - log P[s]`` with
-    ``s + h <= t``), demeaned so the median forecast is no change.
-    """
-    y = frame["target"].to_numpy()
-    past = y[horizon:] - y[:-horizon]
-    past = past - past.mean()
-    return np.quantile(past, levels)
-
-
-class Chronos2:
+class Chronos2Frame:
     """Thin wrapper around a pinned Chronos-2 pipeline with deterministic CPU inference."""
 
     def __init__(self, device: str = "cpu"):

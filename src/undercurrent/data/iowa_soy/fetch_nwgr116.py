@@ -14,7 +14,7 @@ import re
 import pandas as pd
 from bs4 import BeautifulSoup
 
-from undercurrent.drivers import store
+from undercurrent.data import common
 
 LISTING_URL = "https://esmis.nal.usda.gov/publication/iowa-soybean-processor-report"
 ESMIS_ROOT = "https://esmis.nal.usda.gov"
@@ -55,7 +55,7 @@ def fetch(max_pages: int = 30) -> tuple[pd.DataFrame, dict]:
     """Walk the listing, download every TXT once, and return the long table."""
     pairs: dict[str, str] = {}
     for page in range(max_pages):
-        response = store.get_with_retry(LISTING_URL, params={"page": page})
+        response = common.get_with_retry(LISTING_URL, params={"page": page})
         found = parse_listing(response.text)
         if not found:
             break
@@ -65,7 +65,7 @@ def fetch(max_pages: int = 30) -> tuple[pd.DataFrame, dict]:
     unparsed = []
     texts = []
     for path, date in sorted(pairs.items(), key=lambda kv: kv[1]):
-        text = store.get_with_retry(ESMIS_ROOT + path).text
+        text = common.get_with_retry(ESMIS_ROOT + path).text
         texts.append(f"===== {date} {path}\n{text}")
         values = parse_report(text)
         if not values:
@@ -81,7 +81,7 @@ def fetch(max_pages: int = 30) -> tuple[pd.DataFrame, dict]:
                     "source_report": "NW_GR116",
                 }
             )
-    store.snapshot("esmis_nwgr116", "\n".join(texts).encode("utf-8"), "txt")
+    common.snapshot("esmis_nwgr116", "\n".join(texts).encode("utf-8"), "txt")
     table = pd.DataFrame(rows)
     entry = {
         "series_id": "nwgr116_*",

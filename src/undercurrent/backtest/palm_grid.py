@@ -1,15 +1,15 @@
 """Run the frozen palm grid (M0, M1, M2_brent, P1-P4, P3 negative controls) at every origin.
 
-Reads ``configs/frozen_design.yaml`` and the clean tables from ``data/interim``. Writes
-``data/processed/palm_forecasts.parquet`` (one row per run x origin, 99 quantile columns,
+Reads ``configs/frozen_design.yaml`` and the clean tables from ``data/clean``. Writes
+``results/palm_grid/palm_forecasts.parquet`` (one row per run x origin, 99 quantile columns,
 outcome). Every Chronos input frame is checked for ``release_date <= origin`` before use.
 
 Usage
 -----
 ::
 
-    python scripts/run_m2_grid.py
-    python scripts/run_m2_grid.py --runs M1 P3 --limit 3   # quick smoke on warm-up origins
+    python -m undercurrent.backtest.palm_grid
+    python -m undercurrent.backtest.palm_grid --runs M1 P3 --limit 3  # quick smoke
 """
 
 from __future__ import annotations
@@ -20,12 +20,14 @@ import time
 import numpy as np
 import pandas as pd
 
-from undercurrent import panel
-from undercurrent.drivers import store
-from undercurrent.forecast import QUANTILE_LEVELS, Chronos2, random_walk_quantiles
+from undercurrent.data import common
+from undercurrent.drivers import panel
+from undercurrent.models.chronos2_frame import QUANTILE_LEVELS, Chronos2Frame
+from undercurrent.models.random_walk import random_walk_quantiles
+from undercurrent.paths import RESULTS_DIR
 
 TABLES = ["palm_mpob", "usdmyr_bnm", "brent_fred", "ulsd_nyh_fred"]
-OUT = store.DATA_DIR / "processed" / "palm_forecasts.parquet"
+OUT = RESULTS_DIR / "palm_grid" / "palm_forecasts.parquet"
 
 
 def run_specs(design: dict) -> dict[str, dict]:
@@ -63,19 +65,19 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None, help="first N origins only")
     args = parser.parse_args()
 
-    design = store.load_config("frozen_design.yaml")
+    design = common.load_config("frozen_design.yaml")
     o = design["origins"]
     origins = panel.origins(str(o["start"]), str(o["end"]), o["step_days"])
     if args.limit:
         origins = origins[: args.limit]
     horizon = design["target"]["horizon_weeks"]
-    tables = {name: store.read_clean(name) for name in TABLES}
+    tables = {name: common.read_clean(name) for name in TABLES}
     specs = run_specs(design)
     if args.runs:
         specs = {k: v for k, v in specs.items() if k in args.runs}
 
     outcomes = {t: panel.realized_return(tables, t, horizon, "palm_mpob") for t in origins}
-    model = Chronos2(design["chronos"]["device"])
+    model = Chronos2Frame(design["chronos"]["device"])
     rows = []
     for name, spec in specs.items():
         start = time.time()
@@ -84,7 +86,9 @@ def main() -> None:
             frame = panel.model_frame(run_tables, origin, spec["covariates"])
             check_information_set(frame, origin)
             if spec["model"] == "rw":
-                q = random_walk_quantiles(frame, horizon)
+                q = random_walk_quantiles(
+                    frame["target"].to_numpy(), horizon, np.array(QUANTILE_LEVELS), center="mean"
+                )
             else:
                 q = model.return_quantiles(frame, spec["covariates"], horizon)
             rows.append(

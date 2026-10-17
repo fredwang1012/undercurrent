@@ -11,7 +11,7 @@ import io
 
 import pandas as pd
 
-from undercurrent.drivers import store
+from undercurrent.data import common
 
 BNM_API = "https://api.bnm.gov.my/public/exchange-rate/USD/date/{date}"
 BNM_HEADERS = {"Accept": "application/vnd.BNM.API.v1+json"}
@@ -35,9 +35,9 @@ def parse_datagovmy(raw: bytes, series_id: str, lag_days: int = 1) -> pd.DataFra
 
 def fetch_datagovmy(series_id: str, cfg: dict) -> tuple[pd.DataFrame, dict]:
     """Download, snapshot and parse the 17:00 file."""
-    response = store.get_with_retry(cfg["source_url"])
+    response = common.get_with_retry(cfg["source_url"])
     response.raise_for_status()
-    store.snapshot("datagovmy_exr_1700", response.content, "parquet")
+    common.snapshot("datagovmy_exr_1700", response.content, "parquet")
     table = parse_datagovmy(response.content, series_id, int(cfg["release_lag_days"]))
     entry = {
         "series_id": series_id,
@@ -54,7 +54,7 @@ def spot_check(table: pd.DataFrame, dates: list[str]) -> list[dict]:
     stored = table.set_index("observation_date")["value"]
     out = []
     for date in dates:
-        response = store.get_with_retry(
+        response = common.get_with_retry(
             BNM_API.format(date=date),
             params={"session": "1700", "quote": "rm"},
             headers=BNM_HEADERS,

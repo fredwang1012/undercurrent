@@ -1,5 +1,5 @@
-# Numbers copied from reports/teammate_results_2026-10-15.md (M0/M1/M2-Brent, 114 scored origins).
-# Used only by scripts/report_drivers.py to compare our rebuilt palm baselines with theirs.
+# Numbers copied from reports/2026.10.15_results.md (M0/M1/M2-Brent, 114 scored origins).
+# Used only by undercurrent.reporting.drivers_report to compare our rebuilt palm baselines with theirs.
 # relative change: positive = the first model is better; ci is on the raw CRPS difference.
 crps:
   palm: {M0: 0.0447, M1: 0.0447, M2: 0.0442}

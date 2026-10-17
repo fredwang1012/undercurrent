@@ -13,7 +13,7 @@ Deliverables are one notebook and a short report. A finding that feeding drivers
 
 | Piece | State |
 |---|---|
-| M0, M1, M2 on palm and soybean oil (teammate, 2026-10-15) | done, see `reports/teammate_results_2026-10-15.md` |
+| M0, M1, M2 on palm and soybean oil (teammate, 2026-10-15) | done, see `reports/2026.10.15_results.md` |
 | New palm drivers: USD/MYR (BNM), POGO (palm vs NY Harbor diesel) | **done and scored**, `reports/drivers_results.md` |
 | Soybean oil drivers: oil vs diesel, meal / oil share | **blocked**: no weekly soybean oil target before 2022 |
 | Driver data fetchers, Friday alignment, leakage tests | done (30 tests; Chronos leakage test with `UNDERCURRENT_SLOW=1`) |
@@ -72,12 +72,16 @@ At each forecast date, only data available on that date may be used: lagged driv
 ```
 configs/        drivers.yaml (sources, constants, release rules), frozen_design.yaml (frozen grid),
                 teammate_results_2026-10-15.yaml (their numbers, for comparison)
-data/           raw / interim / processed (contents are gitignored; see data/README.md)
+data/           raw / clean (contents are gitignored; see data/README.md)
 docs/           driver_verification.md, chronos2_notes.md, handoff_m3.md, briefs/
 notebooks/      analysis notebooks (outputs stripped on commit)
-reports/        drivers_results.md (generated), teammate_results_2026-10-15.md, figures/
-scripts/        fetch_drivers.py, run_m2_grid.py, report_drivers.py; partner/ = scripts as received
-src/undercurrent/   panel.py, forecast.py, scoring.py, drivers/ (fetchers, align, derive, controls)
+reports/        drivers_results.md (generated), 2026.10.15_results.md (teammate), figures/
+src/undercurrent/
+  data/         one folder per series (fetch_*.py, prepare_*.py), schema.py, weekly.py, alfred.py, fetch_all.py
+  drivers/      derive.py (spreads, units), controls.py (negative controls), panel.py (point-in-time model frames)
+  models/       base.py, random_walk.py, chronos2.py, chronos2_frame.py (frozen palm grid)
+  backtest/     runner.py, metrics.py, inference.py (bootstrap), palm_grid.py (frozen grid)
+  reporting/    drivers_report.py
 tests/          pytest tests, run in CI
 .github/        PR template, issue template, CODEOWNERS, CI workflow
 ```
@@ -90,9 +94,9 @@ pip install -r requirements.txt -r requirements-dev.txt && pip install -e .
 pre-commit install               # strips notebook outputs and runs ruff on commit
 cp .env.example .env             # then add FRED_API_KEY, MARS_API_KEY, EIA_API_KEY
 
-python scripts/fetch_drivers.py --all      # idempotent; writes data/raw and data/interim
-python scripts/run_m2_grid.py              # frozen palm grid, about 7 minutes on CPU
-python scripts/report_drivers.py           # writes reports/drivers_results.md
+python -m undercurrent.data.fetch_all      # idempotent; writes data/raw and data/clean
+python -m undercurrent.backtest.palm_grid  # frozen palm grid, about 7 minutes on CPU; writes results/palm_grid/
+python -m undercurrent.reporting.drivers_report  # writes reports/drivers_results.md
 pytest                                      # UNDERCURRENT_SLOW=1 adds the Chronos leakage test
 ```
 

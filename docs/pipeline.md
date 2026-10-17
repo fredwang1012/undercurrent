@@ -27,8 +27,14 @@ src/undercurrent/data/
 ├── schema.py, weekly.py        shared: contract checks, weekly as-of alignment
 ├── brent/        fetch_brent.py     prepare_brent.py
 ├── palm_oil/     fetch_palm_oil.py  prepare_palm_oil.py
-└── soybean_oil/                     prepare_soybean_oil.py   (raw CSV downloaded by hand)
+├── soybean_oil/                     prepare_soybean_oil.py   (raw CSV downloaded by hand)
+├── usd_myr/      fetch_usd_myr.py   prepare_usd_myr.py       (usdmyr_bnm, usdmyr_dexmaus)
+├── ulsd_nyh/                        prepare_ulsd_nyh.py      (ulsd_nyh_fred, brent_fred via alfred.py)
+└── iowa_soy/     fetch_nwgr116.py, fetch_ams3511.py  prepare_iowa_soy.py
 ```
+
+`python -m undercurrent.data.fetch_all` runs the driver-study prepare scripts (needs `FRED_API_KEY`, `MARS_API_KEY`).
+Derived driver series (spreads such as POGO), negative controls and point-in-time model frames live in `src/undercurrent/drivers/`; the frozen palm grid is `python -m undercurrent.backtest.palm_grid`.
 
 Run them as modules, e.g. `python -m undercurrent.data.palm_oil.fetch_palm_oil` then `python -m undercurrent.data.palm_oil.prepare_palm_oil`.
 

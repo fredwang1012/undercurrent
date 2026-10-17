@@ -26,3 +26,40 @@ brent:
   positive: true
   unit: USD/barrel
   source: FRED DCOILBRENTEU (EIA), first-release values from ALFRED
+
+# Driver-study series (data/usd_myr, ulsd_nyh, iowa_soy, palm_oil/prepare_palm_mpob).
+# Written by `python -m undercurrent.data.fetch_all`; also carry release_rule / source_report flags.
+palm_mpob:
+  path: data/clean/palm_mpob.parquet
+  weekly_agg: last
+  positive: true
+  unit: MYR/tonne
+  source: MPOB daily CPO price (next-price-date release rule; same source as palm_oil)
+
+usdmyr_bnm:
+  path: data/clean/usdmyr_bnm.parquet
+  weekly_agg: last
+  positive: true
+  unit: MYR per USD
+  source: BNM 17:00 middle rate via data.gov.my (CC BY 4.0), release = observation + 1 day
+
+usdmyr_dexmaus:
+  path: data/clean/usdmyr_dexmaus.parquet
+  weekly_agg: last
+  positive: true
+  unit: MYR per USD
+  source: FRED DEXMAUS first release (cross-check for usdmyr_bnm)
+
+brent_fred:
+  path: data/clean/brent_fred.parquet
+  weekly_agg: last
+  positive: true
+  unit: USD/barrel
+  source: FRED DCOILBRENTEU first release; pre-archive fallback observation + 8 days
+
+ulsd_nyh_fred:
+  path: data/clean/ulsd_nyh_fred.parquet
+  weekly_agg: last
+  positive: true
+  unit: USD/gallon
+  source: FRED DDFUELNYH (NY Harbor ULSD) first release; pre-archive fallback observation + 8 days

@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from undercurrent import panel
+from undercurrent.drivers import panel
 
 ORIGINS = pd.to_datetime(["2012-03-02", "2015-06-26", "2018-12-14"])
 COVS = ["brent", "usdmyr", "pogo"]
@@ -91,9 +91,9 @@ def test_controls_keep_dates(tables):
 
 @pytest.mark.skipif(os.environ.get("UNDERCURRENT_SLOW") != "1", reason="needs Chronos-2 model")
 def test_forecasts_bit_identical_and_deterministic(tables):
-    from undercurrent.forecast import Chronos2
+    from undercurrent.models.chronos2_frame import Chronos2Frame
 
-    model = Chronos2()
+    model = Chronos2Frame()
     for origin in ORIGINS[1:]:
         clean = panel.model_frame(tables, origin, COVS)
         dirty = panel.model_frame(corrupt_after(tables, tables, origin), origin, COVS)

@@ -21,6 +21,6 @@ jobs:
       - name: Install dev tools
         run: pip install -r requirements-dev.txt
       - name: Lint
-        run: ruff check src tests scripts
+        run: ruff check src tests
       - name: Test
         run: pytest

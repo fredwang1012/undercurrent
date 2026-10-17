@@ -10,7 +10,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from undercurrent.drivers import align, controls, derive
+from undercurrent.data.weekly import align_tables, to_weekly_asof, weekly_calendar
+from undercurrent.drivers import controls, derive
 
 GRID_START = "2008-01-04"  # first Friday of the MPOB history
 
@@ -84,9 +85,9 @@ def model_frame(
     Also returns ``<cov>__release`` columns so callers can assert the information set;
     drop them before passing the frame to the model.
     """
-    fridays = align.friday_grid(GRID_START, origin.strftime("%Y-%m-%d"))
+    fridays = weekly_calendar(GRID_START, origin.strftime("%Y-%m-%d"))
     needed = {target} | {t for c in covariates for t in COVARIATE_INPUTS[c]}
-    panel = align.build_panel({k: tables[k] for k in needed}, fridays)
+    panel = align_tables({k: tables[k] for k in needed}, fridays)
     frame = covariate_frame(panel, covariates)
     frame.insert(0, "target", np.log(panel[target]))
     frame.insert(1, "target__release", panel[f"{target}__release"])
@@ -99,7 +100,7 @@ def model_frame(
 def realized_return(tables: dict, origin: pd.Timestamp, horizon_weeks: int, target: str) -> float:
     """Outcome ``log P[t+h] - log P[t]`` on the aligned Friday grid (NaN if not yet known)."""
     end = origin + pd.Timedelta(weeks=horizon_weeks)
-    aligned = align.align_to_fridays(tables[target], pd.DatetimeIndex([origin, end]))
+    aligned = to_weekly_asof(tables[target], pd.DatetimeIndex([origin, end]))
     latest_release = pd.to_datetime(tables[target]["release_date"]).max()
     if end > latest_release:
         return float("nan")

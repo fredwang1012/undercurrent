@@ -18,7 +18,7 @@ import os
 import pandas as pd
 from dotenv import load_dotenv
 
-from undercurrent.drivers import store
+from undercurrent.data import common
 
 MARS_BASE = "https://marsapi.ams.usda.gov/services/v1.2/reports"
 SLUG = "3511"
@@ -27,7 +27,7 @@ SERIES = {"Soybean Oil": "soyoil_iowa_ams3511", "Soybean Meal": "soymeal_iowa_am
 
 def api_key() -> str:
     """Return the MARS key from the environment or ``.env``."""
-    load_dotenv(store.REPO_ROOT / ".env", override=False)
+    load_dotenv(common.REPO_ROOT / ".env", override=False)
     key = os.environ.get("MARS_API_KEY", "")
     if not key or key.startswith("your_"):
         raise RuntimeError("MARS_API_KEY is not set in .env")
@@ -36,7 +36,7 @@ def api_key() -> str:
 
 def fetch_report(slug: str = SLUG) -> tuple[list[dict], bytes]:
     """Download every section of one report for all dates; return JSON sections and raw bytes."""
-    response = store.get_with_retry(
+    response = common.get_with_retry(
         f"{MARS_BASE}/{slug}",
         params={"q": "report_begin_date=01/01/2000:12/31/2100", "allSections": "true"},
         auth=(api_key(), ""),
@@ -81,7 +81,7 @@ def parse_iowa(sections: list[dict]) -> pd.DataFrame:
 def fetch() -> tuple[pd.DataFrame, dict]:
     """Fetch, snapshot and parse AMS_3511 Iowa series."""
     sections, raw = fetch_report()
-    store.snapshot("mars_ams3511", raw, "json")
+    common.snapshot("mars_ams3511", raw, "json")
     table = parse_iowa(sections)
     entry = {
         "series_id": "ams3511_iowa_*",

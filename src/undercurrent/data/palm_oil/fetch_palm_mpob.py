@@ -18,7 +18,7 @@ import pandas as pd
 import requests
 from bs4 import BeautifulSoup
 
-from undercurrent.drivers import store
+from undercurrent.data import common
 
 MPOB_POST_URL = "https://bepi.mpob.gov.my/admin2/price_local_daily_view_cpo_msia.php"
 MPOB_REFERER = "https://bepi.mpob.gov.my/admin2/daily.php"
@@ -126,7 +126,7 @@ def fetch(series_id: str, cfg: dict, end_year: int) -> tuple[pd.DataFrame, dict]
             if html is None:
                 failed.append(year)
                 continue
-            store.snapshot(f"mpob/{year}", html.encode("utf-8"), "html")
+            common.snapshot(f"mpob/{year}", html.encode("utf-8"), "html")
             frame = parse_year(html, year)
             if not frame.empty:
                 frames.append(frame)

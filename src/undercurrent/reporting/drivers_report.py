@@ -7,7 +7,7 @@ Usage
 -----
 ::
 
-    python scripts/report_drivers.py
+    python -m undercurrent.reporting.drivers_report
 """
 
 from __future__ import annotations
@@ -15,13 +15,15 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from undercurrent import scoring
-from undercurrent.drivers import align, store
-from undercurrent.forecast import QUANTILE_LEVELS
+from undercurrent.backtest import inference, metrics
+from undercurrent.data import common
+from undercurrent.data.weekly import align_tables, weekly_calendar
+from undercurrent.models.chronos2_frame import QUANTILE_LEVELS
+from undercurrent.paths import REPO_ROOT, RESULTS_DIR
 
-FORECASTS = store.DATA_DIR / "processed" / "palm_forecasts.parquet"
-REPORT = store.REPO_ROOT / "reports" / "drivers_results.md"
-FIG_DIR = store.REPO_ROOT / "reports" / "figures"
+FORECASTS = RESULTS_DIR / "palm_grid" / "palm_forecasts.parquet"
+REPORT = REPO_ROOT / "reports" / "drivers_results.md"
+FIG_DIR = REPO_ROOT / "reports" / "figures"
 QCOLS = [f"q{lv:.2f}" for lv in QUANTILE_LEVELS]
 LEVELS = np.array(QUANTILE_LEVELS)
 
@@ -31,10 +33,10 @@ def score_rows(df: pd.DataFrame) -> pd.DataFrame:
     q = df[QCOLS].to_numpy()
     y = df["y"].to_numpy()
     out = df[["run", "origin", "y"]].copy()
-    out["crps"] = [scoring.crps_from_quantiles(LEVELS, qi, yi) for qi, yi in zip(q, y, strict=True)]
-    out["cov80"] = [scoring.interval_hit(LEVELS, qi, yi, 0.8) for qi, yi in zip(q, y, strict=True)]
-    out["cov90"] = [scoring.interval_hit(LEVELS, qi, yi, 0.9) for qi, yi in zip(q, y, strict=True)]
-    out["pit"] = [scoring.pit(LEVELS, qi, yi) for qi, yi in zip(q, y, strict=True)]
+    out["crps"] = metrics.crps_from_quantiles(q, LEVELS, y)
+    out["cov80"] = metrics.coverage(q, LEVELS, y, 0.8)
+    out["cov90"] = metrics.coverage(q, LEVELS, y, 0.9)
+    out["pit"] = metrics.pit(q, LEVELS, y)
     return out
 
 
@@ -56,7 +58,7 @@ def compare(scored: pd.DataFrame, ref: str, run: str, block: int, n_boot: int, s
     """CRPS difference ``ref - run`` (positive = run better) with block-bootstrap CI."""
     wide = scored.pivot(index="origin", columns="run", values="crps")
     d = (wide[ref] - wide[run]).dropna().to_numpy()
-    mean, lo, hi = scoring.moving_block_bootstrap(d, block, n_boot, seed)
+    mean, lo, hi = inference.moving_block_bootstrap(d, block, n_boot, seed)
     rel = 100 * mean / wide[ref].mean()
     verdict = (
         "run better"
@@ -69,7 +71,7 @@ def compare(scored: pd.DataFrame, ref: str, run: str, block: int, n_boot: int, s
         "ref": ref,
         "run": run,
         "n": len(d),
-        "n_eff": round(scoring.effective_n(d), 1),
+        "n_eff": round(inference.effective_n(d), 1),
         "diff": mean,
         "ci_lo": lo,
         "ci_hi": hi,
@@ -84,8 +86,8 @@ def fmt(df: pd.DataFrame, digits: int = 4) -> str:
 
 def reconciliation() -> tuple[str, pd.DataFrame]:
     """BNM 17:00 middle vs DEXMAUS (NY noon) on common observation dates."""
-    bnm = store.read_clean("usdmyr_bnm").set_index("observation_date")["value"]
-    fred = store.read_clean("usdmyr_dexmaus").set_index("observation_date")["value"]
+    bnm = common.read_clean("usdmyr_bnm").set_index("observation_date")["value"]
+    fred = common.read_clean("usdmyr_dexmaus").set_index("observation_date")["value"]
     both = pd.concat([bnm.rename("bnm"), fred.rename("dexmaus")], axis=1, join="inner")
     both = both["2008-01-01":]
     pct = 100 * (both["dexmaus"] / both["bnm"] - 1)
@@ -110,10 +112,10 @@ def reconciliation() -> tuple[str, pd.DataFrame]:
 
 
 def esmis_summary() -> str:
-    oil = store.read_clean("soyoil_iowa_nwgr116")
-    meal = store.read_clean("soymeal_rail_iowa_nwgr116")
-    fr = align.friday_grid("2018-11-30", "2022-02-04")
-    panel = align.build_panel({"oil": oil, "meal": meal}, fr).dropna(subset=["oil", "meal"])
+    oil = common.read_clean("soyoil_iowa_nwgr116")
+    meal = common.read_clean("soymeal_rail_iowa_nwgr116")
+    fr = weekly_calendar("2018-11-30", "2022-02-04")
+    panel = align_tables({"oil": oil, "meal": meal}, fr).dropna(subset=["oil", "meal"])
     from undercurrent.drivers import derive
 
     share = derive.oil_share(panel["oil"], panel["meal"])
@@ -132,14 +134,14 @@ def break_summary() -> str:
     from undercurrent.drivers import derive
 
     old = {
-        "oil": store.read_clean("soyoil_iowa_nwgr116").set_index("observation_date")["value"],
-        "meal": store.read_clean("soymeal_rail_iowa_nwgr116").set_index("observation_date")[
+        "oil": common.read_clean("soyoil_iowa_nwgr116").set_index("observation_date")["value"],
+        "meal": common.read_clean("soymeal_rail_iowa_nwgr116").set_index("observation_date")[
             "value"
         ],
     }
     new = {
-        "oil": store.read_clean("soyoil_iowa_ams3511").set_index("observation_date")["value"],
-        "meal": store.read_clean("soymeal_iowa_ams3511").set_index("observation_date")["value"],
+        "oil": common.read_clean("soyoil_iowa_ams3511").set_index("observation_date")["value"],
+        "meal": common.read_clean("soymeal_iowa_ams3511").set_index("observation_date")["value"],
     }
     rows = []
     for k in ["oil", "meal"]:
@@ -185,7 +187,7 @@ def teammate_comparison(
     scored: pd.DataFrame, fc: pd.DataFrame, summ: pd.DataFrame, bs: dict, special, n_post: tuple
 ) -> str:
     """Combine and compare with the teammate's 2026-10-15 results (M0/M1/M2-Brent)."""
-    ref = store.load_config("teammate_results_2026-10-15.yaml")
+    ref = common.load_config("teammate_results_2026-10-15.yaml")
     mine = {"M0": "M0", "M1": "M1", "M2": "M2_brent"}
 
     rows = []
@@ -310,11 +312,11 @@ def pit_figure(scored: pd.DataFrame, runs: list[str]) -> str:
     path = FIG_DIR / "palm_pit.png"
     fig.savefig(path, dpi=130)
     plt.close(fig)
-    return path.relative_to(store.REPO_ROOT).as_posix()
+    return path.relative_to(REPO_ROOT).as_posix()
 
 
 def main() -> None:
-    design = store.load_config("frozen_design.yaml")
+    design = common.load_config("frozen_design.yaml")
     ev = design["evaluation"]
     bs = ev["bootstrap"]
     fc = pd.read_parquet(FORECASTS)
@@ -385,7 +387,7 @@ def main() -> None:
     lines = [
         "# Palm oil drivers: M2 results (frozen grid)",
         "",
-        f"Generated by `scripts/report_drivers.py` from the design frozen in "
+        f"Generated by `src/undercurrent/reporting/drivers_report.py` from the design frozen in "
         f"`configs/frozen_design.yaml` (frozen {design['frozen_on']}).",
         f"Scored origins: **{n_origins}** ({first} to {last}); 26 warm-up origins excluded; "
         "the 2026-09-25 origin has no outcome yet.",
@@ -403,7 +405,7 @@ def main() -> None:
         "",
         "## Comparison with the 2026-10-15 results (M0, M1, M2-Brent)",
         "",
-        "Source: `reports/teammate_results_2026-10-15.md`.",
+        "Source: `reports/2026.10.15_results.md`.",
         "",
         teammate_comparison(
             scored,

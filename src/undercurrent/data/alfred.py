@@ -15,7 +15,7 @@ import os
 import pandas as pd
 from dotenv import load_dotenv
 
-from undercurrent.drivers import store
+from undercurrent.data import common
 
 FRED_API_BASE = "https://api.stlouisfed.org/fred"
 _REALTIME_MIN = "1776-07-04"
@@ -24,7 +24,7 @@ _REALTIME_MAX = "9999-12-31"
 
 def api_key() -> str:
     """Return the FRED key from the environment or ``.env``."""
-    load_dotenv(store.REPO_ROOT / ".env", override=False)
+    load_dotenv(common.REPO_ROOT / ".env", override=False)
     key = os.environ.get("FRED_API_KEY", "")
     if not key or key.startswith("your_"):
         raise RuntimeError("FRED_API_KEY is not set in .env")
@@ -32,7 +32,7 @@ def api_key() -> str:
 
 
 def _get(endpoint: str, **params) -> tuple[dict, bytes]:
-    response = store.get_with_retry(
+    response = common.get_with_retry(
         f"{FRED_API_BASE}/{endpoint}",
         params={**params, "api_key": api_key(), "file_type": "json"},
     )
@@ -121,8 +121,8 @@ def fetch_series(series_id: str, cfg: dict) -> tuple[pd.DataFrame, dict]:
         realtime_end=_REALTIME_MAX,
     )
     current, raw_current = _get("series/observations", series_id=fred_id)
-    store.snapshot(f"fred_{fred_id}", raw_initial, "initial.json")
-    store.snapshot(f"fred_{fred_id}", raw_current, "current.json")
+    common.snapshot(f"fred_{fred_id}", raw_initial, "initial.json")
+    common.snapshot(f"fred_{fred_id}", raw_current, "current.json")
     table = build_release_table(
         initial["observations"],
         current["observations"],
