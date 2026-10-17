@@ -1,10 +1,11 @@
 # Data
 
-Everything here is pulled from public sources (MPOB, BNM via data.gov.my, FRED/ALFRED, EIA, USDA AMS), so the contents of `raw/`, `interim/` and `processed/` are gitignored. Only this file and the `.gitkeep` placeholders are tracked. **MPOB raw values must never be committed or put in a report appendix** (MPOB copyright notice).
+Inputs only. Everything here comes from public sources and can be re-pulled, so the contents of `raw/` and `clean/` are gitignored. Only this file and the `.gitkeep` placeholders are tracked. **MPOB raw values must never be committed or put in a report appendix** (MPOB copyright notice).
 
-- `raw/<source>/<download date>.*`: responses exactly as downloaded, one snapshot per fetch. Written by `scripts/fetch_drivers.py`.
-- `interim/<series_id>.parquet`: normalised long tables `series_id, observation_date, value, release_date` (+ `release_rule`, `source_report`), plus `fetch_log.jsonl` (URL, terms link, row counts per fetch). This is the "clean" layer the brief calls `data/clean/`.
-- `processed/`: model outputs and model-ready tables, e.g. `palm_forecasts.parquet` (99 quantiles per run x origin) from `scripts/run_m2_grid.py`.
+- `raw/<id>/`: series exactly as downloaded, one dated snapshot per fetch. Written by `fetch_<id>.py`, or by hand.
+- `clean/<id>.parquet`: the data contract (`series_id, observation_date, value, release_date`) at native frequency, plus `release_rule` and `source_report` for the driver series. Written by `prepare_<id>.py`. `clean/fetch_log.jsonl` records the URL, terms link and row counts of every fetch. Weekly alignment is not stored; `load_weekly` computes it in memory at run time.
 - `raw/bnm/exchange-rates_0900_middle_to_2026-10-16.csv`: a manual BNM download. It is the **09:00** session middle rate, not 17:00. The pipeline does not read it.
 
-If a result depends on a data pull, the pull must be reproducible from code: `python scripts/fetch_drivers.py --all` (needs `.env`, see `.env.example`).
+Backtest outputs go to `results/` (also gitignored), not here.
+
+If a result depends on a data pull, the pull must be reproducible from code in `src/`: `python -m undercurrent.data.fetch_all` (needs `.env`, see `.env.example`).
