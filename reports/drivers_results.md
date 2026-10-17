@@ -183,6 +183,6 @@ Largest disagreements:
 | meal     | 2022-02-01 438.50 | 2022-02-11 456.60 |     0.0404 |                        1.0140 |               0.0399 |               0.0383 |                   0.1210 |
 
 - Oil share, last 8 NW_GR116 weeks 0.447 vs first 8 AMS_3511 weeks 0.454 (difference +0.007).
-- AMS_3511 Iowa oil share 2022-2026: 234 weeks, range 0.358 to 0.559.
+- AMS_3511 Iowa oil share 2022-2026: 235 weeks, range 0.358 to 0.559.
 - The seam jump (last NW_GR116 week to first AMS_3511 week, 10 days apart) is the cleanest measure: a move within about 1-2 weekly standard deviations is not distinguishable from ordinary price movement. The 8-week-mean gap mostly reflects the strong price trend of early 2022, not the report change.
 - Caveat: one seam is a single observation, so this sizes the break only roughly. AMS_3511 values here are midpoints of the Iowa rows only.
