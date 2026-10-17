@@ -33,9 +33,9 @@ def _daily(series_id, start, end, lag_days, level, seed):
 @pytest.fixture(scope="module")
 def tables():
     return {
-        "palm_mpob": _daily("palm_mpob", "2008-01-02", "2019-12-31", 1, 2500, 1),
+        "palm_oil": _daily("palm_oil", "2008-01-02", "2019-12-31", 1, 2500, 1),
         "usdmyr_bnm": _daily("usdmyr_bnm", "2005-01-03", "2019-12-31", 1, 3.5, 2),
-        "brent_fred": _daily("brent_fred", "2005-01-03", "2019-12-31", 6, 80, 3),
+        "brent": _daily("brent", "2005-01-03", "2019-12-31", 6, 80, 3),
         "ulsd_nyh_fred": _daily("ulsd_nyh_fred", "2006-06-14", "2019-12-31", 8, 2.5, 4),
     }
 
@@ -86,7 +86,7 @@ def test_controls_keep_dates(tables):
     for name in panel.CONTROLLED_INPUTS:
         assert ctl[name]["release_date"].equals(tables[name]["release_date"])
         assert not np.allclose(ctl[name]["value"], tables[name]["value"])
-    assert ctl["palm_mpob"].equals(tables["palm_mpob"])
+    assert ctl["palm_oil"].equals(tables["palm_oil"])
 
 
 @pytest.mark.skipif(os.environ.get("UNDERCURRENT_SLOW") != "1", reason="needs Chronos-2 model")

@@ -17,9 +17,9 @@ GRID_START = "2008-01-04"  # first Friday of the MPOB history
 
 #: raw tables each covariate needs
 COVARIATE_INPUTS = {
-    "brent": ["brent_fred"],
+    "brent": ["brent"],
     "usdmyr": ["usdmyr_bnm"],
-    "pogo": ["palm_mpob", "usdmyr_bnm", "ulsd_nyh_fred"],
+    "pogo": ["palm_oil", "usdmyr_bnm", "ulsd_nyh_fred"],
 }
 #: raw tables a negative control replaces (the new drivers only; never the target)
 CONTROLLED_INPUTS = ["usdmyr_bnm", "ulsd_nyh_fred"]
@@ -55,17 +55,17 @@ def covariate_frame(panel: pd.DataFrame, covariates: list[str]) -> pd.DataFrame:
     out = pd.DataFrame(index=panel.index)
     for cov in covariates:
         if cov == "brent":
-            out["brent"] = np.log(panel["brent_fred"])
-            out["brent__release"] = panel["brent_fred__release"]
+            out["brent"] = np.log(panel["brent"])
+            out["brent__release"] = panel["brent__release"]
         elif cov == "usdmyr":
             out["usdmyr"] = np.log(panel["usdmyr_bnm"])
             out["usdmyr__release"] = panel["usdmyr_bnm__release"]
         elif cov == "pogo":
-            palm_usd = derive.myr_t_to_usd_t(panel["palm_mpob"], panel["usdmyr_bnm"])
+            palm_usd = derive.myr_t_to_usd_t(panel["palm_oil"], panel["usdmyr_bnm"])
             diesel_usd = derive.usd_gal_to_usd_t(panel["ulsd_nyh_fred"])
             out["pogo"] = derive.log_ratio(palm_usd, diesel_usd)
             out["pogo__release"] = derive.derived_release(
-                panel["palm_mpob__release"],
+                panel["palm_oil__release"],
                 panel["usdmyr_bnm__release"],
                 panel["ulsd_nyh_fred__release"],
             )
@@ -78,7 +78,7 @@ def model_frame(
     tables: dict[str, pd.DataFrame],
     origin: pd.Timestamp,
     covariates: list[str],
-    target: str = "palm_mpob",
+    target: str = "palm_oil",
 ) -> pd.DataFrame:
     """Chronos input for one origin: ``id, timestamp, target`` plus covariate columns.
 

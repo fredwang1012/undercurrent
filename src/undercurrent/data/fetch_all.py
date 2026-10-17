@@ -16,16 +16,21 @@ Usage
 from __future__ import annotations
 
 import argparse
+import subprocess
+import sys
 
 import pandas as pd
 
 from undercurrent.data.iowa_soy import prepare_iowa_soy
-from undercurrent.data.palm_oil import prepare_palm_mpob
 from undercurrent.data.ulsd_nyh import prepare_ulsd_nyh
 from undercurrent.data.usd_myr import prepare_usd_myr
 
+#: Dennis's series (own CLI): run as modules, fetch then prepare.
+MODULE_SERIES = {
+    "palm_oil": ["fetch_palm_oil", "prepare_palm_oil"],
+    "brent": ["fetch_brent", "prepare_brent"],
+}
 PREPARE = {
-    "palm_mpob": prepare_palm_mpob,
     "usd_myr": prepare_usd_myr,
     "ulsd_nyh": prepare_ulsd_nyh,
     "iowa_soy": prepare_iowa_soy,
@@ -34,13 +39,20 @@ PREPARE = {
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--only", nargs="+", choices=list(PREPARE), default=None)
+    parser.add_argument("--only", nargs="+", choices=[*MODULE_SERIES, *PREPARE], default=None)
     args = parser.parse_args()
     results = []
-    for name in args.only or PREPARE:
+    for name in args.only or [*MODULE_SERIES, *PREPARE]:
         print(f"fetching {name} ...", flush=True)
-        results.extend(PREPARE[name].main())
-    print(pd.DataFrame(results)[["series_id", "rows", "changed"]].to_string(index=False))
+        if name in MODULE_SERIES:
+            for module in MODULE_SERIES[name]:
+                subprocess.run(
+                    [sys.executable, "-m", f"undercurrent.data.{name}.{module}"], check=True
+                )
+        else:
+            results.extend(PREPARE[name].main())
+    if results:
+        print(pd.DataFrame(results)[["series_id", "rows", "changed"]].to_string(index=False))
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ Soybean oil runs S1-S4 are **not run**: the weekly Iowa soybean oil target from 
 
 - **Primary palm run P3 (USD/MYR + POGO):** CRPS 0.0449 vs M1 0.0448; relative change -0.18% (positive = better), 95% CI on the raw difference [-0.0014, +0.0014] over 114 scored origins. No detectable difference at this power.
 - **Any new driver run significantly better than M1?** 0 of 4. Significantly worse: 0 of 4.
-- **M2 with Brent vs M1:** +0.57%, no detectable difference at this power.
+- **M2 with Brent vs M1:** +0.56%, no detectable difference at this power.
 - **Negative controls:** the block-permuted drivers score -6.7% vs M1 (ref better); no control shows a gain.
 - **Calibration:** 90% coverage for M1 0.85, P3 0.87; 80% coverage 0.72 and 0.75. All models are overconfident.
 
@@ -24,7 +24,7 @@ Our pipeline was rebuilt from scratch (the teammate's code is not in this repo),
 |---:|:------------|:--------|----------------:|------------:|-----------------:|-------------:|-----------------:|-------------:|------------------------------:|
 |  0 | palm        | M0      |          0.0447 |      0.0445 |           0.7700 |       0.7807 |           0.8900 |       0.8860 |                       -0.0002 |
 |  1 | palm        | M1      |          0.0447 |      0.0448 |           0.7000 |       0.7193 |           0.8400 |       0.8509 |                        0.0001 |
-|  2 | palm        | M2      |          0.0442 |      0.0445 |           0.7400 |       0.7368 |           0.8500 |       0.8596 |                        0.0003 |
+|  2 | palm        | M2      |          0.0442 |      0.0446 |           0.7400 |       0.7368 |           0.8500 |       0.8596 |                        0.0004 |
 |  3 | soybean     | M0      |          0.0450 |    nan      |           0.7200 |     nan      |           0.8500 |     nan      |                      nan      |
 |  4 | soybean     | M1      |          0.0446 |    nan      |           0.7000 |     nan      |           0.8000 |     nan      |                      nan      |
 |  5 | soybean     | M2      |          0.0454 |    nan      |           0.7300 |     nan      |           0.8300 |     nan      |                      nan      |
@@ -34,13 +34,13 @@ Relative changes, same convention as the teammate ("A vs B", positive = A better
 |    | comparison    |   teammate rel % | teammate CI       |   ours rel % | ours CI            |
 |---:|:--------------|-----------------:|:------------------|-------------:|:-------------------|
 |  0 | palm M1 vs M0 |          -0.1000 | [-0.0018, 0.0015] |      -0.7664 | [-0.0022, +0.0012] |
-|  1 | palm M2 vs M1 |           1.2000 | [-0.0009, 0.002]  |       0.5701 | [-0.0011, +0.0017] |
+|  1 | palm M2 vs M1 |           1.2000 | [-0.0009, 0.002]  |       0.5617 | [-0.0011, +0.0017] |
 
 | # | Teammate finding (2026-10-15) | Palm, ours | Agrees |
 |---|---|---|---|
 | 1 | Chronos-2 univariate is about a random walk | M1 vs M0 -0.77%, CI [-0.0022, +0.0012] includes 0 | yes |
 | 2 | Chronos-2 is overconfident; top PIT decile about 2x expected | M1 90% coverage 0.85; top decile 1.8x expected | yes |
-| 3 | Brent changes little (median shift under 1 pp) | mean median shift 0.90 pp; M2 vs M1 +0.57%, CI includes 0 | yes |
+| 3 | Brent changes little (median shift under 1 pp) | mean median shift 0.90 pp; M2 vs M1 +0.56%, CI includes 0 | yes |
 | 4 | Chronos beats M0 in calm 2018-19, not in volatile 2020-22 | calm M1 0.0342 vs M0 0.0373; volatile M1 0.0680 vs M0 0.0646; 2022 origin 9.3x the mean CRPS (teammate: about 10x) | yes |
 | 5 | Post-release sample is small (11 origins after 2025-10-30) | 11 scored origins after 2025-10-30, 12 after 2025-10-20 | yes |
 
@@ -53,7 +53,7 @@ Both sets of intervals include 0 everywhere, so the conclusion is unchanged: no 
 |:------------------|---------:|-------:|--------:|--------:|-----------------:|
 | M0                | 114.0000 | 0.0445 |  0.7807 |  0.8860 |           0.1316 |
 | M1                | 114.0000 | 0.0448 |  0.7193 |  0.8509 |           0.1842 |
-| M2_brent          | 114.0000 | 0.0445 |  0.7368 |  0.8596 |           0.1667 |
+| M2_brent          | 114.0000 | 0.0446 |  0.7368 |  0.8596 |           0.1667 |
 | P1                | 114.0000 | 0.0449 |  0.7368 |  0.8684 |           0.1842 |
 | P2                | 114.0000 | 0.0448 |  0.7281 |  0.8333 |           0.1842 |
 | P3                | 114.0000 | 0.0449 |  0.7456 |  0.8684 |           0.1754 |
@@ -67,16 +67,16 @@ Both sets of intervals include 0 everywhere, so the conclusion is unchanged: no 
 |                    |   n |    n_eff |    diff |   ci_lo |   ci_hi |   rel_% | verdict                                |
 |:-------------------|----:|---------:|--------:|--------:|--------:|--------:|:---------------------------------------|
 | ('M1', 'M0')       | 114 | 114.0000 |  0.0003 | -0.0012 |  0.0022 |  0.7605 | no detectable difference at this power |
-| ('M1', 'M2_brent') | 114 | 114.0000 |  0.0003 | -0.0011 |  0.0017 |  0.5701 | no detectable difference at this power |
+| ('M1', 'M2_brent') | 114 | 114.0000 |  0.0003 | -0.0011 |  0.0017 |  0.5617 | no detectable difference at this power |
 | ('M1', 'P1')       | 114 | 101.1000 | -0.0001 | -0.0013 |  0.0011 | -0.3228 | no detectable difference at this power |
 | ('M1', 'P2')       | 114 | 114.0000 |  0.0000 | -0.0010 |  0.0011 |  0.0590 | no detectable difference at this power |
 | ('M1', 'P3')       | 114 | 107.3000 | -0.0001 | -0.0014 |  0.0014 | -0.1820 | no detectable difference at this power |
-| ('M1', 'P4')       | 114 |  97.9000 |  0.0004 | -0.0011 |  0.0022 |  0.9838 | no detectable difference at this power |
-| ('M2_brent', 'M0') | 114 | 112.0000 |  0.0001 | -0.0024 |  0.0028 |  0.1915 | no detectable difference at this power |
-| ('M2_brent', 'P1') | 114 | 114.0000 | -0.0004 | -0.0019 |  0.0011 | -0.8981 | no detectable difference at this power |
-| ('M2_brent', 'P2') | 114 | 114.0000 | -0.0002 | -0.0011 |  0.0007 | -0.5140 | no detectable difference at this power |
-| ('M2_brent', 'P3') | 114 | 114.0000 | -0.0003 | -0.0017 |  0.0011 | -0.7565 | no detectable difference at this power |
-| ('M2_brent', 'P4') | 114 | 114.0000 |  0.0002 | -0.0010 |  0.0015 |  0.4161 | no detectable difference at this power |
+| ('M1', 'P4')       | 114 |  98.0000 |  0.0004 | -0.0011 |  0.0022 |  0.9808 | no detectable difference at this power |
+| ('M2_brent', 'M0') | 114 | 112.1000 |  0.0001 | -0.0024 |  0.0028 |  0.2000 | no detectable difference at this power |
+| ('M2_brent', 'P1') | 114 | 114.0000 | -0.0004 | -0.0019 |  0.0011 | -0.8895 | no detectable difference at this power |
+| ('M2_brent', 'P2') | 114 | 114.0000 | -0.0002 | -0.0011 |  0.0007 | -0.5054 | no detectable difference at this power |
+| ('M2_brent', 'P3') | 114 | 114.0000 | -0.0003 | -0.0017 |  0.0011 | -0.7479 | no detectable difference at this power |
+| ('M2_brent', 'P4') | 114 | 114.0000 |  0.0002 | -0.0010 |  0.0015 |  0.4215 | no detectable difference at this power |
 
 ## Negative controls (P3 inputs replaced; must not beat M1)
 
@@ -93,7 +93,7 @@ Both sets of intervals include 0 everywhere, so the conclusion is unchanged: no 
 |:---------|-----------:|---------------------------:|----------------------:|
 | M0       |     0.0445 |                     0.0409 |                0.0875 |
 | M1       |     0.0448 |                     0.0415 |                0.0814 |
-| M2_brent |     0.0445 |                     0.0414 |                0.0790 |
+| M2_brent |     0.0446 |                     0.0414 |                0.0790 |
 | P1       |     0.0449 |                     0.0416 |                0.0820 |
 | P2       |     0.0448 |                     0.0415 |                0.0808 |
 | P3       |     0.0449 |                     0.0415 |                0.0830 |
@@ -103,7 +103,7 @@ Without that origin:
 
 |                    |   n |    n_eff |    diff |   ci_lo |   ci_hi |   rel_% | verdict                                |
 |:-------------------|----:|---------:|--------:|--------:|--------:|--------:|:---------------------------------------|
-| ('M1', 'M2_brent') | 113 | 113.0000 |  0.0001 | -0.0012 |  0.0016 |  0.3162 | no detectable difference at this power |
+| ('M1', 'M2_brent') | 113 | 113.0000 |  0.0001 | -0.0012 |  0.0016 |  0.3062 | no detectable difference at this power |
 | ('M1', 'P3')       | 113 | 101.1000 | -0.0000 | -0.0014 |  0.0014 | -0.0076 | no detectable difference at this power |
 
 ## Subperiods (mean CRPS)
@@ -112,10 +112,10 @@ Post-release rows are a contamination sensitivity check only; do not draw conclu
 
 |                              |     M0 |     M1 |   M2_brent |     P1 |     P2 |     P3 |     P4 |
 |:-----------------------------|-------:|-------:|-----------:|-------:|-------:|-------:|-------:|
-| post 2025-10-20 (n=12)       | 0.0253 | 0.0257 |     0.0268 | 0.0255 | 0.0263 | 0.0267 | 0.0267 |
+| post 2025-10-20 (n=12)       | 0.0253 | 0.0257 |     0.0268 | 0.0255 | 0.0263 | 0.0267 | 0.0266 |
 | post 2025-10-30 (n=11)       | 0.0239 | 0.0237 |     0.0255 | 0.0246 | 0.0247 | 0.0259 | 0.0257 |
-| calm 2018-2019 (n=26)        | 0.0373 | 0.0342 |     0.0327 | 0.0349 | 0.0338 | 0.0352 | 0.0335 |
-| volatile 2020-2022 (n=39)    | 0.0646 | 0.0680 |     0.0693 | 0.0685 | 0.0686 | 0.0682 | 0.0683 |
+| calm 2018-2019 (n=26)        | 0.0373 | 0.0342 |     0.0328 | 0.0349 | 0.0338 | 0.0352 | 0.0335 |
+| volatile 2020-2022 (n=39)    | 0.0646 | 0.0680 |     0.0694 | 0.0685 | 0.0686 | 0.0682 | 0.0683 |
 | recent 2023-2026 (n=48)      | 0.0326 | 0.0324 |     0.0315 | 0.0319 | 0.0320 | 0.0318 | 0.0314 |
 | diesel stress 2026-03+ (n=7) | 0.0185 | 0.0156 |     0.0180 | 0.0163 | 0.0160 | 0.0176 | 0.0184 |
 

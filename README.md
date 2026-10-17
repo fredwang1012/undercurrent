@@ -25,7 +25,7 @@ Deliverables are one notebook and a short report. A finding that feeding drivers
 |---|---|---|
 | M0 random walk | 0.0445 | no detectable difference |
 | M1 Chronos-2 alone | 0.0448 | n/a |
-| M2 + Brent | 0.0445 | no detectable difference |
+| M2 + Brent | 0.0446 | no detectable difference |
 | P3 USD/MYR + POGO (primary new run) | 0.0449 | -0.0001 [-0.0014, +0.0014], no detectable difference |
 | P1 USD/MYR, P2 POGO, P4 Brent + USD/MYR | 0.0449, 0.0448, 0.0444 | no detectable difference |
 

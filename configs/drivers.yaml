@@ -10,7 +10,7 @@ timezone_note: >-
   difference cannot leak information into a US Friday origin.
 
 series:
-  palm_mpob:
+  palm_oil:  # fetched by data/palm_oil (team module); terms recorded here
     description: MPOB daily crude palm oil price, Local Delivered, MYR per tonne
     source_url: https://bepi.mpob.gov.my/admin2/price_local_daily_view_cpo_msia.php
     terms_url: https://mpob.gov.my/  # copyright notice: no republishing without DG consent
@@ -33,7 +33,7 @@ series:
     release_rule: ALFRED first release; before vintages start, first Monday strictly after the observation week
     fallback: next_monday_after_week
 
-  brent_fred:
+  brent:  # fetched by data/brent (team module); terms recorded here
     description: FRED DCOILBRENTEU, Brent spot, USD per barrel (EIA)
     fred_id: DCOILBRENTEU
     source_url: https://fred.stlouisfed.org/series/DCOILBRENTEU

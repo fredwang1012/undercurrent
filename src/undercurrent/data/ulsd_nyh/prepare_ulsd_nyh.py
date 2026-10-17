@@ -1,8 +1,6 @@
-"""NY Harbor ULSD diesel (FRED DDFUELNYH) and Brent (FRED DCOILBRENTEU) first releases.
+"""NY Harbor ULSD diesel (FRED DDFUELNYH) first releases -> ``data/clean/ulsd_nyh_fred.parquet``.
 
-Writes ``ulsd_nyh_fred`` and ``brent_fred`` to ``data/clean/`` with ALFRED release dates.
-``brent_fred`` is the driver series for the frozen grid; the team's ``brent`` series
-(``data/brent``) is the same FRED source with a different pre-archive fallback rule.
+Release dates come from ALFRED (see :mod:`undercurrent.data.alfred`).
 
 Usage
 -----
@@ -15,7 +13,7 @@ from __future__ import annotations
 
 from undercurrent.data import alfred, common
 
-SERIES = ["ulsd_nyh_fred", "brent_fred"]
+SERIES = ["ulsd_nyh_fred"]
 
 
 def main() -> list[dict]:

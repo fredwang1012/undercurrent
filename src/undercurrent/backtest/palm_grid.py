@@ -26,7 +26,7 @@ from undercurrent.models.chronos2_frame import QUANTILE_LEVELS, Chronos2Frame
 from undercurrent.models.random_walk import random_walk_quantiles
 from undercurrent.paths import RESULTS_DIR
 
-TABLES = ["palm_mpob", "usdmyr_bnm", "brent_fred", "ulsd_nyh_fred"]
+TABLES = ["palm_oil", "usdmyr_bnm", "brent", "ulsd_nyh_fred"]
 OUT = RESULTS_DIR / "palm_grid" / "palm_forecasts.parquet"
 
 
@@ -76,7 +76,7 @@ def main() -> None:
     if args.runs:
         specs = {k: v for k, v in specs.items() if k in args.runs}
 
-    outcomes = {t: panel.realized_return(tables, t, horizon, "palm_mpob") for t in origins}
+    outcomes = {t: panel.realized_return(tables, t, horizon, "palm_oil") for t in origins}
     model = Chronos2Frame(design["chronos"]["device"])
     rows = []
     for name, spec in specs.items():

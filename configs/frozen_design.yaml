@@ -30,7 +30,7 @@ models:
   M2_brent: Chronos-2 + brent (reference, reproduces the teammate's M2 design)
 
 palm:
-  target_series: palm_mpob
+  target_series: palm_oil
   primary: P3
   runs:
     P1: {covariates: [usdmyr], status: secondary}

@@ -29,7 +29,7 @@ src/undercurrent/data/
 ├── palm_oil/     fetch_palm_oil.py  prepare_palm_oil.py
 ├── soybean_oil/                     prepare_soybean_oil.py   (raw CSV downloaded by hand)
 ├── usd_myr/      fetch_usd_myr.py   prepare_usd_myr.py       (usdmyr_bnm, usdmyr_dexmaus)
-├── ulsd_nyh/                        prepare_ulsd_nyh.py      (ulsd_nyh_fred, brent_fred via alfred.py)
+├── ulsd_nyh/                        prepare_ulsd_nyh.py      (ulsd_nyh_fred via alfred.py)
 └── iowa_soy/     fetch_nwgr116.py, fetch_ams3511.py  prepare_iowa_soy.py
 ```
 
