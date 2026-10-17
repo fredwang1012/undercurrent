@@ -49,3 +49,32 @@ ulsd_nyh_fred:
   positive: true
   unit: USD/gallon
   source: FRED DDFUELNYH (NY Harbor ULSD) first release; pre-archive fallback observation + 8 days
+
+# Exploratory drivers (2026-10-17; configs/exploratory_drivers.yaml)
+nino34:
+  path: data/clean/nino34.parquet
+  weekly_agg: last
+  positive: false
+  unit: deg C anomaly (1991-2020 base)
+  source: NOAA CPC weekly Nino 3.4 SST anomaly (OISST v2.1); release = week centre + 7 days
+
+rain_palm:
+  path: data/clean/rain_palm.parquet
+  weekly_agg: last
+  positive: false
+  unit: mm/day (weekly mean)
+  source: NASA POWER PRECTOTCORR, mean of 5 palm-belt points (Johor, Pahang, Sabah, Riau, Central Kalimantan); release = week end + 7 days
+
+freight_ppi:
+  path: data/clean/freight_ppi.parquet
+  weekly_agg: last
+  positive: true
+  unit: index
+  source: FRED PCU483111483111 (BLS PPI deep sea freight), monthly, ALFRED first release; fallback observation + 45 days
+
+soyoil_imf:
+  path: data/clean/soyoil_imf.parquet
+  weekly_agg: last
+  positive: true
+  unit: USD/tonne
+  source: FRED PSOILUSDM (IMF global soybean oil price), monthly, ALFRED first release (vintages from 2015-11); fallback observation + 45 days

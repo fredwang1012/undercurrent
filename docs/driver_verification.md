@@ -91,3 +91,18 @@ Status key: **verified** (seen on the live source), **partial** (some checks don
 - Scored origins: 114 holds only because the last origin is not yet scorable. Post-release scored origins: 12 under the official 2025-10-20 cut-off (11 under the teammate's date).
 - `DDFUELNYH` first-release lag is about 6 days, not 2.
 - The local BNM CSV is the 09:00 fixing, not 17:00.
+
+## Exploratory sources (2026-10-17)
+
+| series | source URL | frequency | rows and span | release-date rule | caveat |
+|---|---|---|---|---|---|
+| nino34 | https://www.cpc.ncep.noaa.gov/data/indices/wksst9120.for | weekly | 2,354 rows, 1981-09-02 to 2026-10-07; values -2.60 to +3.30 | centre (Wednesday) + 7 days | no vintages; recent weeks can be revised. Latest ONI (JAS 2026) +2.16: strong El Nino. |
+| rain_palm | https://power.larc.nasa.gov/api/temporal/daily/point | daily, aggregated to weekly (complete Saturday-Friday weeks) | 1,031 weeks, 2007-01-12 to 2026-10-09; 0.48 to 30.37 mm/day | week end + 7 days | no vintages; data run about 3 days behind and near-real-time (GEOS-IT) days can be revised. |
+| freight_ppi | https://fred.stlouisfed.org/series/PCU483111483111 | monthly | 460 rows, 1988-06 to 2026-09; 138 rows with ALFRED first-release dates, 322 pre-archive rows on the +45-day fallback | ALFRED first release; fallback observation + 45 days | US producer price index, a weak proxy for the tanker freight that moves palm and soy oil; free weekly freight data (Baltic Dry, Freightos) is licensed. |
+| soyoil_imf | https://fred.stlouisfed.org/series/PSOILUSDM | monthly | 415 rows, 1992-01 to 2026-07; 129 rows with first-release dates (vintages from 2015-11), 286 on the fallback | ALFRED first release; fallback observation + 45 days | one backfilled observation was first released 717 days after its month. |
+
+**Soybean oil price access**
+
+- The CARD biodiesel sheet (https://www.card.iastate.edu/research/biorenewables/tools/hist_bio_gm.aspx) loads its data via JavaScript postbacks and could not be scripted.
+- The USDA National Weekly Ag Energy Round-Up is not in the MARS report list (only AMS_3511 and AMS_3668 match), and ESMIS slugs tried returned 404.
+- So weekly Iowa crude soybean oil is scripted only from 2018-11 (NW_GR116, then AMS_3511), and the IMF monthly series is the full-history alternative.

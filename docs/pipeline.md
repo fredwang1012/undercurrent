@@ -30,10 +30,14 @@ src/undercurrent/data/
 ├── soybean_oil/                     prepare_soybean_oil.py   (raw CSV downloaded by hand)
 ├── usd_myr/      fetch_usd_myr.py   prepare_usd_myr.py       (usdmyr_bnm, usdmyr_dexmaus)
 ├── ulsd_nyh/                        prepare_ulsd_nyh.py      (ulsd_nyh_fred via alfred.py)
-└── iowa_soy/     fetch_nwgr116.py, fetch_ams3511.py  prepare_iowa_soy.py
+├── iowa_soy/     fetch_nwgr116.py, fetch_ams3511.py  prepare_iowa_soy.py
+├── climate/      fetch_nino34.py, fetch_rain_palm.py  prepare_climate.py
+├── freight_ppi/                     prepare_freight_ppi.py
+└── soyoil_imf/                      prepare_soyoil_imf.py
 ```
 
 `python -m undercurrent.data.fetch_all` runs the driver-study prepare scripts (needs `FRED_API_KEY`, `MARS_API_KEY`).
+The exploratory runs are `python -m undercurrent.backtest.palm_grid --exploratory` (configs/exploratory_drivers.yaml).
 Derived driver series (spreads such as POGO), negative controls and point-in-time model frames live in `src/undercurrent/drivers/`; the frozen palm grid is `python -m undercurrent.backtest.palm_grid`.
 
 Run them as modules, e.g. `python -m undercurrent.data.palm_oil.fetch_palm_oil` then `python -m undercurrent.data.palm_oil.prepare_palm_oil`.
