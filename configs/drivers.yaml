@@ -30,26 +30,21 @@ series:
     fred_id: DEXMAUS
     source_url: https://fred.stlouisfed.org/series/DEXMAUS
     terms_url: https://fred.stlouisfed.org/legal/
-    release_rule: ALFRED first release; before vintages start, first Monday strictly after the observation week
-    fallback: next_monday_after_week
+    release_rule: "ALFRED first release via undercurrent.data.fred; before the archive, observation_date + measured p90 lag (rounded up); same-day dates moved to the next day; in-archive gaps dropped (p90 = 7 days)"
 
   brent:  # fetched by data/brent (team module); terms recorded here
     description: FRED DCOILBRENTEU, Brent spot, USD per barrel (EIA)
     fred_id: DCOILBRENTEU
     source_url: https://fred.stlouisfed.org/series/DCOILBRENTEU
     terms_url: https://www.eia.gov/about/copyrights_reuse.php
-    release_rule: ALFRED first release; before vintages start, observation_date + 8 days
-    fallback: fixed_lag
-    fallback_lag_days: 8  # measured p90 first-release lag 2011-2026 is 8 days
+    release_rule: "ALFRED first release via undercurrent.data.fred; before the archive, observation_date + measured p90 lag (rounded up); same-day dates moved to the next day; in-archive gaps dropped (p90 = 8 days)"
 
   ulsd_nyh_fred:
     description: FRED DDFUELNYH, NY Harbor ULSD No. 2 diesel spot, USD per gallon (EIA)
     fred_id: DDFUELNYH
     source_url: https://fred.stlouisfed.org/series/DDFUELNYH
     terms_url: https://www.eia.gov/about/copyrights_reuse.php
-    release_rule: ALFRED first release; before vintages start, observation_date + 8 days
-    fallback: fixed_lag
-    fallback_lag_days: 8  # original plan said 7; measured p90 is 8
+    release_rule: "ALFRED first release via undercurrent.data.fred; before the archive, observation_date + measured p90 lag (rounded up); same-day dates moved to the next day; in-archive gaps dropped (p90 = 8 days)"
 
   soy_iowa_esmis:
     description: USDA AMS NW_GR116 Iowa Soybean Processor Report (oil, meal, beans), weekly TXT
@@ -83,18 +78,14 @@ series:
     fred_id: PCU483111483111
     source_url: https://fred.stlouisfed.org/series/PCU483111483111
     terms_url: https://www.bls.gov/bls/linksite.htm  # BLS data, public domain
-    release_rule: ALFRED first release; before vintages start, observation_date + 45 days
-    fallback: fixed_lag
-    fallback_lag_days: 45  # month start + ~6 weeks; PPI is published mid-following-month
+    release_rule: "ALFRED first release via undercurrent.data.fred; before the archive, observation_date + measured p90 lag (rounded up); same-day dates moved to the next day; in-archive gaps dropped (p90 = 45 days)"
 
   soyoil_imf:
     description: FRED PSOILUSDM, IMF global price of soybean oil, USD per tonne, monthly
     fred_id: PSOILUSDM
     source_url: https://fred.stlouisfed.org/series/PSOILUSDM
     terms_url: https://www.imf.org/external/terms.htm
-    release_rule: ALFRED first release (vintages from 2015-11); before, observation_date + 45 days
-    fallback: fixed_lag
-    fallback_lag_days: 45
+    release_rule: "ALFRED first release via undercurrent.data.fred; before the archive, observation_date + measured p90 lag (rounded up); same-day dates moved to the next day; in-archive gaps dropped (p90 = 328 days: IMF backfills inflate the lag, so pre-2015-11 months enter very late)"
 
 constants:
   lb_per_tonne:

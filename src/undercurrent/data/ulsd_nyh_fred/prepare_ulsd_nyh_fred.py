@@ -1,9 +1,7 @@
-"""NY Harbor ULSD diesel (FRED DDFUELNYH): raw snapshots to clean (offline).
+"""Convert the FRED ``DDFUELNYH`` pull into the data contract.
 
-Writes ``data/clean/ulsd_nyh_fred.parquet`` from the snapshots in ``data/raw/ulsd_nyh_fred/``
-(``fetch_ulsd_nyh_fred.py``). First releases from ALFRED (see :mod:`undercurrent.data.alfred`);
-periods published before the vintage archive starts get the conservative fallback lag
-in ``configs/drivers.yaml``.
+Reads ``data/raw/ulsd_nyh_fred/fred_ddfuelnyh.csv``
+(written by ``fetch_ulsd_nyh_fred.py``) and keeps the first-release value with its release date.
 
 Usage
 -----
@@ -14,16 +12,14 @@ Usage
 
 from __future__ import annotations
 
-from undercurrent.data import alfred, common
+from undercurrent.data.fred import prepare_main
+from undercurrent.data.ulsd_nyh_fred.fetch_ulsd_nyh_fred import SERIES
 
-SERIES_ID = "ulsd_nyh_fred"
 
-
-def main() -> list[dict]:
-    cfg = common.load_config()["series"][SERIES_ID]
-    table, _ = alfred.prepare_from_raw(SERIES_ID, cfg)
-    return [common.write_clean(table, SERIES_ID)]
+def main() -> None:
+    """Write ``data/clean/ulsd_nyh_fred.parquet``."""
+    prepare_main(SERIES)
 
 
 if __name__ == "__main__":
-    print(main())
+    main()

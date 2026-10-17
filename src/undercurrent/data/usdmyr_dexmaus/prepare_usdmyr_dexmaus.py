@@ -1,9 +1,7 @@
-"""FRED DEXMAUS (USD/MYR) first releases: raw snapshots to clean (offline).
+"""Convert the FRED ``DEXMAUS`` pull into the data contract.
 
-Writes ``data/clean/usdmyr_dexmaus.parquet`` from the snapshots in ``data/raw/usdmyr_dexmaus/``
-(``fetch_usdmyr_dexmaus.py``). First releases from ALFRED (see :mod:`undercurrent.data.alfred`);
-periods published before the vintage archive starts get the conservative fallback lag
-in ``configs/drivers.yaml``.
+Reads ``data/raw/usdmyr_dexmaus/fred_dexmaus.csv``
+(written by ``fetch_usdmyr_dexmaus.py``) and keeps the first-release value with its release date.
 
 Usage
 -----
@@ -14,16 +12,14 @@ Usage
 
 from __future__ import annotations
 
-from undercurrent.data import alfred, common
+from undercurrent.data.fred import prepare_main
+from undercurrent.data.usdmyr_dexmaus.fetch_usdmyr_dexmaus import SERIES
 
-SERIES_ID = "usdmyr_dexmaus"
 
-
-def main() -> list[dict]:
-    cfg = common.load_config()["series"][SERIES_ID]
-    table, _ = alfred.prepare_from_raw(SERIES_ID, cfg)
-    return [common.write_clean(table, SERIES_ID)]
+def main() -> None:
+    """Write ``data/clean/usdmyr_dexmaus.parquet``."""
+    prepare_main(SERIES)
 
 
 if __name__ == "__main__":
-    print(main())
+    main()

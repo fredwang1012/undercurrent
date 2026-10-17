@@ -98,11 +98,24 @@ Status key: **verified** (seen on the live source), **partial** (some checks don
 |---|---|---|---|---|---|
 | nino34 | https://www.cpc.ncep.noaa.gov/data/indices/wksst9120.for | weekly | 2,354 rows, 1981-09-02 to 2026-10-07; values -2.60 to +3.30 | centre (Wednesday) + 7 days | no vintages; recent weeks can be revised. Latest ONI (JAS 2026) +2.16: strong El Nino. |
 | rain_palm | https://power.larc.nasa.gov/api/temporal/daily/point | daily, aggregated to weekly (complete Saturday-Friday weeks) | 1,031 weeks, 2007-01-12 to 2026-10-09; 0.48 to 30.37 mm/day | week end + 7 days | no vintages; data run about 3 days behind and near-real-time (GEOS-IT) days can be revised. |
-| freight_ppi | https://fred.stlouisfed.org/series/PCU483111483111 | monthly | 460 rows, 1988-06 to 2026-09; 138 rows with ALFRED first-release dates, 322 pre-archive rows on the +45-day fallback | ALFRED first release; fallback observation + 45 days | US producer price index, a weak proxy for the tanker freight that moves palm and soy oil; free weekly freight data (Baltic Dry, Freightos) is licensed. |
-| soyoil_imf | https://fred.stlouisfed.org/series/PSOILUSDM | monthly | 415 rows, 1992-01 to 2026-07; 129 rows with first-release dates (vintages from 2015-11), 286 on the fallback | ALFRED first release; fallback observation + 45 days | one backfilled observation was first released 717 days after its month. |
+| freight_ppi | https://fred.stlouisfed.org/series/PCU483111483111 | monthly | 460 rows, 1988-06 to 2026-09; 138 rows with ALFRED first-release dates, 322 pre-archive rows on the fallback | ALFRED first release via data/fred.py; pre-archive fallback observation + measured p90 lag (45 days) | US producer price index, a weak proxy for the tanker freight that moves palm and soy oil; free weekly freight data (Baltic Dry, Freightos) is licensed. |
+| soyoil_imf | https://fred.stlouisfed.org/series/PSOILUSDM | monthly | 415 rows, 1992-01 to 2026-07; 129 rows with first-release dates (vintages from 2015-11), 286 on the fallback | ALFRED first release via data/fred.py; pre-archive fallback observation + measured p90 lag (328 days) | IMF backfills (one month first released 717 days late) inflate the p90, so pre-2015-11 months enter the information set very late (conservative). |
 
 **Soybean oil price access**
 
 - The CARD biodiesel sheet (https://www.card.iastate.edu/research/biorenewables/tools/hist_bio_gm.aspx) loads its data via JavaScript postbacks and could not be scripted.
 - The USDA National Weekly Ag Energy Round-Up is not in the MARS report list (only AMS_3511 and AMS_3668 match), and ESMIS slugs tried returned 404.
 - So weekly Iowa crude soybean oil is scripted only from 2018-11 (NW_GR116, then AMS_3511), and the IMF monthly series is the full-history alternative.
+
+## FRED fetcher switch (2026-10-17)
+
+All FRED series on this branch (Brent, DEXMAUS, NY Harbor diesel, freight PPI, IMF soybean oil)
+now use the team's shared `src/undercurrent/data/fred.py` (from the `yifei` branch), replacing
+this branch's `alfred.py`. Its rules: first-release value and date from ALFRED; before the archive
+starts, observation date + the measured 90th-percentile lag (rounded up, archive backfill batches
+excluded); dates on or before the observation day moved to the next day. One change was added
+here: observations inside the archive window with no first release (missing when first published,
+filled in later) are dropped, because their real publication date is unknown. Before this fix they
+got the pre-archive fallback, which made them look public too early (6 Brent rows, 3 DEXMAUS rows,
+21 NY Harbor diesel rows, mostly June 2024). Every change moved release dates later or removed
+rows; none moved a date earlier.

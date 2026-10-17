@@ -1,38 +1,6 @@
 import pandas as pd
 
-from undercurrent.data import alfred
 from undercurrent.data.palm_oil import fetch_palm_oil
-
-
-def test_next_monday_after_week():
-    obs = pd.Series(pd.to_datetime(["2013-01-07", "2013-01-11", "2013-01-13"]))  # Mon, Fri, Sun
-    out = alfred.next_monday_after_week(obs)
-    assert list(out) == list(pd.to_datetime(["2013-01-14", "2013-01-14", "2013-01-14"]))
-    assert ((out - obs).dt.days.between(1, 7)).all()
-
-
-def _obs(date, value, realtime=None):
-    row = {"date": date, "value": value}
-    if realtime:
-        row["realtime_start"] = realtime
-    return row
-
-
-def test_build_release_table_rules():
-    initial = [
-        _obs("2014-03-17", "3.27", "2014-03-24"),
-        _obs("2014-03-18", ".", "2014-03-24"),  # missing: dropped
-        _obs("2014-03-19", "3.28", "2014-03-18"),  # released before obs: clamped
-    ]
-    current = [_obs("2014-03-14", "3.26"), _obs("2014-03-17", "3.27"), _obs("2014-03-19", "3.28")]
-    out = alfred.build_release_table(initial, current, "x", "fixed_lag", 8)
-    out = out.set_index("observation_date")
-    assert out.loc["2014-03-14", "release_date"] == pd.Timestamp("2014-03-22")
-    assert out.loc["2014-03-14", "release_rule"] == "fallback_fixed_lag"
-    assert out.loc["2014-03-17", "release_date"] == pd.Timestamp("2014-03-24")
-    assert out.loc["2014-03-19", "release_date"] == pd.Timestamp("2014-03-19")
-    assert pd.Timestamp("2014-03-18") not in out.index
-    assert (out["release_date"] >= out.index).all()
 
 
 def test_mpob_parser_skips_holidays():

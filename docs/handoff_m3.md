@@ -14,8 +14,8 @@ Long format: `series_id, observation_date, value, release_date` (+ `release_rule
 |---|---|---|---|
 | `palm_oil` | MPOB CPO, MYR/t | 2008-01-02 .. 2026-10-15 | next MPOB price date |
 | `usdmyr_bnm` | BNM 17:00 middle, MYR per USD | 2003-05-02 .. 2026-10-15 | obs + 1 day |
-| `usdmyr_dexmaus` | FRED DEXMAUS, MYR per USD | 1971 .. 2026-10-09 | ALFRED first release from 2014-03-18; before: first Monday after the week |
-| `brent` | Brent, USD/bbl | 1987 .. 2026-10-14 | ALFRED first release from 2011-04-06; before: obs + 8 days (data/brent) |
+| `usdmyr_dexmaus` | FRED DEXMAUS, MYR per USD | 1971 .. 2026-10-09 | ALFRED first release from 2014-03-18; before: obs + 7 days (measured p90), via data/fred.py |
+| `brent` | Brent, USD/bbl | 1987 .. 2026-10-14 | ALFRED first release from 2011-04-06; before: obs + 8 days (measured p90), via data/fred.py |
 | `ulsd_nyh_fred` | NY Harbor ULSD, USD/gal | 2006-06-14 .. 2026-10-14 | same as Brent |
 | `soyoil_iowa_nwgr116`, `soymeal_rail_iowa_nwgr116`, `soymeal_truck_iowa_nwgr116`, `soybeans_iowa_nwgr116` | ESMIS Iowa processor report midpoints (c/lb, $/short ton, $/bu) | 2018-11-27 .. 2022-02-01 | release = report date |
 

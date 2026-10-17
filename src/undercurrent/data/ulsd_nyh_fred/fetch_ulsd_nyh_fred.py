@@ -1,29 +1,37 @@
-"""NY Harbor ULSD diesel (FRED DDFUELNYH): download from FRED/ALFRED.
+"""Fetch FRED ``DDFUELNYH`` with first-release dates.
 
-Writes the initial-release and current-vintage JSON snapshots to ``data/raw/ulsd_nyh_fred/`` plus
-``manifest.json`` (see :mod:`undercurrent.data.alfred`). Cleaning is ``prepare_ulsd_nyh_fred.py``.
-Needs ``FRED_API_KEY`` in ``.env``.
+New York Harbor ultra-low-sulfur No. 2 diesel spot price, daily from 2006-06, sourced by
+FRED from the EIA. Diesel leg of the POGO spread (palm oil vs gas oil).
+
+Release dates, first-release values and the pre-archive fallback rule are described in
+:mod:`undercurrent.data.fred` (shared with the team's FRED series).
+
+**Prerequisite:** ``FRED_API_KEY`` in the repo-root ``.env``.
 
 Usage
 -----
 ::
 
     python -m undercurrent.data.ulsd_nyh_fred.fetch_ulsd_nyh_fred
+    python -m undercurrent.data.ulsd_nyh_fred.fetch_ulsd_nyh_fred --refresh
 """
 
 from __future__ import annotations
 
-from undercurrent.data import alfred, common
+from undercurrent.data.fred import FredSeries, fetch_main
 
-SERIES_ID = "ulsd_nyh_fred"
+SERIES = FredSeries(
+    series_id="ulsd_nyh_fred",
+    fred_id="DDFUELNYH",
+    source="FRED / ALFRED (EIA)",
+    units="USD per gallon",
+)
 
 
-def main() -> dict:
-    cfg = common.load_config()["series"][SERIES_ID]
-    entry = alfred.fetch_raw(SERIES_ID, cfg)
-    common.log_fetch(entry)
-    return entry
+def main() -> None:
+    """Fetch DDFUELNYH from FRED and write the raw CSV plus manifest."""
+    fetch_main(SERIES)
 
 
 if __name__ == "__main__":
-    print(main())
+    main()

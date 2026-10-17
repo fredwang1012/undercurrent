@@ -114,7 +114,7 @@ docs/           driver_verification.md, chronos2_notes.md, handoff_m3.md, pipeli
 notebooks/      analysis notebooks (outputs stripped on commit)
 reports/        drivers_results.md (generated), 2026.10.15_results.md (teammate), figures/
 src/undercurrent/
-  data/         one folder per series (fetch_*.py, prepare_*.py), schema.py, weekly.py, alfred.py, fetch_all.py
+  data/         one folder per series (fetch_*.py, prepare_*.py), schema.py, weekly.py, fred.py (shared FRED fetcher), fetch_all.py
   drivers/      derive.py (spreads, units), controls.py (negative controls), panel.py (point-in-time model frames)
   models/       base.py, random_walk.py, chronos2.py (shared by all runs)
   backtest/     runner.py, metrics.py, inference.py (bootstrap), palm_grid.py (frozen grid)

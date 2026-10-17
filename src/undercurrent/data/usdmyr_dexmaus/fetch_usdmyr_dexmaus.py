@@ -1,29 +1,37 @@
-"""FRED DEXMAUS (USD/MYR) first releases: download from FRED/ALFRED.
+"""Fetch FRED ``DEXMAUS`` with first-release dates.
 
-Writes the initial-release and current-vintage JSON snapshots to ``data/raw/usdmyr_dexmaus/`` plus
-``manifest.json`` (see :mod:`undercurrent.data.alfred`). Cleaning is ``prepare_usdmyr_dexmaus.py``.
-Needs ``FRED_API_KEY`` in ``.env``.
+Malaysian ringgit per US dollar, noon buying rates in New York, daily, Federal Reserve
+H.10 release. Cross-check for the BNM 17:00 rate (``usdmyr_bnm``); not a model covariate.
+
+Release dates, first-release values and the pre-archive fallback rule are described in
+:mod:`undercurrent.data.fred` (shared with the team's FRED series).
+
+**Prerequisite:** ``FRED_API_KEY`` in the repo-root ``.env``.
 
 Usage
 -----
 ::
 
     python -m undercurrent.data.usdmyr_dexmaus.fetch_usdmyr_dexmaus
+    python -m undercurrent.data.usdmyr_dexmaus.fetch_usdmyr_dexmaus --refresh
 """
 
 from __future__ import annotations
 
-from undercurrent.data import alfred, common
+from undercurrent.data.fred import FredSeries, fetch_main
 
-SERIES_ID = "usdmyr_dexmaus"
+SERIES = FredSeries(
+    series_id="usdmyr_dexmaus",
+    fred_id="DEXMAUS",
+    source="FRED / ALFRED (Federal Reserve H.10)",
+    units="MYR per USD",
+)
 
 
-def main() -> dict:
-    cfg = common.load_config()["series"][SERIES_ID]
-    entry = alfred.fetch_raw(SERIES_ID, cfg)
-    common.log_fetch(entry)
-    return entry
+def main() -> None:
+    """Fetch DEXMAUS from FRED and write the raw CSV plus manifest."""
+    fetch_main(SERIES)
 
 
 if __name__ == "__main__":
-    print(main())
+    main()

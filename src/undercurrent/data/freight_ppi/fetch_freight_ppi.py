@@ -1,29 +1,37 @@
-"""US PPI deep sea freight (FRED PCU483111483111): download from FRED/ALFRED.
+"""Fetch FRED ``PCU483111483111`` with first-release dates.
 
-Writes the initial-release and current-vintage JSON snapshots to ``data/raw/freight_ppi/`` plus
-``manifest.json`` (see :mod:`undercurrent.data.alfred`). Cleaning is ``prepare_freight_ppi.py``.
-Needs ``FRED_API_KEY`` in ``.env``.
+US producer price index for deep sea freight transportation, monthly, BLS. Exploratory
+freight driver; a weak proxy for the tanker freight that moves palm and soy oil.
+
+Release dates, first-release values and the pre-archive fallback rule are described in
+:mod:`undercurrent.data.fred` (shared with the team's FRED series).
+
+**Prerequisite:** ``FRED_API_KEY`` in the repo-root ``.env``.
 
 Usage
 -----
 ::
 
     python -m undercurrent.data.freight_ppi.fetch_freight_ppi
+    python -m undercurrent.data.freight_ppi.fetch_freight_ppi --refresh
 """
 
 from __future__ import annotations
 
-from undercurrent.data import alfred, common
+from undercurrent.data.fred import FredSeries, fetch_main
 
-SERIES_ID = "freight_ppi"
+SERIES = FredSeries(
+    series_id="freight_ppi",
+    fred_id="PCU483111483111",
+    source="FRED / ALFRED (BLS)",
+    units="index",
+)
 
 
-def main() -> dict:
-    cfg = common.load_config()["series"][SERIES_ID]
-    entry = alfred.fetch_raw(SERIES_ID, cfg)
-    common.log_fetch(entry)
-    return entry
+def main() -> None:
+    """Fetch PCU483111483111 from FRED and write the raw CSV plus manifest."""
+    fetch_main(SERIES)
 
 
 if __name__ == "__main__":
-    print(main())
+    main()

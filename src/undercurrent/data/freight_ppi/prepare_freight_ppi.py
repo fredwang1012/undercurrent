@@ -1,9 +1,7 @@
-"""US PPI deep sea freight (FRED PCU483111483111): raw snapshots to clean (offline).
+"""Convert the FRED ``PCU483111483111`` pull into the data contract.
 
-Writes ``data/clean/freight_ppi.parquet`` from the snapshots in ``data/raw/freight_ppi/``
-(``fetch_freight_ppi.py``). First releases from ALFRED (see :mod:`undercurrent.data.alfred`);
-periods published before the vintage archive starts get the conservative fallback lag
-in ``configs/drivers.yaml``.
+Reads ``data/raw/freight_ppi/fred_pcu483111483111.csv``
+(written by ``fetch_freight_ppi.py``) and keeps the first-release value with its release date.
 
 Usage
 -----
@@ -14,16 +12,14 @@ Usage
 
 from __future__ import annotations
 
-from undercurrent.data import alfred, common
+from undercurrent.data.fred import prepare_main
+from undercurrent.data.freight_ppi.fetch_freight_ppi import SERIES
 
-SERIES_ID = "freight_ppi"
 
-
-def main() -> list[dict]:
-    cfg = common.load_config()["series"][SERIES_ID]
-    table, _ = alfred.prepare_from_raw(SERIES_ID, cfg)
-    return [common.write_clean(table, SERIES_ID)]
+def main() -> None:
+    """Write ``data/clean/freight_ppi.parquet``."""
+    prepare_main(SERIES)
 
 
 if __name__ == "__main__":
-    print(main())
+    main()

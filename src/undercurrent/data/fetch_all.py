@@ -26,21 +26,25 @@ import sys
 
 import pandas as pd
 
-#: Dennis's series (own CLI): run as modules, fetch then prepare.
+#: Series with their own CLI (team modules and FRED series via undercurrent.data.fred):
+#: run as modules, fetch then prepare.
 MODULE_SERIES = {
-    "palm_oil": ["fetch_palm_oil", "prepare_palm_oil"],
-    "brent": ["fetch_brent", "prepare_brent"],
+    name: [f"fetch_{name}", f"prepare_{name}"]
+    for name in [
+        "palm_oil",
+        "brent",
+        "usdmyr_dexmaus",
+        "ulsd_nyh_fred",
+        "freight_ppi",
+        "soyoil_imf",
+    ]
 }
 #: Driver folders, each with ``fetch_<id>`` and ``prepare_<id>`` modules.
 DRIVER_FOLDERS = [
     "usdmyr_bnm",
-    "usdmyr_dexmaus",
-    "ulsd_nyh_fred",
     "iowa_soy",
     "nino34",
     "rain_palm",
-    "freight_ppi",
-    "soyoil_imf",
 ]
 
 
@@ -58,14 +62,21 @@ def main() -> None:
         action="store_true",
         help="skip the network fetch and prepare from the raw files on disk",
     )
+    parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help="re-download series whose fetch skips existing raw files (team and FRED modules)",
+    )
     args = parser.parse_args()
     results = []
     for name in args.only or [*MODULE_SERIES, *DRIVER_FOLDERS]:
         if name in MODULE_SERIES:
             for module in MODULE_SERIES[name][1:] if args.offline else MODULE_SERIES[name]:
                 print(f"{module} ...", flush=True)
+                extra = ["--refresh"] if args.refresh and module.startswith("fetch_") else []
                 subprocess.run(
-                    [sys.executable, "-m", f"undercurrent.data.{name}.{module}"], check=True
+                    [sys.executable, "-m", f"undercurrent.data.{name}.{module}", *extra],
+                    check=True,
                 )
             continue
         if not args.offline:
