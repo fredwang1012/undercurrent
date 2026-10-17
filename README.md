@@ -9,7 +9,7 @@ Deliverables are one notebook and a short report. A finding that feeding drivers
 
 ## Status (2026-10-17)
 
-**Short version:** the palm oil drivers are built and tested. On the old 2026-10-16 grid none of them gave a detectable improvement over Chronos-2 alone or Chronos-2 + Brent. The design changed on 2026-10-17, so the palm grid needs a rerun. The soybean oil half is blocked on one missing data series.
+**Short version:** the palm oil drivers are built, tested and scored on the 2026-10-17 design. None of them, alone or all together, gives a detectable improvement over Chronos-2 alone: not Brent, POGO, climate (Nino 3.4), rain, freight or soybean oil. The soybean oil half is blocked on one missing data series.
 
 ### Branches
 
@@ -35,8 +35,8 @@ USD/MYR is no longer a covariate. It only converts palm to USD inside POGO. Runs
 | Piece | State |
 |---|---|
 | M0, M1, M2 on palm and soybean oil (teammate, 2026-10-15) | done, see `reports/2026.10.15_results.md` |
-| Palm drivers: POGO, Brent | built; grid rerun pending after the design change |
-| Exploratory runs E1-E7 | built, not yet run (see below) |
+| Palm drivers: POGO, Brent | done and scored, `reports/drivers_results.md` |
+| Exploratory runs E1-E7 (climate, rain, freight, soybean oil, all together) | done and scored |
 | Soybean oil drivers: oil vs diesel, meal / oil share | **blocked**: no weekly soybean oil target before 2022 |
 | Driver data fetchers, Friday alignment, leakage tests | done (Chronos leakage test with `UNDERCURRENT_SLOW=1`) |
 | M3 hierarchical driver model, M4 BPS, M5 linear pool | not started (teammates); handoff note in `docs/handoff_m3.md` |
@@ -45,26 +45,33 @@ USD/MYR is no longer a covariate. It only converts palm to USD inside POGO. Runs
 
 Palm is in MYR/t, soybean oil in US cents/lb, Brent in USD/bbl. All models use 4-week log returns, so units do not affect them. USD conversion matters only for spreads.
 
-### Palm oil results
+### Palm oil results (2026-10-17 grid, 114 scored origins)
 
-2026-10-16 grid (old run definitions, before the design change); rerun pending. The P1 to P4 labels below are the old ones. 114 scored origins, CRPS on the 4-week log return.
+CRPS on the 4-week log return; lower is better. Difference is M1 minus the run (positive = run better), with the 95% moving-block bootstrap interval.
 
-| Run | CRPS | Difference vs Chronos-2 alone |
-|---|---|---|
-| M0 random walk | 0.0445 | no detectable difference |
-| M1 Chronos-2 alone | 0.0448 | n/a |
-| M2 + Brent | 0.0446 | no detectable difference |
-| P3 USD/MYR + POGO (primary new run) | 0.0449 | -0.0001 [-0.0014, +0.0014], no detectable difference |
-| P1 USD/MYR, P2 POGO, P4 Brent + USD/MYR | 0.0449, 0.0448, 0.0444 | no detectable difference |
+| Run | Drivers | CRPS | vs Chronos-2 alone (M1) |
+|---|---|---|---|
+| M0 | random walk | 0.0445 | +0.0003 [-0.0012, +0.0022] |
+| M1 | Chronos-2 alone | 0.0448 | n/a |
+| M2_brent | Brent | 0.0446 | +0.0003 [-0.0011, +0.0017] |
+| P1 (primary) | POGO | 0.0448 | +0.0000 [-0.0010, +0.0011] |
+| P2 | Brent + POGO | 0.0442 | +0.0006 [-0.0010, +0.0023] |
+| E1 | Nino 3.4 | 0.0445 | +0.0003 [-0.0008, +0.0015] |
+| E2 | Nino 3.4 lagged 26 and 52 weeks | 0.0444 | +0.0004 [-0.0010, +0.0019] |
+| E3 | palm-belt rain | 0.0439 | +0.0009 [-0.0001, +0.0019] |
+| E4 | deep sea freight PPI | 0.0448 | +0.0000 [-0.0015, +0.0016] |
+| E5 | IMF soybean oil | 0.0448 | +0.0000 [-0.0013, +0.0012] |
+| E6 | Iowa soybean oil (from 2018-11) | 0.0447 | +0.0001 [-0.0004, +0.0007] |
+| E7 | all full-history drivers together | 0.0443 | +0.0005 [-0.0016, +0.0027] |
 
-- All 95% moving-block bootstrap intervals include zero: **no detectable difference at this power.**
-- Negative controls (drivers shuffled or shifted) show no gain; shuffled drivers are significantly worse.
-- Our rebuilt baselines are within 0.0003 CRPS of the teammate's, and all five of their findings reproduce.
-- Chronos-2 is overconfident (90% intervals cover 85-87%). The June 2022 export-ban origin carries about 8% of total CRPS; dropping it changes nothing.
+- Every interval includes zero: **no detectable difference at this power**, for every driver and for all of them together.
+- Rain (E3) comes closest (+2.0%, interval [-0.0001, +0.0019] only just includes zero). Treat it as a lead to check, not a result.
+- Negative controls (POGO inputs shuffled, shifted or replaced) show no gain (-0.3% to -0.6%, all intervals include zero).
+- Our rebuilt baselines are within 0.0004 CRPS of the teammate's, and all five of their findings reproduce.
+- Chronos-2 is overconfident (90% intervals cover 85% for M1 and 83% for P1). The June 2022 export-ban origin carries a large share of total CRPS; dropping it changes nothing.
+- E1-E7 were added after the design was frozen, so they are exploratory.
 
-Full tables, 2022 and post-release splits, regimes and PIT: `reports/drivers_results.md` (old grid).
-
-Exploratory runs E1-E7 (Nino 3.4, Nino 3.4 lagged 26/52 weeks, palm-belt rain, deep sea freight PPI, IMF soybean oil, Iowa soybean oil) are built, not yet run. E7 = all full-history drivers together (Brent, POGO, Nino 3.4 with lags, rain, freight, IMF soybean oil). The hypothesis is no gain.
+Full tables, 2022 and post-release splits, regimes and PIT: `reports/drivers_results.md`.
 
 ### What is blocked, and what we need
 
