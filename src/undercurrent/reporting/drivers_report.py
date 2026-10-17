@@ -186,6 +186,12 @@ def break_summary() -> str:
     )
 
 
+def median_shift(fc: pd.DataFrame) -> float:
+    """Mean absolute shift of the median forecast, M2_brent vs M1, in pp (scored rows only)."""
+    q50 = fc.pivot(index="origin", columns="model", values="q0.5")
+    return float(100 * (q50["M2_brent"] - q50["M1"]).abs().mean())
+
+
 def teammate_comparison(
     scored: pd.DataFrame, fc: pd.DataFrame, summ: pd.DataFrame, bs: dict, special, n_post: tuple
 ) -> str:
@@ -235,8 +241,7 @@ def teammate_comparison(
     calm = (idx >= "2018-01-01") & (idx <= "2019-12-31")
     vol = (idx >= "2020-01-01") & (idx <= "2022-12-31")
     pit_top = summ.loc["M1", "pit_top_decile"] / 0.1
-    q50 = fc.pivot(index="origin", columns="model", values="q0.5")
-    shift = 100 * (q50["M2_brent"] - q50["M1"]).abs().mean()
+    shift = median_shift(fc)
     multiple = float(wide.loc[special, "M1"] / wide["M1"].mean())
     zero1 = includes_zero(m1_m0["ci_lo"], m1_m0["ci_hi"])
     zero3 = includes_zero(m2_m1["ci_lo"], m2_m1["ci_hi"])
@@ -491,7 +496,7 @@ def main() -> None:
         "",
         teammate_comparison(
             scored,
-            fc[fc["model"].isin(["M1", "M2_brent"])],
+            scored[scored["model"].isin(["M1", "M2_brent"])],
             summ,
             bs,
             special,

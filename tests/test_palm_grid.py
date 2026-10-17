@@ -282,3 +282,17 @@ def test_write_outputs_matches_run_layout(tmp_path):
     meta = json.loads((tmp_path / "run_meta.json").read_text(encoding="utf-8"))
     assert meta["run_name"] == "palm_grid" and meta["config"] == {"k": 1}
     assert {"run_at", "git_commit"} <= set(meta)
+
+
+def test_median_shift_uses_the_rows_it_is_given():
+    origins = pd.date_range("2020-01-03", periods=3, freq="4W-FRI")
+    fc = pd.DataFrame(
+        {
+            "model": ["M1"] * 3 + ["M2_brent"] * 3,
+            "origin": list(origins) * 2,
+            "scored": [False, True, True] * 2,
+            "q0.5": [0.0, 0.0, 0.0, 0.5, 0.01, 0.03],
+        }
+    )
+    assert drivers_report.median_shift(fc[fc["scored"]]) == pytest.approx(2.0)
+    assert drivers_report.median_shift(fc) != pytest.approx(2.0)  # warm-up row would distort it
