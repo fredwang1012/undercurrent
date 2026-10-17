@@ -32,10 +32,6 @@ Deliverables are one notebook and a short report. A finding that feeding drivers
 
 USD/MYR is no longer a covariate. It only converts palm to USD inside POGO. Runs are now P1 = POGO (primary) and P2 = Brent + POGO. The change is recorded as a deviation in `configs/frozen_design.yaml`.
 
-### Currency note
-
-Palm is in MYR/t, soybean oil in US cents/lb, Brent in USD/bbl. All models use 4-week log returns, so units do not affect them. USD conversion matters only for spreads.
-
 | Piece | State |
 |---|---|
 | M0, M1, M2 on palm and soybean oil (teammate, 2026-10-15) | done, see `reports/2026.10.15_results.md` |
@@ -44,6 +40,10 @@ Palm is in MYR/t, soybean oil in US cents/lb, Brent in USD/bbl. All models use 4
 | Soybean oil drivers: oil vs diesel, meal / oil share | **blocked**: no weekly soybean oil target before 2022 |
 | Driver data fetchers, Friday alignment, leakage tests | done (Chronos leakage test with `UNDERCURRENT_SLOW=1`) |
 | M3 hierarchical driver model, M4 BPS, M5 linear pool | not started (teammates); handoff note in `docs/handoff_m3.md` |
+
+### Currency note
+
+Palm is in MYR/t, soybean oil in US cents/lb, Brent in USD/bbl. All models use 4-week log returns, so units do not affect them. USD conversion matters only for spreads.
 
 ### Palm oil results
 

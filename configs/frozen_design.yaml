@@ -1,4 +1,4 @@
-# Frozen experiment design. Committed BEFORE any scored run (brief Section 8).
+# Frozen experiment design. Committed BEFORE any scored run (see the original driver plan).
 # Changing anything below after the first scored run must be reported as a deviation.
 frozen_on: 2026-10-16
 # DEVIATION 2026-10-17 (user decision, after the first scored run): USD/MYR is no longer a
@@ -53,7 +53,13 @@ soybean:
     S3: {covariates: [oil_diesel_log_ratio, oil_share], status: primary}
     S4: {covariates: [brent, oil_diesel_log_ratio], status: incremental-value check}
 
-negative_controls:   # applied to P1; raw POGO inputs (usdmyr_bnm, ulsd_nyh_fred) only
+# Applied to the primary run's raw POGO inputs (usdmyr_bnm, ulsd_nyh_fred) only.
+# block_permute and circular_shift move real driver values to other dates (including later
+# values onto earlier dates) while keeping release dates, so they are scrambled-timing
+# controls, not leak-free noise. The palm price inside POGO is not replaced, so with
+# `irrelevant` POGO is roughly the palm log level minus noise. "Must not beat M1" checks
+# that scrambled or irrelevant inputs give no gain, not that the covariate is pure noise.
+negative_controls:
   block_permute: {block_len: 65, seed: 2026}    # 65 business days = 13 weeks
   circular_shift: {shift: 130}                  # 130 business days = 26 weeks
   irrelevant: {seed: 7}                         # seeded log random walk on the same dates

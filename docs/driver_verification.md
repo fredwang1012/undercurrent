@@ -1,4 +1,4 @@
-# Driver verification (Task 0)
+# Driver verification (2026-10-16)
 
 Run 2026-10-16 from the `undercurrent` conda env (Python 3.11). Every row below comes from a real request made in that run. No raw data is committed; probes ran from a scratch directory outside the repo.
 
@@ -34,19 +34,19 @@ Status key: **verified** (seen on the live source), **partial** (some checks don
 - Shape: wide, one row per `(date, rate_type)`; `rate_type` is buying / middle / selling.
 - Gaps in the 17:00 file: 357 business days without a row, max gap 7 days, 6 gaps over 5 days. This is consistent with Malaysian public holidays, but I did not match them to a holiday calendar.
 - Restatement spot check, 17:00 middle, parquet vs live BNM OpenAPI: 2010-03-05 3.364 = 3.364; 2015-06-12 3.7595 = 3.7595; 2020-03-20 4.38 = 4.38; 2022-07-15 4.449 = 4.449. 4 of 4 identical. This is a small sample, so it is evidence of no restatement, not proof. The 09:00 value for 2026-10-16 (4.0825) also matches the live 09:00 call.
-- **The local file `data/exchange-rates (1).csv` is the 09:00 session middle rate, not 17:00.** It matches the `daily_0900` USD middle series on 5,753 of 5,753 dates (max difference 0.0000), and matches 17:00 on only 14.2% of dates (max difference 0.1225). Anyone using that CSV as "the BNM rate" is using the morning fixing.
-- Timing: the 09:00 session sits in Malaysian morning, well before the US Friday close; 17:00 is also before the US open on the same calendar date. The brief's `release_date = observation_date + 1` stays conservative for both. For a Friday origin, the 09:00 file would allow same-day use, but only if the posting time is shown; it is not.
+- **The local file `data/raw/bnm/exchange-rates_0900_middle_to_2026-10-16.csv` (local only, unused) is the 09:00 session middle rate, not 17:00.** It matches the `daily_0900` USD middle series on 5,753 of 5,753 dates (max difference 0.0000), and matches 17:00 on only 14.2% of dates (max difference 0.1225). Anyone using that CSV as "the BNM rate" is using the morning fixing.
+- Timing: the 09:00 session sits in Malaysian morning, well before the US Friday close; 17:00 is also before the US open on the same calendar date. The plan's `release_date = observation_date + 1` stays conservative for both. For a Friday origin, the 09:00 file would allow same-day use, but only if the posting time is shown; it is not.
 - The 17:00 file's latest row on 2026-10-16 (fetch day) is 2026-10-15, because the file updates after the 17:00 fixing. 09:00 already had 2026-10-16.
 - Live BNM API: the plain `/exchange-rate/USD` call returns the **latest session** (here 11:30, with `middle_rate: null`), so it is not a reliable 17:00 source. Use `/date/{date}?session=1700`.
 
 ### 2. FRED / ALFRED
 - The keyless `fredgraph.csv` accepts `vintage_date` but returns the same current file for every date. It cannot answer the vintage question.
 - Vintages exist for all three, with `output_type=4` and the full real-time window:
-  - `DEXMAUS`: from **2014-03-18** (matches the brief). Observations before 2014-03-17 need the conservative rule (first Monday strictly after the observation week). First release is a Monday batch for the previous Monday to Friday: lag median 5 days, p90 7, max 10, no negative lags.
-  - `DDFUELNYH` and `DCOILBRENTEU`: from **2011-04-06**. `DDFUELNYH` lacks vintages for 2006-06 to 2011-04 (1,204 observations), so those need the fallback `observation_date + 7 days`. `DCOILBRENTEU` lacks them before 2011-04 (matches the brief's "exact from 2011-04").
-- **Correction to the brief on diesel timing:** the brief says FRED posts `DDFUELNYH` "about 2 days late". That is the current-value update time. The first-release lag is **median 6 days, p90 8, max 15**, batched on Wednesdays (some Thursdays, a few Mondays in 2025), same as Brent. So a Friday origin sees diesel from the previous week, not from two days earlier. The fallback of 7 days is consistent with this but should be 8 to cover p90.
-- One batch: 24 `DDFUELNYH` observations all show release date 2018-02-22. Using the recorded dates verbatim is safe (late is conservative). One row each for `DDFUELNYH` and `DCOILBRENTEU` has a lag of -1 (release one day before its observation date), which must be clamped or flagged; the Task 2 acceptance test (`release_date >= observation_date`) would fail on it.
-- Current-data facts: `DDFUELNYH` ends 2026-10-14 at 5.066 USD/gal (well above the 2.50 / 3.94 in the brief, so the 2026 diesel shock has continued); `DCOILBRENTEU` ends 2026-10-14 at 126.55; `DEXMAUS` ends 2026-10-09 (a week behind BNM, the H.10 batch effect).
+  - `DEXMAUS`: from **2014-03-18** (matches the original driver plan). Observations before 2014-03-17 need the conservative rule (first Monday strictly after the observation week). First release is a Monday batch for the previous Monday to Friday: lag median 5 days, p90 7, max 10, no negative lags.
+  - `DDFUELNYH` and `DCOILBRENTEU`: from **2011-04-06**. `DDFUELNYH` lacks vintages for 2006-06 to 2011-04 (1,204 observations), so those need the fallback `observation_date + 7 days`. `DCOILBRENTEU` lacks them before 2011-04 (matches the plan's "exact from 2011-04").
+- **Correction to the original plan on diesel timing:** the plan says FRED posts `DDFUELNYH` "about 2 days late". That is the current-value update time. The first-release lag is **median 6 days, p90 8, max 15**, batched on Wednesdays (some Thursdays, a few Mondays in 2025), same as Brent. So a Friday origin sees diesel from the previous week, not from two days earlier. The fallback of 7 days is consistent with this but should be 8 to cover p90.
+- One batch: 24 `DDFUELNYH` observations all show release date 2018-02-22. Using the recorded dates verbatim is safe (late is conservative). One row each for `DDFUELNYH` and `DCOILBRENTEU` has a lag of -1 (release one day before its observation date), which must be clamped or flagged; the data-contract check (`release_date >= observation_date`) would fail on it.
+- Current-data facts: `DDFUELNYH` ends 2026-10-14 at 5.066 USD/gal (well above the 2.50 / 3.94 in the plan, so the 2026 diesel shock has continued); `DCOILBRENTEU` ends 2026-10-14 at 126.55; `DEXMAUS` ends 2026-10-09 (a week behind BNM, the H.10 batch effect).
 - FRED notes carry no copyright text through the API; the "review series notes" warning on the website was not read. Terms for publishing derived EIA tables remain unchecked.
 
 ### 3. EIA
@@ -74,7 +74,7 @@ Status key: **verified** (seen on the live source), **partial** (some checks don
 
 ### 6. Origin counts (computed, not requested)
 - `pd.date_range("2016-01-01", "2026-09-25", freq="28D")` gives **141 origins**, first 2016-01-01 (a Friday), last 2026-09-25.
-- 141 - 26 warm-up = 115, but the **last origin (2026-09-25) has no outcome yet** (it needs the 2026-10-23 price), so **114 scored origins** is right on 2026-10-16. That reconciles the brief.
+- 141 - 26 warm-up = 115, but the **last origin (2026-09-25) has no outcome yet** (it needs the 2026-10-23 price), so **114 scored origins** is right on 2026-10-16. That reconciles the plan.
 - Post-release origins: after 2025-10-20 (official release) **13**, including 2025-10-24; after 2025-10-30 (teammate's date) **12**. With the unscorable last origin removed, that is **12 scored** (official cut-off) or **11 scored** (teammate's cut-off), which explains the teammate's 11. The 13 origins are 2025-10-24, 11-21, 12-19, 2026-01-16, 02-13, 03-13, 04-10, 05-08, 06-05, 07-03, 07-31, 08-28 and 09-25.
 
 ## Not verified (carry forward)
@@ -86,8 +86,8 @@ Status key: **verified** (seen on the live source), **partial** (some checks don
 - Chronos-2 determinism; effect of `revision=` in a real load.
 - Which AMS report and endpoint the soybean oil target uses (teammate).
 
-## Deviations from the brief
-- The brief says the existing pipeline can be reused. The repo contains no such code (see the report in chat); only a scaffold and two untracked fetch scripts.
+## Deviations from the original driver plan
+- The plan says the existing pipeline can be reused. The repo contained no such code at the time of this verification run (2026-10-16); only a scaffold and two untracked fetch scripts.
 - Scored origins: 114 holds only because the last origin is not yet scorable. Post-release scored origins: 12 under the official 2025-10-20 cut-off (11 under the teammate's date).
 - `DDFUELNYH` first-release lag is about 6 days, not 2.
 - The local BNM CSV is the 09:00 fixing, not 17:00.

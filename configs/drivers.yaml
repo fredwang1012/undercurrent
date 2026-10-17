@@ -1,6 +1,6 @@
 # Driver sources, constants and release-date rules.
 # All dates are calendar dates in each source's local market time; we treat them as
-# naive dates. Friday origins are compared with release_date using <= (see align.py).
+# naive dates. Friday origins are compared with release_date using <= (see undercurrent.data.weekly.to_weekly_asof).
 # Terms: working assumption (2026-10-16) is that all licence questions are cleared;
 # links are recorded so they can be revisited before anything is published.
 
@@ -49,7 +49,7 @@ series:
     terms_url: https://www.eia.gov/about/copyrights_reuse.php
     release_rule: ALFRED first release; before vintages start, observation_date + 8 days
     fallback: fixed_lag
-    fallback_lag_days: 8  # brief said 7; measured p90 is 8
+    fallback_lag_days: 8  # original plan said 7; measured p90 is 8
 
   soy_iowa_esmis:
     description: USDA AMS NW_GR116 Iowa Soybean Processor Report (oil, meal, beans), weekly TXT
