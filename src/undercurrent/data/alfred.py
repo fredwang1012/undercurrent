@@ -122,8 +122,9 @@ def fetch_series(series_id: str, cfg: dict) -> tuple[pd.DataFrame, dict]:
         realtime_end=_REALTIME_MAX,
     )
     current, raw_current = _get("series/observations", series_id=fred_id)
-    common.snapshot(f"fred_{fred_id}", raw_initial, "initial.json")
-    common.snapshot(f"fred_{fred_id}", raw_current, "current.json")
+    url, ids = cfg["source_url"], [series_id]
+    common.snapshot(series_id, raw_initial, "json", tag="initial", source_url=url, series_ids=ids)
+    common.snapshot(series_id, raw_current, "json", tag="current", source_url=url, series_ids=ids)
     table = build_release_table(
         initial["observations"],
         current["observations"],

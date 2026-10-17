@@ -82,7 +82,14 @@ def parse_iowa(sections: list[dict]) -> pd.DataFrame:
 def fetch() -> tuple[pd.DataFrame, dict]:
     """Fetch, snapshot and parse AMS_3511 Iowa series."""
     sections, raw = fetch_report()
-    common.snapshot("mars_ams3511", raw, "json")
+    common.snapshot(
+        "iowa_soy",
+        raw,
+        "json",
+        tag="ams3511",
+        source_url=f"{MARS_BASE}/{SLUG}",
+        series_ids=list(SERIES.values()),
+    )
     table = parse_iowa(sections)
     entry = {
         "series_id": "ams3511_iowa_*",

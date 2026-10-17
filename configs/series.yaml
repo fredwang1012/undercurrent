@@ -27,7 +27,7 @@ brent:
   unit: USD/barrel
   source: FRED DCOILBRENTEU (EIA), first-release values from ALFRED
 
-# Driver-study series (data/usd_myr, ulsd_nyh, iowa_soy).
+# Driver-study series (data/usdmyr_bnm, usdmyr_dexmaus, ulsd_nyh_fred, iowa_soy).
 # Written by `python -m undercurrent.data.fetch_all`; also carry release_rule / source_report flags.
 usdmyr_bnm:
   path: data/clean/usdmyr_bnm.parquet

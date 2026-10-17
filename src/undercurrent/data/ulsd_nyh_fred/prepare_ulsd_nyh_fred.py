@@ -6,7 +6,7 @@ Usage
 -----
 ::
 
-    python -m undercurrent.data.ulsd_nyh.prepare_ulsd_nyh
+    python -m undercurrent.data.ulsd_nyh_fred.prepare_ulsd_nyh_fred
 """
 
 from __future__ import annotations

@@ -1,7 +1,8 @@
 import numpy as np
 import pandas as pd
 
-from undercurrent.data.climate import fetch_nino34, fetch_rain_palm
+from undercurrent.data.nino34 import fetch_nino34
+from undercurrent.data.rain_palm import fetch_rain_palm
 from undercurrent.drivers import panel
 
 

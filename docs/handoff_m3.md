@@ -2,7 +2,7 @@
 
 ## Where things are
 - Fetch everything: `python -m undercurrent.data.fetch_all` (idempotent; a second run reports `changed False`). Needs `FRED_API_KEY` in `.env`.
-- Clean tables (git-ignored): `data/clean/<series_id>.parquet`. Raw snapshots: `data/raw/<source>/<download date>.*`. Fetch log with URLs, terms links and row counts: `data/clean/fetch_log.jsonl`.
+- Clean tables (git-ignored): `data/clean/<series_id>.parquet`. Raw snapshots: `data/raw/<id>/<download date>[_<tag>].*` plus `manifest.json` (`iowa_soy` holds the shared soy pulls). Fetch log with URLs, terms links and row counts: `data/raw/fetch_log.jsonl`.
 - Config and constants: `configs/drivers.yaml`. Frozen M2 design: `configs/frozen_design.yaml`.
 - Alignment: `undercurrent.data.weekly.align_tables` / `to_weekly_asof`. Derived series: `undercurrent.drivers.derive`. Point-in-time panel for one origin: `undercurrent.drivers.panel.weekly_inputs`.
 

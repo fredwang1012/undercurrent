@@ -42,7 +42,7 @@ def fetch(series_id: str, cfg: dict) -> tuple[pd.DataFrame, dict]:
     """Download, snapshot and parse the weekly file."""
     response = common.get_with_retry(URL)
     response.raise_for_status()
-    common.snapshot("cpc_nino34", response.content, "txt")
+    common.snapshot(series_id, response.content, "txt", source_url=URL, series_ids=[series_id])
     table = parse(response.text, series_id)
     entry = {
         "series_id": series_id,

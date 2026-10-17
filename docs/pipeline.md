@@ -28,15 +28,17 @@ src/undercurrent/data/
 ├── brent/        fetch_brent.py     prepare_brent.py
 ├── palm_oil/     fetch_palm_oil.py  prepare_palm_oil.py
 ├── soybean_oil/                     prepare_soybean_oil.py   (raw CSV downloaded by hand)
-├── usd_myr/      fetch_usd_myr.py   prepare_usd_myr.py       (usdmyr_bnm, usdmyr_dexmaus)
-├── ulsd_nyh/                        prepare_ulsd_nyh.py      (ulsd_nyh_fred via alfred.py)
-├── iowa_soy/     fetch_nwgr116.py, fetch_ams3511.py  prepare_iowa_soy.py
-├── climate/      fetch_nino34.py, fetch_rain_palm.py  prepare_climate.py
+├── usdmyr_bnm/   fetch_usdmyr_bnm.py  prepare_usdmyr_bnm.py
+├── usdmyr_dexmaus/                  prepare_usdmyr_dexmaus.py   (via alfred.py)
+├── ulsd_nyh_fred/                   prepare_ulsd_nyh_fred.py    (via alfred.py)
+├── nino34/       fetch_nino34.py    prepare_nino34.py
+├── rain_palm/    fetch_rain_palm.py prepare_rain_palm.py
+├── iowa_soy/     fetch_nwgr116.py, fetch_ams3511.py  prepare_iowa_soy.py   (exception: one USDA pull yields several series)
 ├── freight_ppi/                     prepare_freight_ppi.py
 └── soyoil_imf/                      prepare_soyoil_imf.py
 ```
 
-`python -m undercurrent.data.fetch_all` runs the driver-study prepare scripts (needs `FRED_API_KEY`, `MARS_API_KEY`).
+`python -m undercurrent.data.fetch_all` runs the driver-study prepare scripts (each fetches, then writes `data/clean/`; raw snapshots go to `data/raw/<id>/<date>[_<tag>].<ext>` with a `manifest.json`, the fetch log to `data/raw/fetch_log.jsonl`) (needs `FRED_API_KEY`, `MARS_API_KEY`).
 The exploratory runs are `python -m undercurrent.backtest.palm_grid --exploratory` (configs/exploratory_drivers.yaml).
 Derived driver series (spreads such as POGO), negative controls and point-in-time model frames live in `src/undercurrent/drivers/`; the frozen palm grid is `python -m undercurrent.backtest.palm_grid`.
 

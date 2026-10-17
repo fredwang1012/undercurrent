@@ -81,7 +81,14 @@ def fetch(max_pages: int = 30) -> tuple[pd.DataFrame, dict]:
                     "source_report": "NW_GR116",
                 }
             )
-    common.snapshot("esmis_nwgr116", "\n".join(texts).encode("utf-8"), "txt")
+    common.snapshot(
+        "iowa_soy",
+        "\n".join(texts).encode("utf-8"),
+        "txt",
+        tag="nwgr116",
+        source_url=LISTING_URL,
+        series_ids=list(FIELDS),
+    )
     table = pd.DataFrame(rows)
     entry = {
         "series_id": "nwgr116_*",

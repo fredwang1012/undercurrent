@@ -73,7 +73,9 @@ def fetch(series_id: str, cfg: dict) -> tuple[pd.DataFrame, dict]:
     for name, (lat, lon) in POINTS.items():
         columns[name], content = fetch_point(lat, lon, end)
         raw[name] = json.loads(content)
-    common.snapshot("nasa_power_rain", json.dumps(raw).encode("utf-8"), "json")
+    common.snapshot(
+        series_id, json.dumps(raw).encode("utf-8"), "json", source_url=URL, series_ids=[series_id]
+    )
     table = weekly(pd.DataFrame(columns), series_id)
     entry = {
         "series_id": series_id,

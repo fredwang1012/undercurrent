@@ -3,8 +3,8 @@
 Every clean table follows the data contract in :mod:`undercurrent.data.schema`
 (``series_id, observation_date, value, release_date``) and may keep flag columns
 (``release_rule``, ``source_report``). Raw responses are snapshotted under
-``data/raw/<source>/<download date>.<ext>`` so sources without vintages still carry a
-download date.
+``data/raw/<id>/<download date>[_<tag>].<ext>`` with a ``manifest.json`` per folder, so
+sources without vintages still carry a download date.
 """
 
 from __future__ import annotations
@@ -59,11 +59,39 @@ def today() -> str:
     return datetime.now(tz=timezone.utc).strftime("%Y-%m-%d")
 
 
-def snapshot(source: str, content: bytes, ext: str) -> Path:
-    """Write a raw response to ``data/raw/<source>/<date>.<ext>`` and return the path."""
-    path = RAW_DIR / source / f"{today()}.{ext}"
+def snapshot(
+    folder: str,
+    content: bytes,
+    ext: str,
+    *,
+    source_url: str,
+    series_ids: list[str],
+    tag: str | None = None,
+) -> Path:
+    """Write a raw response to ``data/raw/<folder>/<date>[_<tag>].<ext>`` and update the manifest.
+
+    ``folder`` is the series id, or the shared folder id (``iowa_soy``) when one pull yields
+    several series. ``manifest.json`` in that folder lists ``source_url``, ``series_ids``,
+    ``pull_date`` (latest pull) and ``files``, merged across snapshots.
+    """
+    name = f"{today()}_{tag}.{ext}" if tag else f"{today()}.{ext}"
+    path = RAW_DIR / folder / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(content)
+    manifest_path = path.parent / "manifest.json"
+    old: dict = {}
+    if manifest_path.exists():
+        old = json.loads(manifest_path.read_text(encoding="utf-8"))
+    urls = old.get("source_url", [])
+    urls = [urls] if isinstance(urls, str) else list(urls)
+    urls = list(dict.fromkeys([*urls, source_url]))
+    manifest = {
+        "source_url": urls[0] if len(urls) == 1 else urls,
+        "series_ids": sorted({*old.get("series_ids", []), *series_ids}),
+        "pull_date": today(),
+        "files": sorted({*old.get("files", []), name}),
+    }
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return path
 
 
@@ -108,9 +136,9 @@ def read_clean(series_id: str) -> pd.DataFrame:
 
 
 def log_fetch(entry: dict) -> None:
-    """Append one JSON line to ``data/clean/fetch_log.jsonl`` (never contains keys)."""
+    """Append one JSON line to ``data/raw/fetch_log.jsonl`` (never contains keys)."""
     entry = {"downloaded_at": datetime.now(tz=timezone.utc).isoformat(), **entry}
-    path = CLEAN_DIR / "fetch_log.jsonl"
+    path = RAW_DIR / "fetch_log.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(entry, default=str) + "\n")

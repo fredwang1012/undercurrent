@@ -37,7 +37,13 @@ def fetch_datagovmy(series_id: str, cfg: dict) -> tuple[pd.DataFrame, dict]:
     """Download, snapshot and parse the 17:00 file."""
     response = common.get_with_retry(cfg["source_url"])
     response.raise_for_status()
-    common.snapshot("datagovmy_exr_1700", response.content, "parquet")
+    common.snapshot(
+        series_id,
+        response.content,
+        "parquet",
+        source_url=cfg["source_url"],
+        series_ids=[series_id],
+    )
     table = parse_datagovmy(response.content, series_id, int(cfg["release_lag_days"]))
     entry = {
         "series_id": series_id,
