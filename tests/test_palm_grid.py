@@ -1,0 +1,167 @@
+"""Palm grid plumbing and the exploratory report section (no Chronos, no torch)."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from undercurrent.backtest import palm_grid, runner
+from undercurrent.backtest.metrics import quantile_columns
+from undercurrent.data import common
+from undercurrent.drivers import panel
+from undercurrent.models.random_walk import RandomWalk
+from undercurrent.reporting import drivers_report
+
+
+def _daily(series_id, start, end, lag_days, level, seed):
+    rng = np.random.default_rng(seed)
+    obs = pd.bdate_range(start, end)
+    values = level * np.exp(np.cumsum(rng.normal(0, 0.01, len(obs))))
+    return pd.DataFrame(
+        {
+            "series_id": series_id,
+            "observation_date": obs,
+            "value": values,
+            "release_date": obs + pd.Timedelta(days=lag_days),
+        }
+    )
+
+
+def _weekly(series_id, dates, values):
+    obs = pd.to_datetime(dates)
+    return pd.DataFrame(
+        {
+            "series_id": series_id,
+            "observation_date": obs,
+            "value": values,
+            "release_date": obs + pd.Timedelta(days=1),
+        }
+    )
+
+
+def test_run_specs_match_frozen_design():
+    specs = palm_grid.run_specs(common.load_config("frozen_design.yaml"))
+    assert list(specs) == [
+        "M0",
+        "M1",
+        "M2_brent",
+        "P1",
+        "P2",
+        "P1_block_permute",
+        "P1_circular_shift",
+        "P1_irrelevant",
+    ]
+    assert specs["P1"]["covariates"] == ["pogo"]
+    assert specs["P2"]["covariates"] == ["brent", "pogo"]
+    for kind in ["block_permute", "circular_shift", "irrelevant"]:
+        spec = specs[f"P1_{kind}"]
+        assert spec["covariates"] == specs["P1"]["covariates"]
+        assert spec["control"]["kind"] == kind
+
+
+def test_exploratory_specs_match_config_and_covariates_are_known():
+    specs = palm_grid.exploratory_specs()
+    cfg = common.load_config("exploratory_drivers.yaml")["runs"]
+    assert list(specs) == [
+        "E1_nino34",
+        "E2_nino34_lags",
+        "E3_rain",
+        "E4_freight",
+        "E5_soyoil",
+        "E6_soyoil_iowa",
+    ]
+    for name, spec in specs.items():
+        assert spec["model"] == "chronos"
+        assert spec["covariates"] == cfg[name]["covariates"]
+        for cov in spec["covariates"]:
+            assert panel.inputs_for(cov)  # raises KeyError for an unknown covariate
+
+
+def test_load_tables_splices_iowa_soy_oil(monkeypatch):
+    nw = _weekly("soyoil_iowa_nwgr116", ["2022-01-07", "2022-01-14", "2022-01-21"], [1.0, 2.0, 3.0])
+    ams = _weekly("soyoil_iowa_ams3511", ["2022-01-21", "2022-01-28"], [30.0, 40.0])
+    clean = {"soyoil_iowa_nwgr116": nw, "soyoil_iowa_ams3511": ams}
+
+    def fake_read_clean(name):
+        return clean.get(name, _weekly(name, ["2022-01-07"], [1.0]))
+
+    monkeypatch.setattr(palm_grid.common, "read_clean", fake_read_clean)
+    soy = palm_grid.load_tables(True)["soyoil_iowa"]
+    assert list(soy["observation_date"]) == list(
+        pd.to_datetime(["2022-01-07", "2022-01-14", "2022-01-21", "2022-01-28"])
+    )
+    assert soy["value"].tolist() == [1.0, 2.0, 30.0, 40.0]  # AMS_3511 wins the overlap
+    assert (soy["series_id"] == "soyoil_iowa").all()
+    assert "soyoil_iowa" not in palm_grid.load_tables(False)
+
+
+def test_check_information_set():
+    weeks = pd.to_datetime(["2020-01-03", "2020-01-10"])
+    ok = pd.DataFrame({"a__release": weeks - pd.Timedelta(days=2)}, index=weeks)
+    palm_grid.check_information_set(ok)
+    on_week = pd.DataFrame({"a__release": weeks}, index=weeks)
+    palm_grid.check_information_set(on_week)
+    late = pd.DataFrame({"a__release": weeks + pd.Timedelta(days=1)}, index=weeks)
+    with pytest.raises(AssertionError, match="a__release"):
+        palm_grid.check_information_set(late)
+
+
+def test_m0_runs_end_to_end_without_chronos():
+    tables = {
+        "palm_oil": _daily("palm_oil", "2008-01-02", "2019-12-31", 1, 2500, 1),
+        "usdmyr_bnm": _daily("usdmyr_bnm", "2005-01-03", "2019-12-31", 1, 3.5, 2),
+        "ulsd_nyh_fred": _daily("ulsd_nyh_fred", "2006-06-14", "2019-12-31", 8, 2.5, 4),
+    }
+    prices, cov, releases = panel.weekly_inputs(tables, [], pd.Timestamp("2019-12-27"))
+    assert cov is None
+    palm_grid.check_information_set(releases)
+
+    origins = runner.make_origins("2016-01-01", "2019-06-28", 4)
+    levels = palm_grid.LEVELS
+    out = runner.run_backtest(
+        RandomWalk(center="mean"), {"palm_oil": prices}, origins, 4, levels, 2
+    )
+    assert len(out) == len(origins)
+    q = out[quantile_columns(levels)].to_numpy()
+    assert np.isfinite(q).all()
+    assert (np.diff(q, axis=1) >= 0).all()
+    assert out["scored"].tolist()[:2] == [False, False]
+    assert out["scored"].iloc[2:].all()
+
+
+def _scored(runs, n=20):
+    rng = np.random.default_rng(0)
+    origins = pd.bdate_range("2016-01-01", periods=n, freq="4W-FRI")
+    frames = [
+        pd.DataFrame(
+            {
+                "run": run,
+                "origin": origins,
+                "y": rng.normal(0, 0.05, n),
+                "crps": rng.uniform(0.01, 0.03, n),
+                "cov80": rng.integers(0, 2, n).astype(float),
+                "cov90": rng.integers(0, 2, n).astype(float),
+                "pit": rng.uniform(0, 1, n),
+            }
+        )
+        for run in runs
+    ]
+    return pd.concat(frames, ignore_index=True)
+
+
+def _cmp_table(sub, refs, runs):
+    rows = [drivers_report.compare(sub, ref, r, 4, 200, 0) for ref in refs for r in runs]
+    return pd.DataFrame(rows).set_index(["ref", "run"])
+
+
+def test_exploratory_section_empty_without_e_runs():
+    scored = _scored(["M0", "M1"])
+    assert drivers_report.exploratory_section(scored, drivers_report.summary, _cmp_table) == []
+
+
+def test_exploratory_section_with_e_run():
+    scored = _scored(["M0", "M1", "E1_nino34"])
+    lines = drivers_report.exploratory_section(scored, drivers_report.summary, _cmp_table)
+    assert lines[0].startswith("## Exploratory drivers")
+    text = "\n".join(lines)
+    assert "E1_nino34" in text
+    assert "climate" in text
