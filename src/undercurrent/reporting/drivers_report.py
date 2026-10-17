@@ -16,16 +16,15 @@ import numpy as np
 import pandas as pd
 
 from undercurrent.backtest import inference, metrics
+from undercurrent.backtest.palm_grid import LEVELS
 from undercurrent.data import common
 from undercurrent.data.weekly import align_tables, weekly_calendar
-from undercurrent.models.chronos2_frame import QUANTILE_LEVELS
 from undercurrent.paths import REPO_ROOT, RESULTS_DIR
 
 FORECASTS = RESULTS_DIR / "palm_grid" / "palm_forecasts.parquet"
 REPORT = REPO_ROOT / "reports" / "drivers_results.md"
 FIG_DIR = REPO_ROOT / "reports" / "figures"
-QCOLS = [f"q{lv:.2f}" for lv in QUANTILE_LEVELS]
-LEVELS = np.array(QUANTILE_LEVELS)
+QCOLS = [f"q{lv:.2f}" for lv in LEVELS]
 
 
 def score_rows(df: pd.DataFrame) -> pd.DataFrame:
@@ -267,16 +266,24 @@ def teammate_comparison(
     )
 
 
-def findings(summ: pd.DataFrame, comps: pd.DataFrame, ctrl: pd.DataFrame, n: int) -> str:
+def findings(
+    summ: pd.DataFrame,
+    comps: pd.DataFrame,
+    ctrl: pd.DataFrame,
+    n: int,
+    primary: str,
+    primary_label: str,
+    new: list[str],
+) -> str:
     """Data-driven key findings so the text cannot drift from the tables."""
-    new = [r for r in ["P1", "P2", "P3", "P4"]]
     better = [i for i in comps.index if i[0] == "M1" and i[1] in new and comps.loc[i, "ci_lo"] > 0]
     worse = [i for i in comps.index if i[0] == "M1" and i[1] in new and comps.loc[i, "ci_hi"] < 0]
-    rel = comps.loc[("M1", "P3"), "rel_%"]
-    lo, hi = comps.loc[("M1", "P3"), ["ci_lo", "ci_hi"]]
-    perm = ctrl.loc[("M1", "P3_block_permute")]
+    rel = comps.loc[("M1", primary), "rel_%"]
+    lo, hi = comps.loc[("M1", primary), ["ci_lo", "ci_hi"]]
+    perm = ctrl.loc[("M1", f"{primary}_block_permute")]
     lines = [
-        f"- **Primary palm run P3 (USD/MYR + POGO):** CRPS {summ.loc['P3', 'crps']:.4f} vs "
+        f"- **Primary palm run {primary} ({primary_label}):** CRPS "
+        f"{summ.loc[primary, 'crps']:.4f} vs "
         f"M1 {summ.loc['M1', 'crps']:.4f}; relative change {rel:+.2f}% (positive = better), "
         f"95% CI on the raw difference [{lo:+.4f}, {hi:+.4f}] over {n} scored origins. "
         "No detectable difference at this power.",
@@ -287,10 +294,41 @@ def findings(summ: pd.DataFrame, comps: pd.DataFrame, ctrl: pd.DataFrame, n: int
         f"- **Negative controls:** the block-permuted drivers score "
         f"{perm['rel_%']:+.1f}% vs M1 ({perm['verdict']}); no control shows a gain.",
         f"- **Calibration:** 90% coverage for M1 {summ.loc['M1', 'cov90']:.2f}, "
-        f"P3 {summ.loc['P3', 'cov90']:.2f}; 80% coverage {summ.loc['M1', 'cov80']:.2f} and "
-        f"{summ.loc['P3', 'cov80']:.2f}. All models are overconfident.",
+        f"{primary} {summ.loc[primary, 'cov90']:.2f}; 80% coverage "
+        f"{summ.loc['M1', 'cov80']:.2f} and "
+        f"{summ.loc[primary, 'cov80']:.2f}. All models are overconfident.",
     ]
     return "\n".join(lines)
+
+
+def exploratory_section(scored: pd.DataFrame, summary_fn, cmp_table) -> list[str]:
+    """Exploratory E runs (climate, weather, freight, soy oil) vs M1 and M0, if present."""
+    runs_cfg = common.load_config("exploratory_drivers.yaml")["runs"]
+    runs = [r for r in runs_cfg if r in set(scored["run"])]
+    if not runs:
+        return []
+    summ = summary_fn(scored).loc[["M0", "M1", *runs]]
+    summ.insert(0, "family", ["baseline", "baseline"] + [runs_cfg[r]["family"] for r in runs])
+    comps = cmp_table(scored, ["M1", "M0"], runs)
+    gains = [r for r in runs if comps.loc[("M1", r), "ci_lo"] > 0]
+    return [
+        "## Exploratory drivers (added after the freeze; not part of the frozen comparison)",
+        "",
+        "Same origins, model and scoring as the frozen grid. Covariates: Nino 3.4 SST anomaly "
+        "(NOAA CPC, weekly; also lagged 26 and 52 weeks), palm-belt rainfall (NASA POWER, "
+        "5 points in Malaysia and Indonesia, weekly mean), US PPI deep sea freight (FRED, "
+        "monthly), IMF global soybean oil price (FRED, monthly, USD/t) and Iowa crude soybean "
+        "oil (USDA, weekly, from 2018-11 only). Climate and rainfall have no vintages, so "
+        "they use a conservative 7-day release lag.",
+        "",
+        f"- Runs significantly better than M1: {len(gains)} of {len(runs)}"
+        + (f" ({', '.join(gains)})." if gains else "."),
+        "",
+        fmt(summ),
+        "",
+        fmt(comps),
+        "",
+    ]
 
 
 def pit_figure(scored: pd.DataFrame, runs: list[str]) -> str:
@@ -326,8 +364,11 @@ def main() -> None:
     scored = score_rows(fc)
     n_origins = scored["origin"].nunique()
 
-    runs_main = ["M0", "M1", "M2_brent", "P1", "P2", "P3", "P4"]
-    controls = [r for r in scored["run"].unique() if r.startswith("P3_")]
+    primary = design["palm"]["primary"]
+    new = list(design["palm"]["runs"])
+    primary_label = " + ".join(design["palm"]["runs"][primary]["covariates"])
+    runs_main = ["M0", "M1", "M2_brent", *new]
+    controls = [r for r in scored["run"].unique() if r.startswith(f"{primary}_")]
     summ = summary(scored).loc[runs_main + controls]
 
     def cmp_table(sub, refs, runs):
@@ -338,9 +379,10 @@ def main() -> None:
         ]
         return pd.DataFrame(rows).set_index(["ref", "run"])
 
-    comps = cmp_table(scored, ["M1", "M2_brent"], ["M0", "M2_brent", "P1", "P2", "P3", "P4"])
+    comps = cmp_table(scored, ["M1", "M2_brent"], ["M0", "M2_brent", *new])
     comps = comps.drop(index=[("M2_brent", "M2_brent")])
-    ctrl = cmp_table(scored, ["M1"], ["P3", *controls])
+    ctrl = cmp_table(scored, ["M1"], [primary, *controls])
+    explore_lines = exploratory_section(scored, summary, cmp_table)
 
     # 2022 special origin
     y2022 = scored[(scored["run"] == "M1") & (scored["origin"].dt.year == 2022)]
@@ -354,7 +396,7 @@ def main() -> None:
         }
     ).loc[runs_main]
     no_special = scored[scored["origin"] != special]
-    comps_ns = cmp_table(no_special, ["M1"], ["M2_brent", "P3"])
+    comps_ns = cmp_table(no_special, ["M1"], ["M2_brent", primary])
 
     # subperiods
     def sub_mean(mask, label):
@@ -381,7 +423,7 @@ def main() -> None:
     ).T
 
     rec_text, rec_table = reconciliation()
-    fig = pit_figure(scored, ["M1", "M2_brent", "P3"])
+    fig = pit_figure(scored, ["M1", "M2_brent", primary])
 
     first, last = min(scored["origin"]).date(), max(scored["origin"]).date()
     lines = [
@@ -401,7 +443,7 @@ def main() -> None:
         "",
         "## Key findings",
         "",
-        findings(summ, comps, ctrl, n_origins),
+        findings(summ, comps, ctrl, n_origins, primary, primary_label, new),
         "",
         "## Comparison with the 2026-10-15 results (M0, M1, M2-Brent)",
         "",
@@ -427,10 +469,11 @@ def main() -> None:
         "",
         fmt(comps),
         "",
-        "## Negative controls (P3 inputs replaced; must not beat M1)",
+        f"## Negative controls ({primary} inputs replaced; must not beat M1)",
         "",
         fmt(ctrl),
         "",
+        *explore_lines,
         f"## 2022 export-ban origin ({pd.Timestamp(special).date()}, realised return "
         f"{float(y2022['y'].min()):.3f})",
         "",

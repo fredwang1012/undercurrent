@@ -21,7 +21,10 @@ import sys
 
 import pandas as pd
 
+from undercurrent.data.climate import prepare_climate
+from undercurrent.data.freight_ppi import prepare_freight_ppi
 from undercurrent.data.iowa_soy import prepare_iowa_soy
+from undercurrent.data.soyoil_imf import prepare_soyoil_imf
 from undercurrent.data.ulsd_nyh import prepare_ulsd_nyh
 from undercurrent.data.usd_myr import prepare_usd_myr
 
@@ -34,6 +37,9 @@ PREPARE = {
     "usd_myr": prepare_usd_myr,
     "ulsd_nyh": prepare_ulsd_nyh,
     "iowa_soy": prepare_iowa_soy,
+    "climate": prepare_climate,
+    "freight_ppi": prepare_freight_ppi,
+    "soyoil_imf": prepare_soyoil_imf,
 }
 
 

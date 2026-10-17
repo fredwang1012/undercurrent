@@ -1,6 +1,11 @@
 # Frozen experiment design. Committed BEFORE any scored run (brief Section 8).
 # Changing anything below after the first scored run must be reported as a deviation.
 frozen_on: 2026-10-16
+# DEVIATION 2026-10-17 (user decision, after the first scored run): USD/MYR is no longer a
+# covariate. It stays only as the conversion input of POGO (palm MYR -> USD). Runs P1 (usdmyr)
+# and P3 (usdmyr + pogo) are dropped; the primary run is now P1 = pogo (the old P2) and
+# P2 = brent + pogo (the old P4 with pogo in place of usdmyr). Negative controls moved to the
+# new primary. M0, M1 and M2_brent are unchanged.
 
 origins:
   start: 2016-01-01        # Friday
@@ -20,8 +25,10 @@ chronos:
   model: amazon/chronos-2
   revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
   device: cpu
+  batch_size: 4            # small batches keep CPU memory low; scores differ only by ~1e-6
+  num_threads: 4           # cap CPU threads; full-core runs overheated the laptop
   context: all Fridays from 2008-01-04 up to the origin (max 8192)
-  covariate_transform: log level (brent, usdmyr); log ratio (pogo)
+  covariate_transform: log level (brent); log ratio (pogo)
   past_only: true          # future_df = None
 
 models:
@@ -31,12 +38,10 @@ models:
 
 palm:
   target_series: palm_oil
-  primary: P3
+  primary: P1
   runs:
-    P1: {covariates: [usdmyr], status: secondary}
-    P2: {covariates: [pogo], status: secondary}
-    P3: {covariates: [usdmyr, pogo], status: primary}
-    P4: {covariates: [brent, usdmyr], status: incremental-value check}
+    P1: {covariates: [pogo], status: primary}
+    P2: {covariates: [brent, pogo], status: incremental-value check}
 
 soybean:
   status: BLOCKED. The weekly AMS Iowa soybean oil target (2007-) needs the MARS API or the
@@ -48,7 +53,7 @@ soybean:
     S3: {covariates: [oil_diesel_log_ratio, oil_share], status: primary}
     S4: {covariates: [brent, oil_diesel_log_ratio], status: incremental-value check}
 
-negative_controls:   # applied to P3; raw new-driver inputs (usdmyr_bnm, ulsd_nyh_fred) only
+negative_controls:   # applied to P1; raw POGO inputs (usdmyr_bnm, ulsd_nyh_fred) only
   block_permute: {block_len: 65, seed: 2026}    # 65 business days = 13 weeks
   circular_shift: {shift: 130}                  # 130 business days = 26 weeks
   irrelevant: {seed: 7}                         # seeded log random walk on the same dates

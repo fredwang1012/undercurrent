@@ -16,6 +16,7 @@ import pandas as pd
 from dotenv import load_dotenv
 
 from undercurrent.data import common
+from undercurrent.paths import REPO_ROOT
 
 FRED_API_BASE = "https://api.stlouisfed.org/fred"
 _REALTIME_MIN = "1776-07-04"
@@ -24,7 +25,7 @@ _REALTIME_MAX = "9999-12-31"
 
 def api_key() -> str:
     """Return the FRED key from the environment or ``.env``."""
-    load_dotenv(common.REPO_ROOT / ".env", override=False)
+    load_dotenv(REPO_ROOT / ".env", override=False)
     key = os.environ.get("FRED_API_KEY", "")
     if not key or key.startswith("your_"):
         raise RuntimeError("FRED_API_KEY is not set in .env")

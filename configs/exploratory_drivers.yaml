@@ -1,0 +1,13 @@
+# Exploratory palm runs, added 2026-10-17 AFTER the frozen grid was scored.
+# Not part of the frozen comparison: same origins, model and scoring as the frozen grid,
+# reported in their own section vs M1 and M0. The expectation going in is no gain; these
+# runs are here to show it (freight and weather are hypothesised to be useless at 4 weeks).
+# Run: python -m undercurrent.backtest.palm_grid --exploratory
+
+runs:
+  E1_nino34:        {covariates: [nino34], family: climate}          # ENSO, weekly
+  E2_nino34_lags:   {covariates: [nino34_lag26, nino34_lag52], family: climate}  # yield lags
+  E3_rain:          {covariates: [rain_palm], family: weather}       # palm-belt rainfall
+  E4_freight:       {covariates: [freight_ppi], family: freight}     # US PPI deep sea freight, monthly
+  E5_soyoil:        {covariates: [soyoil_imf], family: substitute}   # IMF soybean oil, monthly, USD/t
+  E6_soyoil_iowa:   {covariates: [soyoil_iowa], family: substitute}  # Iowa crude soy oil, weekly, 2018-11+

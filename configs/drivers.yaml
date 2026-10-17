@@ -65,6 +65,37 @@ series:
     release_rule: report published date; observation date = report week end (Friday)
     covers: 2022-02-11 onward; MARS does not serve NW_GR116 (slug 3222)
 
+  # Exploratory drivers (added 2026-10-17, after the frozen grid was scored).
+  nino34:
+    description: NOAA CPC weekly Nino 3.4 SST anomaly (deg C, 1991-2020 base), OISST v2.1
+    source_url: https://www.cpc.ncep.noaa.gov/data/indices/wksst9120.for
+    terms_url: https://www.weather.gov/disclaimer  # US government work, public domain
+    release_rule: week centre (Wednesday) + 7 days; no vintages, recent weeks can be revised
+
+  rain_palm:
+    description: NASA POWER daily precipitation (PRECTOTCORR, mm/day), mean of 5 palm-belt points, weekly mean
+    source_url: https://power.larc.nasa.gov/api/temporal/daily/point
+    terms_url: https://power.larc.nasa.gov/docs/referencing/  # free, cite NASA POWER
+    release_rule: week end (Friday) + 7 days; no vintages, near-real-time days can be revised
+
+  freight_ppi:
+    description: FRED PCU483111483111, PPI by industry, deep sea freight transportation (index), monthly, US
+    fred_id: PCU483111483111
+    source_url: https://fred.stlouisfed.org/series/PCU483111483111
+    terms_url: https://www.bls.gov/bls/linksite.htm  # BLS data, public domain
+    release_rule: ALFRED first release; before vintages start, observation_date + 45 days
+    fallback: fixed_lag
+    fallback_lag_days: 45  # month start + ~6 weeks; PPI is published mid-following-month
+
+  soyoil_imf:
+    description: FRED PSOILUSDM, IMF global price of soybean oil, USD per tonne, monthly
+    fred_id: PSOILUSDM
+    source_url: https://fred.stlouisfed.org/series/PSOILUSDM
+    terms_url: https://www.imf.org/external/terms.htm
+    release_rule: ALFRED first release (vintages from 2015-11); before, observation_date + 45 days
+    fallback: fixed_lag
+    fallback_lag_days: 45
+
 constants:
   lb_per_tonne:
     value: 2204.62262

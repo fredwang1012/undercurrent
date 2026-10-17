@@ -19,6 +19,7 @@ import pandas as pd
 from dotenv import load_dotenv
 
 from undercurrent.data import common
+from undercurrent.paths import REPO_ROOT
 
 MARS_BASE = "https://marsapi.ams.usda.gov/services/v1.2/reports"
 SLUG = "3511"
@@ -27,7 +28,7 @@ SERIES = {"Soybean Oil": "soyoil_iowa_ams3511", "Soybean Meal": "soymeal_iowa_am
 
 def api_key() -> str:
     """Return the MARS key from the environment or ``.env``."""
-    load_dotenv(common.REPO_ROOT / ".env", override=False)
+    load_dotenv(REPO_ROOT / ".env", override=False)
     key = os.environ.get("MARS_API_KEY", "")
     if not key or key.startswith("your_"):
         raise RuntimeError("MARS_API_KEY is not set in .env")

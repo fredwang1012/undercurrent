@@ -3,9 +3,8 @@ import pytest
 from scipy import stats
 
 from undercurrent.backtest import inference, metrics
-from undercurrent.models.chronos2_frame import QUANTILE_LEVELS
 
-LEVELS = np.array(QUANTILE_LEVELS)
+LEVELS = np.round(np.arange(0.01, 0.995, 0.01), 4)
 
 
 def test_crps_matches_normal_closed_form():

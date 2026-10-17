@@ -13,7 +13,8 @@ import pytest
 from undercurrent.drivers import panel
 
 ORIGINS = pd.to_datetime(["2012-03-02", "2015-06-26", "2018-12-14"])
-COVS = ["brent", "usdmyr", "pogo"]
+COVS = ["brent", "pogo"]
+END = pd.Timestamp("2019-12-27")
 
 
 def _daily(series_id, start, end, lag_days, level, seed):
@@ -52,23 +53,37 @@ def corrupt_after(tables, true_release, origin, seed=99):
     return out
 
 
-def frames_equal(tables, true_release, origin):
-    a = panel.model_frame(tables, origin, COVS)
-    b = panel.model_frame(corrupt_after(tables, true_release, origin), origin, COVS)
-    return a.equals(b)
+def inputs_at(tables, origin):
+    """Weekly inputs known at ``origin`` (target, covariates, releases)."""
+    return panel.weekly_inputs(tables, COVS, origin)
+
+
+def inputs_equal(tables, true_release, origin):
+    a = inputs_at(tables, origin)
+    b = inputs_at(corrupt_after(tables, true_release, origin), origin)
+    return all(x.equals(y) for x, y in zip(a, b, strict=True))
 
 
 @pytest.mark.parametrize("origin", ORIGINS)
 def test_inputs_invariant_to_future_data(tables, origin):
-    assert frames_equal(tables, tables, origin)
+    assert inputs_equal(tables, tables, origin)
+
+
+@pytest.mark.parametrize("origin", ORIGINS)
+def test_cutting_a_long_run_equals_building_at_the_origin(tables, origin):
+    """Weekly series built to a later end, cut at the origin, equal the series built at it."""
+    full = panel.weekly_inputs(tables, COVS, END)
+    short = inputs_at(tables, origin)
+    for f, sh in zip(full, short, strict=True):
+        assert f.loc[:origin].equals(sh)
 
 
 @pytest.mark.parametrize("origin", ORIGINS)
 def test_no_input_released_after_origin(tables, origin):
-    frame = panel.model_frame(tables, origin, COVS)
-    for col in [c for c in frame.columns if c.endswith("__release")]:
-        assert (frame[col].dropna() <= origin).all(), col
-    assert frame["timestamp"].max() <= origin
+    _, _, releases = inputs_at(tables, origin)
+    for col in releases.columns:
+        assert (releases[col].dropna() <= releases.index[releases[col].notna()]).all(), col
+    assert releases.index.max() <= origin
 
 
 def test_broken_release_date_is_detected(tables):
@@ -78,7 +93,7 @@ def test_broken_release_date_is_detected(tables):
     t["release_date"] = t["release_date"] - pd.Timedelta(days=14)
     broken["usdmyr_bnm"] = t
     for origin in ORIGINS:
-        assert not frames_equal(broken, tables, origin)
+        assert not inputs_equal(broken, tables, origin)
 
 
 def test_controls_keep_dates(tables):
@@ -91,14 +106,24 @@ def test_controls_keep_dates(tables):
 
 @pytest.mark.skipif(os.environ.get("UNDERCURRENT_SLOW") != "1", reason="needs Chronos-2 model")
 def test_forecasts_bit_identical_and_deterministic(tables):
-    from undercurrent.models.chronos2_frame import Chronos2Frame
+    from undercurrent.backtest.runner import build_inputs
+    from undercurrent.models.chronos2 import Chronos2
 
-    model = Chronos2Frame()
+    model = Chronos2(
+        revision="29ec3766d36d6f73f0696f85560a422f50e8498c",
+        device="cpu",
+        log_input=True,
+        use_covariates=True,
+        covariate_transform="none",
+        seed=0,
+        deterministic=True,
+    )
+    levels = np.round(np.arange(0.01, 0.995, 0.01), 4)
     for origin in ORIGINS[1:]:
-        clean = panel.model_frame(tables, origin, COVS)
-        dirty = panel.model_frame(corrupt_after(tables, tables, origin), origin, COVS)
-        q1 = model.return_quantiles(clean, COVS, 4)
-        q2 = model.return_quantiles(dirty, COVS, 4)
-        q3 = model.return_quantiles(clean, COVS, 4)
-        assert np.array_equal(q1, q2)
-        assert np.array_equal(q1, q3)
+        outs = []
+        for tbl in (tables, corrupt_after(tables, tables, origin), tables):
+            prices, cov, _ = panel.weekly_inputs(tbl, COVS, origin)
+            inp = build_inputs("palm_oil", prices, pd.DatetimeIndex([origin]), cov)
+            outs.append(model.predict(inp, 4, levels))
+        assert np.array_equal(outs[0], outs[1])
+        assert np.array_equal(outs[0], outs[2])

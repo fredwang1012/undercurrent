@@ -67,9 +67,9 @@ def snapshot(source: str, content: bytes, ext: str) -> Path:
     return path
 
 
-def validate_long(frame: pd.DataFrame) -> pd.DataFrame:
+def validate_long(frame: pd.DataFrame, positive: bool = True) -> pd.DataFrame:
     """Check the data contract; return a sorted copy that keeps any flag columns."""
-    checked = validate(frame[LONG_COLUMNS])
+    checked = validate(frame[LONG_COLUMNS], positive=positive)
     extras = [c for c in frame.columns if c not in LONG_COLUMNS]
     if not extras:
         return checked
@@ -80,9 +80,12 @@ def validate_long(frame: pd.DataFrame) -> pd.DataFrame:
     return checked.merge(flags, on=keys, how="left")
 
 
-def write_clean(frame: pd.DataFrame, series_id: str) -> dict:
-    """Write a clean table if its content changed; return a change summary."""
-    frame = validate_long(frame)
+def write_clean(frame: pd.DataFrame, series_id: str, positive: bool = True) -> dict:
+    """Write a clean table if its content changed; return a change summary.
+
+    ``positive=False`` for series that can be zero or negative (anomalies, rainfall).
+    """
+    frame = validate_long(frame, positive=positive)
     path = CLEAN_DIR / f"{series_id}.parquet"
     path.parent.mkdir(parents=True, exist_ok=True)
     changed = True
