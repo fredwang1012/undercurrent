@@ -15,39 +15,26 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from undercurrent.backtest import inference, metrics
-from undercurrent.backtest.palm_grid import LEVELS
+from undercurrent.backtest import inference
 from undercurrent.data import common
 from undercurrent.data.weekly import align_tables, weekly_calendar
 from undercurrent.paths import REPO_ROOT, RESULTS_DIR
 
-FORECASTS = RESULTS_DIR / "palm_grid" / "palm_forecasts.parquet"
+FORECASTS = RESULTS_DIR / "palm_grid" / "forecasts.parquet"
 REPORT = REPO_ROOT / "reports" / "drivers_results.md"
 FIG_DIR = REPO_ROOT / "reports" / "figures"
-QCOLS = [f"q{lv:.2f}" for lv in LEVELS]
-
-
-def score_rows(df: pd.DataFrame) -> pd.DataFrame:
-    """Per-row CRPS, interval hits and PIT."""
-    q = df[QCOLS].to_numpy()
-    y = df["y"].to_numpy()
-    out = df[["run", "origin", "y"]].copy()
-    out["crps"] = metrics.crps_from_quantiles(q, LEVELS, y)
-    out["cov80"] = metrics.coverage(q, LEVELS, y, 0.8)
-    out["cov90"] = metrics.coverage(q, LEVELS, y, 0.9)
-    out["pit"] = metrics.pit(q, LEVELS, y)
-    return out
 
 
 def summary(scored: pd.DataFrame) -> pd.DataFrame:
-    g = scored.groupby("run")
+    """Mean scores per model, from the score columns saved by ``metrics.score``."""
+    g = scored.groupby("model")
     pit_top = g["pit"].apply(lambda p: float((p >= 0.9).mean()))
     return pd.DataFrame(
         {
             "n": g.size(),
             "crps": g["crps"].mean(),
-            "cov80": g["cov80"].mean(),
-            "cov90": g["cov90"].mean(),
+            "cov80": g["cover80"].mean(),
+            "cov90": g["cover90"].mean(),
             "pit_top_decile": pit_top,
         }
     )
@@ -55,7 +42,7 @@ def summary(scored: pd.DataFrame) -> pd.DataFrame:
 
 def compare(scored: pd.DataFrame, ref: str, run: str, block: int, n_boot: int, seed: int) -> dict:
     """CRPS difference ``ref - run`` (positive = run better) with block-bootstrap CI."""
-    wide = scored.pivot(index="origin", columns="run", values="crps")
+    wide = scored.pivot(index="origin", columns="model", values="crps")
     d = (wide[ref] - wide[run]).dropna().to_numpy()
     mean, lo, hi = inference.moving_block_bootstrap(d, block, n_boot, seed)
     rel = 100 * mean / wide[ref].mean()
@@ -243,12 +230,12 @@ def teammate_comparison(
     )
 
     # agreement with the teammate's five findings
-    wide = scored.pivot(index="origin", columns="run", values="crps")
+    wide = scored.pivot(index="origin", columns="model", values="crps")
     idx = wide.index
     calm = (idx >= "2018-01-01") & (idx <= "2019-12-31")
     vol = (idx >= "2020-01-01") & (idx <= "2022-12-31")
     pit_top = summ.loc["M1", "pit_top_decile"] / 0.1
-    q50 = fc.pivot(index="origin", columns="run", values="q0.50")
+    q50 = fc.pivot(index="origin", columns="model", values="q0.5")
     shift = 100 * (q50["M2_brent"] - q50["M1"]).abs().mean()
     multiple = float(wide.loc[special, "M1"] / wide["M1"].mean())
     zero1 = includes_zero(m1_m0["ci_lo"], m1_m0["ci_hi"])
@@ -360,7 +347,7 @@ def findings(
 def exploratory_section(scored: pd.DataFrame, summary_fn, cmp_table) -> list[str]:
     """Exploratory E runs (climate, weather, freight, soy oil) vs M1 and M0, if present."""
     runs_cfg = common.load_config("exploratory_drivers.yaml")["runs"]
-    runs = [r for r in runs_cfg if r in set(scored["run"])]
+    runs = [r for r in runs_cfg if r in set(scored["model"])]
     if not runs:
         return []
     summ = summary_fn(scored).loc[["M0", "M1", *runs]]
@@ -396,7 +383,7 @@ def pit_figure(scored: pd.DataFrame, runs: list[str]) -> str:
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     fig, axes = plt.subplots(1, len(runs), figsize=(3 * len(runs), 2.6), sharey=True)
     for ax, run in zip(np.atleast_1d(axes), runs, strict=True):
-        p = scored.loc[scored["run"] == run, "pit"]
+        p = scored.loc[scored["model"] == run, "pit"]
         ax.hist(p, bins=np.linspace(0, 1, 11), color="#4C72B0", edgecolor="white")
         ax.axhline(len(p) / 10, color="#444", lw=1, ls="--")
         ax.set_title(run, fontsize=9)
@@ -414,17 +401,14 @@ def main() -> None:
     ev = design["evaluation"]
     bs = ev["bootstrap"]
     fc = pd.read_parquet(FORECASTS)
-    origins = sorted(fc["origin"].unique())
-    warm = set(origins[: design["origins"]["warmup"]])
-    fc = fc[~fc["origin"].isin(warm) & fc["y"].notna()]
-    scored = score_rows(fc)
+    scored = fc[fc["scored"]]
     n_origins = scored["origin"].nunique()
 
     primary = design["palm"]["primary"]
     new = list(design["palm"]["runs"])
     primary_label = " + ".join(design["palm"]["runs"][primary]["covariates"])
     runs_main = ["M0", "M1", "M2_brent", *new]
-    controls = [r for r in scored["run"].unique() if r.startswith(f"{primary}_")]
+    controls = [r for r in scored["model"].unique() if r.startswith(f"{primary}_")]
     summ = summary(scored).loc[runs_main + controls]
 
     def cmp_table(sub, refs, runs):
@@ -441,9 +425,9 @@ def main() -> None:
     explore_lines = exploratory_section(scored, summary, cmp_table)
 
     # 2022 special origin
-    y2022 = scored[(scored["run"] == "M1") & (scored["origin"].dt.year == 2022)]
-    special = y2022.loc[y2022["y"].idxmin(), "origin"]
-    wide = scored.pivot(index="origin", columns="run", values="crps")
+    y2022 = scored[(scored["model"] == "M1") & (scored["origin"].dt.year == 2022)]
+    special = y2022.loc[y2022["y_true"].idxmin(), "origin"]
+    wide = scored.pivot(index="origin", columns="model", values="crps")
     sp = pd.DataFrame(
         {
             "crps_all": wide.mean(),
@@ -507,7 +491,7 @@ def main() -> None:
         "",
         teammate_comparison(
             scored,
-            fc[fc["run"].isin(["M1", "M2_brent"])],
+            fc[fc["model"].isin(["M1", "M2_brent"])],
             summ,
             bs,
             special,
@@ -538,7 +522,7 @@ def main() -> None:
         "",
         *explore_lines,
         f"## 2022 export-ban origin ({pd.Timestamp(special).date()}, realised return "
-        f"{float(y2022['y'].min()):.3f})",
+        f"{float(y2022['y_true'].min()):.3f})",
         "",
         fmt(sp),
         "",

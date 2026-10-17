@@ -138,6 +138,8 @@ python -m undercurrent.reporting.drivers_report  # writes reports/drivers_result
 pytest                                      # UNDERCURRENT_SLOW=1 adds the Chronos leakage test
 ```
 
+The grid writes `forecasts.parquet`, `summary.csv` and `run_meta.json` to `results/palm_grid/`, the same layout as `backtest.run`. `--convert-legacy OLD.parquet` converts an old `palm_forecasts.parquet` to that layout without running any model.
+
 The grid caps CPU at 4 threads and pauses between runs (`--cooldown`, default 15 s), because full-core runs overheated the laptop.
 
 Data comes from public sources (MPOB, BNM/data.gov.my, FRED/ALFRED, EIA, USDA AMS/ESMIS). No company data is used and no NDA applies. Keys live in `.env` only.

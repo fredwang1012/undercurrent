@@ -2,8 +2,10 @@
 
 Reads ``configs/frozen_design.yaml`` and the clean tables from ``data/clean``, then runs each
 model through the shared :func:`undercurrent.backtest.runner.run_backtest`. Writes
-``results/palm_grid/palm_forecasts.parquet`` (one row per run x origin, 99 quantile columns,
-outcome). Every run's inputs are checked for ``release_date <= week`` before use.
+``results/palm_grid/`` in the same layout as :mod:`undercurrent.backtest.run`: the scored
+forecast table (``forecasts.parquet``, one row per run x origin, 99 quantile columns, outcome and
+scores), ``summary.csv`` and ``run_meta.json``. Every run's inputs are checked for
+``release_date <= week`` before use.
 
 Usage
 -----
@@ -12,29 +14,33 @@ Usage
     python -m undercurrent.backtest.palm_grid
     python -m undercurrent.backtest.palm_grid --runs M1 P1 --limit 3  # quick smoke
     python -m undercurrent.backtest.palm_grid --exploratory           # add the E runs
+    python -m undercurrent.backtest.palm_grid --convert-legacy OLD.parquet  # old file -> new format
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from undercurrent.backtest.metrics import quantile_columns
+from undercurrent.backtest import run as backtest_run
+from undercurrent.backtest.metrics import quantile_columns, score, summarize
 from undercurrent.backtest.runner import make_origins, run_backtest
 from undercurrent.data import common
 from undercurrent.drivers import panel
-from undercurrent.models.chronos2 import Chronos2
 from undercurrent.models.random_walk import RandomWalk
 from undercurrent.paths import RESULTS_DIR
 
 TARGET = "palm_oil"
 TABLES = [TARGET, "usdmyr_bnm", "brent", "ulsd_nyh_fred"]
 EXPLORATORY_TABLES = ["nino34", "rain_palm", "freight_ppi", "soyoil_imf"]
-OUT = RESULTS_DIR / "palm_grid" / "palm_forecasts.parquet"
-LEVELS = np.round(np.arange(0.01, 0.995, 0.01), 4)
+OUT_DIR = RESULTS_DIR / "palm_grid"
+LEVELS = backtest_run.quantile_grid({"start": 0.01, "stop": 0.99, "step": 0.01})
 
 
 def run_specs(design: dict) -> dict[str, dict]:
@@ -87,20 +93,55 @@ def check_information_set(releases: pd.DataFrame) -> None:
             raise AssertionError(f"{col}: {int(late.sum())} values released after their week")
 
 
-def format_result(frame: pd.DataFrame) -> pd.DataFrame:
-    """Rename a backtest frame to the stored schema (``run``, ``y``, ``q0.01`` ...)."""
-    names = [f"q{v:.2f}" for v in LEVELS]
-    out = frame.rename(columns={"model": "run", "y_true": "y"})
-    out = out.rename(columns=dict(zip(quantile_columns(LEVELS), names, strict=True)))
-    return out.drop(columns=["series_id", "origin_index", "horizon"])
+def frozen_origins(design: dict) -> pd.DatetimeIndex:
+    """The frozen forecast origins (every ``step_days / 7`` weeks from the anchor)."""
+    o = design["origins"]
+    return make_origins(str(o["start"]), str(o["end"]), o["step_days"] // 7)
+
+
+def to_saved_table(frames: list[pd.DataFrame], levels: np.ndarray) -> pd.DataFrame:
+    """Runner frames -> the saved table: the runner columns plus ``metrics.score`` columns."""
+    return score(pd.concat(frames, ignore_index=True), levels)
+
+
+def convert_legacy(old: pd.DataFrame, levels: np.ndarray) -> pd.DataFrame:
+    """Map the legacy ``palm_forecasts.parquet`` (``run, origin, scored, y, q0.01...``)."""
+    design = common.load_config("frozen_design.yaml")
+    index = frozen_origins(design).get_indexer(pd.DatetimeIndex(old["origin"]))
+    if (index < 0).any():
+        raise ValueError("legacy file has origins outside the frozen origins")
+    names = {f"q{v:.2f}": col for v, col in zip(levels, quantile_columns(levels), strict=True)}
+    out = old.rename(columns={"run": "model", "y": "y_true", **names})
+    out.insert(0, "series_id", TARGET)
+    out["origin_index"] = index
+    out["horizon"] = design["target"]["horizon_weeks"]
+    head = ["series_id", "model", "origin", "origin_index", "horizon", "scored", "y_true"]
+    return score(out[[*head, *quantile_columns(levels)]], levels)
 
 
 def merge_results(old: pd.DataFrame | None, new: pd.DataFrame, valid: set[str]) -> pd.DataFrame:
-    """Replace rows of the runs in ``new`` and drop rows of runs not in ``valid``."""
+    """Replace rows of the models in ``new`` and drop rows of models not in ``valid``."""
     if old is None or old.empty:
         return new
-    keep = old[old["run"].isin(valid) & ~old["run"].isin(new["run"].unique())]
+    keep = old[old["model"].isin(valid) & ~old["model"].isin(new["model"].unique())]
     return pd.concat([keep, new], ignore_index=True)
+
+
+def write_outputs(table: pd.DataFrame, config: dict, out_dir: Path | None = None) -> None:
+    """Write ``forecasts.parquet``, ``summary.csv`` and ``run_meta.json`` like ``backtest.run``."""
+    out_dir = OUT_DIR if out_dir is None else out_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
+    table.to_parquet(out_dir / "forecasts.parquet", index=False)
+    summarize(table).to_csv(out_dir / "summary.csv", index=False)
+    meta = {
+        "run_name": "palm_grid",
+        "run_at": datetime.now(tz=timezone.utc).isoformat(timespec="seconds"),
+        "git_commit": backtest_run.git_commit(),
+        "config": config,
+    }
+    (out_dir / "run_meta.json").write_text(
+        json.dumps(meta, indent=2, default=str) + "\n", encoding="utf-8"
+    )
 
 
 def main() -> None:
@@ -109,15 +150,24 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None, help="first N origins only")
     parser.add_argument("--exploratory", action="store_true", help="add the E runs")
     parser.add_argument("--cooldown", type=float, default=15, help="seconds between runs")
+    parser.add_argument(
+        "--convert-legacy", type=Path, default=None, help="convert a legacy palm_forecasts.parquet"
+    )
     args = parser.parse_args()
 
     design = common.load_config("frozen_design.yaml")
-    o = design["origins"]
-    origins = make_origins(str(o["start"]), str(o["end"]), o["step_days"] // 7)
+    explo = exploratory_specs()
+    config = {"design": design, "exploratory_runs": list(explo)}
+    if args.convert_legacy:  # return before torch and Chronos2 are imported
+        table = convert_legacy(pd.read_parquet(args.convert_legacy), LEVELS)
+        write_outputs(table, config)
+        print(f"converted {len(table)} rows to {OUT_DIR}")
+        return
+
+    origins = frozen_origins(design)
     if args.limit:
         origins = origins[: args.limit]
     horizon = design["target"]["horizon_weeks"]
-    explo = exploratory_specs()
     exploratory = args.exploratory or bool(set(args.runs or []) & set(explo))
     tables = load_tables(exploratory)
     last_week = pd.Timestamp(tables[TARGET]["release_date"].max()).to_period("W-FRI").end_time
@@ -134,6 +184,8 @@ def main() -> None:
 
     chronos = design["chronos"]
     import torch
+
+    from undercurrent.models.chronos2 import Chronos2
 
     # Full-core CPU runs have shut this laptop down (thermal/power); cap the threads.
     torch.set_num_threads(chronos.get("num_threads", 4))
@@ -159,24 +211,23 @@ def main() -> None:
             forecaster = model
             model.use_covariates = bool(spec["covariates"])
         forecaster.name = name
-        result = format_result(
-            run_backtest(
-                forecaster,
-                {TARGET: prices},
-                origins,
-                horizon,
-                LEVELS,
-                design["origins"]["warmup"],
-                {TARGET: cov} if cov is not None else None,
-            )
+        frame = run_backtest(
+            forecaster,
+            {TARGET: prices},
+            origins,
+            horizon,
+            LEVELS,
+            design["origins"]["warmup"],
+            {TARGET: cov} if cov is not None else None,
         )
-        assert np.isfinite(result.filter(like="q0.").to_numpy()).all()
+        result = to_saved_table([frame], LEVELS)
+        assert np.isfinite(result[quantile_columns(LEVELS)].to_numpy()).all()
         if args.limit:
-            print(result[["q0.50"]].describe().round(4))
+            print(result[["q0.5"]].describe().round(4))
         else:  # save after each run so an interrupted grid keeps finished runs
-            OUT.parent.mkdir(parents=True, exist_ok=True)
-            old = pd.read_parquet(OUT) if OUT.exists() else None
-            merge_results(old, result, valid).to_parquet(OUT, index=False)
+            path = OUT_DIR / "forecasts.parquet"
+            old = pd.read_parquet(path) if path.exists() else None
+            write_outputs(merge_results(old, result, valid), config)
         print(f"{name:<22} {len(origins)} origins in {time.time() - start:6.1f}s", flush=True)
         if spec["model"] != "rw":
             time.sleep(args.cooldown)  # let the CPU cool between runs

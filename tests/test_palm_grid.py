@@ -1,11 +1,13 @@
 """Palm grid plumbing and the exploratory report section (no Chronos, no torch)."""
 
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from undercurrent.backtest import palm_grid, runner
-from undercurrent.backtest.metrics import quantile_columns
+from undercurrent.backtest.metrics import quantile_columns, score
 from undercurrent.data import common
 from undercurrent.drivers import panel
 from undercurrent.models.random_walk import RandomWalk
@@ -135,12 +137,12 @@ def _scored(runs, n=20):
     frames = [
         pd.DataFrame(
             {
-                "run": run,
+                "model": run,
                 "origin": origins,
-                "y": rng.normal(0, 0.05, n),
+                "y_true": rng.normal(0, 0.05, n),
                 "crps": rng.uniform(0.01, 0.03, n),
-                "cov80": rng.integers(0, 2, n).astype(float),
-                "cov90": rng.integers(0, 2, n).astype(float),
+                "cover80": rng.integers(0, 2, n).astype(float),
+                "cover90": rng.integers(0, 2, n).astype(float),
                 "pit": rng.uniform(0, 1, n),
             }
         )
@@ -211,11 +213,11 @@ def test_findings_null_wording_when_intervals_include_zero():
 
 
 def test_merge_results_replaces_runs_and_prunes_stale():
-    old = pd.DataFrame({"run": ["M1", "M1", "P3", "E1"], "v": [1, 1, 2, 3]})
-    new = pd.DataFrame({"run": ["M1"], "v": [9]})
+    old = pd.DataFrame({"model": ["M1", "M1", "P3", "E1"], "v": [1, 1, 2, 3]})
+    new = pd.DataFrame({"model": ["M1"], "v": [9]})
     merged = palm_grid.merge_results(old, new, {"M1", "E1"})
-    assert sorted(merged["run"]) == ["E1", "M1"]
-    assert merged.loc[merged["run"] == "M1", "v"].tolist() == [9]
+    assert sorted(merged["model"]) == ["E1", "M1"]
+    assert merged.loc[merged["model"] == "M1", "v"].tolist() == [9]
     assert palm_grid.merge_results(None, new, {"M1"}).equals(new)
 
 
@@ -233,3 +235,50 @@ def test_findings_primary_gain_is_not_a_control_gain():
     text = drivers_report.findings(summ, comps, ctrl, 99, "P1", "pogo", ["P1"])
     assert "no control shows a gain" in text
     assert "controls with a significant gain" not in text
+
+
+def test_convert_legacy_gives_runner_columns_and_metrics_scores():
+    levels = palm_grid.LEVELS
+    design = common.load_config("frozen_design.yaml")
+    origins = palm_grid.frozen_origins(design)[[0, 1, 2, 30]]
+    rng = np.random.default_rng(1)
+    n = len(origins)
+    q = np.sort(rng.normal(0, 0.05, (n, len(levels))), axis=1)
+    legacy = pd.DataFrame(q, columns=[f"q{v:.2f}" for v in levels])
+    legacy.insert(0, "run", ["M1", "M1", "M0", "M0"])
+    legacy.insert(1, "origin", origins)
+    legacy.insert(2, "scored", [False, False, True, True])
+    legacy.insert(3, "y", rng.normal(0, 0.05, n))
+
+    out = palm_grid.convert_legacy(legacy, levels)
+    runner_cols = ["series_id", "model", "origin", "origin_index", "horizon", "scored", "y_true"]
+    assert list(out.columns[:7]) == runner_cols
+    assert list(out.columns[7 : 7 + len(levels)]) == quantile_columns(levels)
+    assert (out["series_id"] == "palm_oil").all()
+    assert out["origin_index"].tolist() == [0, 1, 2, 30]
+    assert (out["horizon"] == design["target"]["horizon_weeks"]).all()
+    assert out["model"].tolist() == ["M1", "M1", "M0", "M0"]
+    expected = score(out[[*runner_cols, *quantile_columns(levels)]], levels)
+    pd.testing.assert_frame_equal(out, expected)
+    assert {"crps", "pit", "cover80", "cover90"} <= set(out.columns)
+    np.testing.assert_array_equal(out["y_true"], legacy["y"])
+
+
+def test_write_outputs_matches_run_layout(tmp_path):
+    levels = palm_grid.LEVELS
+    q = np.sort(np.random.default_rng(2).normal(0, 0.05, (3, len(levels))), axis=1)
+    frame = pd.DataFrame(q, columns=quantile_columns(levels))
+    frame.insert(0, "series_id", "palm_oil")
+    frame.insert(1, "model", "M1")
+    frame.insert(2, "origin", pd.date_range("2020-01-03", periods=3, freq="4W-FRI"))
+    frame.insert(3, "origin_index", [0, 1, 2])
+    frame.insert(4, "horizon", 4)
+    frame.insert(5, "scored", True)
+    frame.insert(6, "y_true", [0.01, -0.02, 0.0])
+    table = palm_grid.to_saved_table([frame], levels)
+    palm_grid.write_outputs(table, {"k": 1}, tmp_path)
+    assert pd.read_parquet(tmp_path / "forecasts.parquet").shape == table.shape
+    assert pd.read_csv(tmp_path / "summary.csv")["model"].tolist() == ["M1"]
+    meta = json.loads((tmp_path / "run_meta.json").read_text(encoding="utf-8"))
+    assert meta["run_name"] == "palm_grid" and meta["config"] == {"k": 1}
+    assert {"run_at", "git_commit"} <= set(meta)
