@@ -38,6 +38,8 @@ class Chronos2(Forecaster):
         log_input: bool = False,
         use_covariates: bool = False,
         covariate_transform: Literal["log", "none"] = "log",
+        seed: int | None = None,
+        deterministic: bool = False,
     ):
         """Load the pipeline.
 
@@ -52,11 +54,20 @@ class Chronos2(Forecaster):
         use_covariates : bool
             Pass ``ForecastInput.covariates`` as past-only covariates (M2).
         covariate_transform : {"log", "none"}
-            Feed drivers as log levels or raw levels.
+            Feed drivers as log levels or raw levels ("none" when the caller already
+            transformed them, e.g. a log ratio).
+        seed : int, optional
+            Seed torch before loading, for reproducible inference.
+        deterministic : bool
+            Require deterministic torch algorithms (frozen driver grid runs on CPU).
         """
         import torch
         from chronos import Chronos2Pipeline
 
+        if seed is not None:
+            torch.manual_seed(seed)
+        if deterministic:
+            torch.use_deterministic_algorithms(True)
         if device == "cuda" and not torch.cuda.is_available():
             device = "cpu"
         self.name = name

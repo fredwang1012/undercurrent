@@ -59,14 +59,18 @@ def to_weekly_asof(
     Returns
     -------
     pd.DataFrame
-        Indexed by ``week``, with ``value`` and ``observation_date`` (the period
-        the value describes, to measure staleness). Weeks before the first
+        Indexed by ``week``, with ``value``, ``observation_date`` (the period
+        the value describes, to measure staleness) and ``release_date`` (when it
+        became public, to assert the information set). Weeks before the first
         release are NaN.
     """
     if frame["series_id"].nunique() > 1:
         raise ValueError("to_weekly_asof expects a single series")
 
-    rows = frame[["observation_date", "value", "release_date"]]
+    rows = frame[["observation_date", "value", "release_date"]].astype(
+        {"observation_date": "datetime64[ns]", "release_date": "datetime64[ns]"}
+    )
+    weeks = pd.DatetimeIndex(weeks).astype("datetime64[ns]")
     if agg != "last":
         week = _week_end(rows["observation_date"])
         rows = (
@@ -88,7 +92,18 @@ def to_weekly_asof(
         right_on="release_date",
         direction="backward",
     )
-    return out.set_index("week")[["value", "observation_date"]]
+    return out.set_index("week")[["value", "observation_date", "release_date"]]
+
+
+def align_tables(tables: dict[str, pd.DataFrame], weeks: pd.DatetimeIndex) -> pd.DataFrame:
+    """Align single-series tables; columns ``<name>``, ``<name>__release``, ``<name>__obs``."""
+    cols = {}
+    for name, table in tables.items():
+        aligned = to_weekly_asof(table, weeks)
+        cols[name] = aligned["value"]
+        cols[f"{name}__release"] = aligned["release_date"]
+        cols[f"{name}__obs"] = aligned["observation_date"]
+    return pd.DataFrame(cols, index=pd.DatetimeIndex(weeks, name="week"))
 
 
 def load_registry(path: Path | None = None) -> dict[str, dict[str, Any]]:
