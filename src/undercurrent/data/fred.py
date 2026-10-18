@@ -123,15 +123,18 @@ def fred_get(endpoint: str, api_key: str, **params: Any) -> dict[str, Any]:
 
 def _observations_frame(observations: list[dict[str, Any]], value_column: str) -> pd.DataFrame:
     """Turn FRED observations into a frame, dropping missing ('.') values."""
-    rows = [
-        {
-            "observation_date": pd.Timestamp(obs["date"]),
-            value_column: float(obs["value"]),
-            "realtime_start": pd.Timestamp(obs["realtime_start"]),
-        }
-        for obs in observations
-        if obs.get("value") not in (None, ".")
-    ]
+    try:
+        rows = [
+            {
+                "observation_date": pd.Timestamp(obs["date"]),
+                value_column: float(obs["value"]),
+                "realtime_start": pd.Timestamp(obs["realtime_start"]),
+            }
+            for obs in observations
+            if obs.get("value") not in (None, ".")
+        ]
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f"malformed FRED observation ({type(exc).__name__}: {exc})") from exc
     return pd.DataFrame(rows, columns=["observation_date", value_column, "realtime_start"])
 
 
@@ -166,6 +169,11 @@ def build_table(
     latest: pd.DataFrame, first_release: pd.DataFrame
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Merge vintages, fill pre-archive release dates, and return the table plus lag stats."""
+    if first_release.empty:
+        raise ValueError(
+            "FRED returned no first-release rows (no ALFRED vintage archive for this series), "
+            "so the release lag cannot be measured"
+        )
     table = latest.merge(first_release, on="observation_date", how="left")
 
     batches = backfill_dates(first_release)

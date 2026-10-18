@@ -22,8 +22,13 @@ def random_walk_quantiles(
     Uses only returns that end inside ``log_price`` (``s + horizon <= t``).
     """
     returns = log_price[horizon:] - log_price[:-horizon]
-    returns = returns - (np.median(returns) if center == "median" else returns.mean())
-    return np.quantile(returns, levels)
+    if center == "median":
+        location = np.median(returns)
+    elif center == "mean":
+        location = returns.mean()
+    else:
+        raise ValueError(f"center must be 'median' or 'mean', got {center!r}")
+    return np.quantile(returns - location, levels)
 
 
 class RandomWalk(Forecaster):
@@ -35,6 +40,8 @@ class RandomWalk(Forecaster):
         min_history: int = 52,
         center: Literal["median", "mean"] = "median",
     ):
+        if center not in ("median", "mean"):
+            raise ValueError(f"center must be 'median' or 'mean', got {center!r}")
         self.name = name
         self.center = center
         self.min_history = min_history

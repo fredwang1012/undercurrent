@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from undercurrent.models.base import ForecastInput
 from undercurrent.models.random_walk import RandomWalk, random_walk_quantiles
@@ -22,3 +23,10 @@ def test_default_is_median_centring():
     prices = pd.Series(np.exp(np.linspace(0, 1, 120)) * 100, index=weeks)
     out = RandomWalk().predict([ForecastInput("x", weeks[-1], prices)], 4, np.array([0.5]))
     assert abs(out[0, 0]) < 1e-12
+
+
+def test_invalid_center_fails_loudly():
+    with pytest.raises(ValueError, match="center must be"):
+        RandomWalk(center="mode")
+    with pytest.raises(ValueError, match="center must be"):
+        random_walk_quantiles(np.arange(20.0), 4, np.array([0.5]), center="mode")
