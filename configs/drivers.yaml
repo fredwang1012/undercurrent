@@ -9,6 +9,7 @@ timezone_note: >-
   Malaysian dates, FRED/ALFRED dates are US dates. Release rules below are chosen so the
   difference cannot leak information into a US Friday origin.
 
+# FRED series ids live in each fetch_<id>.py (FredSeries); entries here record sources, terms and rules.
 series:
   palm_oil:  # fetched by data/palm_oil (team module); terms recorded here
     description: MPOB daily crude palm oil price, Local Delivered, MYR per tonne
@@ -27,21 +28,18 @@ series:
 
   usdmyr_dexmaus:
     description: FRED DEXMAUS, Fed H.10 noon NY rate, MYR per 1 USD
-    fred_id: DEXMAUS
     source_url: https://fred.stlouisfed.org/series/DEXMAUS
     terms_url: https://fred.stlouisfed.org/legal/
     release_rule: "ALFRED first release via undercurrent.data.fred; before the archive, observation_date + measured p90 lag (rounded up); same-day dates moved to the next day; in-archive gaps dropped (p90 = 7 days)"
 
   brent:  # fetched by data/brent (team module); terms recorded here
     description: FRED DCOILBRENTEU, Brent spot, USD per barrel (EIA)
-    fred_id: DCOILBRENTEU
     source_url: https://fred.stlouisfed.org/series/DCOILBRENTEU
     terms_url: https://www.eia.gov/about/copyrights_reuse.php
     release_rule: "ALFRED first release via undercurrent.data.fred; before the archive, observation_date + measured p90 lag (rounded up); same-day dates moved to the next day; in-archive gaps dropped (p90 = 8 days)"
 
   ulsd_nyh_fred:
     description: FRED DDFUELNYH, NY Harbor ULSD No. 2 diesel spot, USD per gallon (EIA)
-    fred_id: DDFUELNYH
     source_url: https://fred.stlouisfed.org/series/DDFUELNYH
     terms_url: https://www.eia.gov/about/copyrights_reuse.php
     release_rule: "ALFRED first release via undercurrent.data.fred; before the archive, observation_date + measured p90 lag (rounded up); same-day dates moved to the next day; in-archive gaps dropped (p90 = 8 days)"
@@ -75,14 +73,12 @@ series:
 
   freight_ppi:
     description: FRED PCU483111483111, PPI by industry, deep sea freight transportation (index), monthly, US
-    fred_id: PCU483111483111
     source_url: https://fred.stlouisfed.org/series/PCU483111483111
     terms_url: https://www.bls.gov/bls/linksite.htm  # BLS data, public domain
     release_rule: "ALFRED first release via undercurrent.data.fred; before the archive, observation_date + measured p90 lag (rounded up); same-day dates moved to the next day; in-archive gaps dropped (p90 = 45 days)"
 
   soyoil_imf:
     description: FRED PSOILUSDM, IMF global price of soybean oil, USD per tonne, monthly
-    fred_id: PSOILUSDM
     source_url: https://fred.stlouisfed.org/series/PSOILUSDM
     terms_url: https://www.imf.org/external/terms.htm
     release_rule: "ALFRED first release via undercurrent.data.fred; before the archive, observation_date + measured p90 lag (rounded up); same-day dates moved to the next day; in-archive gaps dropped (p90 = 328 days: IMF backfills inflate the lag, so pre-2015-11 months enter very late)"
