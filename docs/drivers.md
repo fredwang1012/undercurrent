@@ -1,0 +1,41 @@
+# Palm oil drivers
+
+Candidate drivers for the palm oil forecast, each a series in the data contract (`docs/pipeline.md`) with its own folder under `src/undercurrent/data/`. `configs/chronos2_drivers.yaml` runs the random walk, Chronos-2 alone, Chronos-2 with each driver alone, and with all of them together.
+
+| Series | What | Source | Frequency | Release date |
+|---|---|---|---|---|
+| `brent` | Brent crude, USD/bbl | FRED `DCOILBRENTEU` | daily | ALFRED first release (see `docs/Brent oil.md`) |
+| `pogo` | palm vs diesel price ratio (both USD/t); the model takes its log | derived from `palm_oil`, `usdmyr_bnm`, `ulsd_nyh_fred` | weekly | the Friday it is built for |
+| `usdmyr_bnm` | USD/MYR, only to convert palm to USD inside `pogo` | Bank Negara Malaysia via data.gov.my (CC BY 4.0) | daily | observation + 1 day |
+| `ulsd_nyh_fred` | NY Harbor ULSD diesel, USD/gal, the other half of `pogo` | FRED `DDFUELNYH` (EIA) | daily | ALFRED first release |
+| `nino34` | Niño 3.4 sea-surface-temperature anomaly, deg C | NOAA CPC `wksst9120.for` | weekly | week centre + 7 days |
+| `nino34_lag26`, `nino34_lag52` | the same series moved 26 / 52 weeks later (dry spells hit yields months later) | derived in `prepare_nino34` | weekly | release + 26 / 52 weeks |
+| `rain_palm` | palm-belt rainfall, mm/day | NASA POWER, mean of 5 points | weekly | week end + 7 days |
+| `freight_ppi` | US deep sea freight producer price index | FRED `PCU483111483111` (BLS) | monthly | ALFRED first release |
+| `soyoil_imf` | global soybean oil price, USD/t | FRED `PSOILUSDM` (IMF) | monthly | ALFRED first release |
+| `soyoil_iowa` | Iowa crude soybean oil, cents/lb, from 2018-11 | USDA AMS `NW_GR116`, then `AMS_3511` | weekly | report release date |
+
+## Run
+
+Each series has `fetch_<id>.py` (downloads to `data/raw/<id>/` with a manifest) and `prepare_<id>.py` (builds `data/clean/<id>.parquet` offline). Order matters only for `pogo`, which needs its three inputs first. `FRED_API_KEY` and, for `soyoil_iowa`, `MARS_API_KEY` go in `.env`.
+
+```bash
+for s in brent palm_oil ulsd_nyh_fred usdmyr_bnm freight_ppi soyoil_imf nino34 rain_palm soyoil_iowa; do
+  python -m undercurrent.data.$s.fetch_$s
+  python -m undercurrent.data.$s.prepare_$s
+done
+python -m undercurrent.data.pogo.prepare_pogo
+python -m undercurrent.backtest.run --config configs/chronos2_drivers.yaml
+```
+
+On a laptop CPU set `OMP_NUM_THREADS=2` first: full-core runs have shut a laptop down. A 7-origin smoke test of all 11 models takes about 35 seconds on 2 threads.
+
+## Notes and limits
+
+- **Information set.** Every value enters at its release date. FRED series use first releases from ALFRED; before the archive starts, release is observation + the measured 90th-percentile lag (`data/fred.py`). Months with no first release inside the archive are dropped.
+- **No vintages.** Niño 3.4 and rainfall are republished and revised without a history, so they use a conservative 7-day lag and today's values. The rain points (Johor, Pahang, Sabah, Riau, Central Kalimantan) are hand-picked and unweighted.
+- **Early IMF months.** The IMF series was backfilled in bulk, so its measured lag is 328 days: months before 2015-11 enter very late. Safe, but it blunts this driver at early forecast dates.
+- **POGO constant.** `GAL_PER_TONNE_ULSD = 312.6` assumes a diesel density of 0.845 kg/L and is not from an official table. It shifts log POGO by a constant, which the model rescales away.
+- **Freight.** The PPI is a US index, a weak proxy for the tanker freight that moves vegetable oils; free weekly freight data (Baltic Dry, Freightos) is licensed.
+- **Iowa seam.** `NW_GR116` ends 2022-02-01 and `AMS_3511` starts 2022-02-11; the one measurable seam moved oil by 0.5%.
+- **Earlier result.** In a longer study on the `data/drivers` branch (114 scored origins, 95% moving-block bootstrap), none of these drivers, alone or together, gave a detectable improvement over Chronos-2 alone.
