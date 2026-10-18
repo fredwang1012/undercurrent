@@ -112,7 +112,10 @@ def _table_rows(html: str) -> list[list[str]]:
     soup = BeautifulSoup(html, "html.parser")
     rows: list[list[str]] = []
     for row in soup.find_all("tr"):
-        cells = [re.sub(r"\s+", " ", cell.get_text()).strip() for cell in row.find_all(["td", "th"])]
+        cells = [
+            re.sub(r"\s+", " ", cell.get_text()).strip()
+            for cell in row.find_all(["td", "th"])
+        ]
         if cells:
             rows.append(cells)
     return rows
@@ -143,7 +146,10 @@ def parse_year(html: str, year: int) -> pd.DataFrame:
         Empty when the page has no palm oil row.
     """
     rows = _table_rows(html)
-    header_index = next((i for i, cells in enumerate(rows) if cells and cells[0].upper() == "PRODUCT"), None)
+    header_index = next(
+        (i for i, cells in enumerate(rows) if cells and cells[0].upper() == "PRODUCT"),
+        None,
+    )
     columns = ["date", *_PRODUCT_COLUMNS.values()]
     if header_index is None:
         return pd.DataFrame(columns=columns)
@@ -238,10 +244,24 @@ def summarize(frame: pd.DataFrame) -> None:
 def parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(description="Cache MPOB monthly Malaysian palm oil exports.")
-    parser.add_argument("--refresh", action="store_true", help="Re-download even if the cache exists.")
-    parser.add_argument("--start-year", type=int, default=EARLIEST_YEAR, help=f"First year (default {EARLIEST_YEAR}).")
-    parser.add_argument("--end-year", type=int, default=None, help="Last year (default: current year).")
-    parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR, help="Where to write the parquet.")
+    parser.add_argument(
+        "--refresh", action="store_true", help="Re-download even if the cache exists."
+    )
+    parser.add_argument(
+        "--start-year",
+        type=int,
+        default=EARLIEST_YEAR,
+        help=f"First year (default {EARLIEST_YEAR}).",
+    )
+    parser.add_argument(
+        "--end-year", type=int, default=None, help="Last year (default: current year)."
+    )
+    parser.add_argument(
+        "--cache-dir",
+        type=Path,
+        default=DEFAULT_CACHE_DIR,
+        help="Where to write the parquet.",
+    )
     return parser.parse_args()
 
 

@@ -76,13 +76,19 @@ def load_weekly() -> pd.DataFrame:
     exports["log_export"] = np.log(exports["palm_oil_tonnes"])
 
     start = prices["release_date"].min()
-    end = max(prices["release_date"].max(), exports["release_date"].max(), ORIGIN_END + pd.Timedelta(weeks=HORIZON_WEEKS))
+    end = max(
+        prices["release_date"].max(),
+        exports["release_date"].max(),
+        ORIGIN_END + pd.Timedelta(weeks=HORIZON_WEEKS),
+    )
     fridays = pd.date_range(start, end, freq="W-FRI")
 
     weekly = pd.DataFrame({"friday": fridays}).set_index("friday")
     weekly["price"] = friday_asof(prices, fridays, "myr")
     weekly["log_export"] = friday_asof(exports, fridays, "log_export")
-    observed = prices.rename(columns={"date": "observed_on", "release_date": "friday"})[["friday", "observed_on"]]
+    observed = prices.rename(columns={"date": "observed_on", "release_date": "friday"})[
+        ["friday", "observed_on"]
+    ]
     weekly["price_observed_on"] = pd.merge_asof(
         pd.DataFrame({"friday": fridays}), observed.sort_values("friday"), on="friday"
     ).set_index("friday")["observed_on"]
@@ -133,7 +139,9 @@ def pit(actual: float, quantile: np.ndarray) -> float:
     return float(np.interp(actual, quantile, QUANTILES))
 
 
-def block_bootstrap_ci(values: np.ndarray, block: int = 4, draws: int = 2000, seed: int = 0) -> tuple[float, float]:
+def block_bootstrap_ci(
+    values: np.ndarray, block: int = 4, draws: int = 2000, seed: int = 0
+) -> tuple[float, float]:
     """95% moving-block bootstrap interval for the mean."""
     rng = np.random.default_rng(seed)
     length = len(values)
@@ -169,7 +177,9 @@ def prepare() -> tuple[pd.DataFrame, pd.DataFrame]:
     """Return the weekly panel and the origin table with M0 forecasts."""
     weekly = load_weekly()
     weekly["forward_return"] = four_week_return(weekly["price"])
-    weekly["realized_return"] = np.log(weekly["price"]) - np.log(weekly["price"].shift(HORIZON_WEEKS))
+    weekly["realized_return"] = np.log(weekly["price"]) - np.log(
+        weekly["price"].shift(HORIZON_WEEKS)
+    )
 
     age = weekly.index.to_series() - weekly["price_observed_on"]
     weekly["price_current"] = age.le(pd.Timedelta(days=6)) & weekly["price_observed_on"].notna()
@@ -182,19 +192,27 @@ def prepare() -> tuple[pd.DataFrame, pd.DataFrame]:
         future = origin + pd.Timedelta(weeks=HORIZON_WEEKS)
         if origin not in weekly.index or future not in weekly.index:
             continue
-        if not bool(weekly.at[origin, "price_current"]) or not bool(weekly.at[future, "price_current"]):
+        if not bool(weekly.at[origin, "price_current"]) or not bool(
+            weekly.at[future, "price_current"]
+        ):
             continue
         actual = weekly.at[origin, "forward_return"]
         if pd.isna(actual):
             continue
-        history = weekly.loc[:origin].loc[lambda frame: frame["return_current"], "realized_return"].dropna().to_numpy()
+        history = (
+            weekly.loc[:origin]
+            .loc[lambda frame: frame["return_current"], "realized_return"]
+            .dropna()
+            .to_numpy()
+        )
+        log_export = weekly.at[origin, "log_export"]
         rows.append(
             {
                 "origin": origin,
                 "warmup": index < WARMUP_ORIGINS,
                 "actual": float(actual),
                 "price": float(weekly.at[origin, "price"]),
-                "log_export": float(weekly.at[origin, "log_export"]) if pd.notna(weekly.at[origin, "log_export"]) else np.nan,
+                "log_export": float(log_export) if pd.notna(log_export) else np.nan,
                 "m0": m0_quantiles(history),
             }
         )
@@ -214,12 +232,17 @@ def leakage_report(weekly: pd.DataFrame) -> None:
 
     fridays = weekly.loc[:cutoff].index
     price_ok = np.allclose(
-        friday_asof(prices.assign(release_date=prices["date"].map(next_weekday)), fridays, "myr").to_numpy(),
+        friday_asof(
+            prices.assign(release_date=prices["date"].map(next_weekday)), fridays, "myr"
+        ).to_numpy(),
         weekly.loc[fridays, "price"].to_numpy(),
     )
     export_ok = np.allclose(
         friday_asof(
-            exports.assign(release_date=exports["date"].map(month_release_date), log_export=np.log(exports["palm_oil_tonnes"])),
+            exports.assign(
+                release_date=exports["date"].map(month_release_date),
+                log_export=np.log(exports["palm_oil_tonnes"]),
+            ),
             fridays,
             "log_export",
         ).to_numpy(),
@@ -233,12 +256,18 @@ def print_alignment(weekly: pd.DataFrame) -> None:
     """Show whether Friday's price is usually Thursday's print."""
     lag_days = (weekly.index.to_series() - weekly["price_observed_on"]).dt.days
     print(f"  friday price is previous Thursday : {(lag_days == 1).mean():.1%}")
-    print(f"  price span                        : {weekly.index.min().date()} -> {weekly.index.max().date()}")
+    print(
+        "  price span                        : "
+        f"{weekly.index.min().date()} -> {weekly.index.max().date()}"
+    )
 
 
 def print_scores(scored: pd.DataFrame, models: list[tuple[str, str]]) -> None:
     """Print the results table and the block-bootstrap comparisons."""
-    print(f"\n  scored origins : {len(scored)}   {scored.origin.min().date()} -> {scored.origin.max().date()}")
+    print(
+        f"\n  scored origins : {len(scored)}   "
+        f"{scored.origin.min().date()} -> {scored.origin.max().date()}"
+    )
     print(f"\n  {'model':<8} {'CRPS':>8} {'Cover 80%':>10} {'Cover 90%':>10} {'PIT > 0.9':>10}")
     losses = {}
     for name, column in models:
@@ -249,12 +278,18 @@ def print_scores(scored: pd.DataFrame, models: list[tuple[str, str]]) -> None:
             f"{metrics['cover_90']:10.2f} {metrics['pit_top_decile']:10.2f}"
         )
 
-    print("\n  CRPS difference, positive means the second model is better.  95% block-bootstrap CI.")
-    for left, right in zip(models, models[1:]):
+    print(
+        "\n  CRPS difference, positive means the second model is better.  "
+        "95% block-bootstrap CI."
+    )
+    for left, right in zip(models, models[1:], strict=False):
         gap = losses[left[0]] - losses[right[0]]
         low, high = block_bootstrap_ci(gap)
         relative = gap.mean() / losses[left[0]].mean()
-        print(f"  {right[0]} vs {left[0]} : {relative:+.1%}   raw {gap.mean():+.4f}  [{low:+.4f}, {high:+.4f}]")
+        print(
+            f"  {right[0]} vs {left[0]} : {relative:+.1%}   "
+            f"raw {gap.mean():+.4f}  [{low:+.4f}, {high:+.4f}]"
+        )
 
 
 def context_frame(weekly: pd.DataFrame, origin: pd.Timestamp, with_export: bool) -> pd.DataFrame:
@@ -308,11 +343,19 @@ def run_chronos(weekly: pd.DataFrame, origins: pd.DataFrame) -> pd.DataFrame:
     """Forecast the week-4 price with and without the export covariate."""
     from chronos import Chronos2Pipeline
 
-    pipeline = Chronos2Pipeline.from_pretrained("amazon/chronos-2", revision=CHRONOS_REVISION, device_map="cpu")
+    pipeline = Chronos2Pipeline.from_pretrained(
+        "amazon/chronos-2", revision=CHRONOS_REVISION, device_map="cpu"
+    )
     prices = pd.Series(origins["price"].to_numpy(), index=origins["origin"].dt.strftime("%Y-%m-%d"))
     contexts = {
-        "m1": pd.concat([context_frame(weekly, origin, False) for origin in origins["origin"]], ignore_index=True),
-        "m2": pd.concat([context_frame(weekly, origin, True) for origin in origins["origin"]], ignore_index=True),
+        "m1": pd.concat(
+            [context_frame(weekly, origin, False) for origin in origins["origin"]],
+            ignore_index=True,
+        ),
+        "m2": pd.concat(
+            [context_frame(weekly, origin, True) for origin in origins["origin"]],
+            ignore_index=True,
+        ),
     }
     forecasts = {}
     for name, context in contexts.items():
@@ -325,7 +368,10 @@ def run_chronos(weekly: pd.DataFrame, origins: pd.DataFrame) -> pd.DataFrame:
     original = _predict(pipeline, context_frame(weekly, cutoff, True))
     rerun = _predict(pipeline, context_frame(shifted, cutoff, True))
     columns = _quantile_columns(original)
-    identical = np.allclose(original.iloc[-1][columns].to_numpy(dtype=float), rerun.iloc[-1][columns].to_numpy(dtype=float))
+    identical = np.allclose(
+        original.iloc[-1][columns].to_numpy(dtype=float),
+        rerun.iloc[-1][columns].to_numpy(dtype=float),
+    )
     print(f"  forecast at {cutoff.date()} unchanged when later exports are replaced : {identical}")
 
     result = origins.copy()
@@ -336,7 +382,9 @@ def run_chronos(weekly: pd.DataFrame, origins: pd.DataFrame) -> pd.DataFrame:
 
 def main() -> None:
     """Score M0, and Chronos with and without exports when requested."""
-    parser = argparse.ArgumentParser(description="Evaluate palm oil exports as a forecasting driver.")
+    parser = argparse.ArgumentParser(
+        description="Evaluate palm oil exports as a forecasting driver."
+    )
     parser.add_argument("--chronos", action="store_true", help="Also run Chronos-2 M1 and M2.")
     args = parser.parse_args()
 
@@ -353,7 +401,9 @@ def main() -> None:
         forecast = run_chronos(weekly, origins)
         scored = forecast.loc[~forecast["warmup"]].reset_index(drop=True)
         models.extend([("M1", "m1"), ("M2", "m2")])
-        median_gap = np.mean([abs(row.m2[49] - row.m1[49]) for row in scored.itertuples(index=False)])
+        median_gap = np.mean(
+            [abs(row.m2[49] - row.m1[49]) for row in scored.itertuples(index=False)]
+        )
         print(f"  mean absolute median-forecast gap, M2 vs M1 : {median_gap:.4f}")
 
     print_scores(scored, models)
