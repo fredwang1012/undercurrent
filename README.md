@@ -34,7 +34,6 @@ USD/MYR is no longer a covariate. It only converts palm to USD inside POGO. Runs
 
 | Piece | State |
 |---|---|
-| M0, M1, M2 on palm and soybean oil (teammate, 2026-10-15) | done, see `reports/2026.10.15_results.md` |
 | Palm drivers: POGO, Brent | done and scored, `reports/drivers_results.md` |
 | Exploratory runs E1-E7 (climate, rain, freight, soybean oil, all together) | done and scored |
 | Soybean oil drivers: oil vs diesel, meal / oil share | **blocked**: no weekly soybean oil target before 2022 |
@@ -67,7 +66,6 @@ CRPS on the 4-week log return; lower is better. Difference is M1 minus the run (
 - Every interval includes zero: **no detectable difference at this power**, for every driver and for all of them together.
 - Rain (E3) comes closest (+2.0%, interval [-0.0001, +0.0019] only just includes zero). Treat it as a lead to check, not a result.
 - Negative controls (POGO inputs shuffled, shifted or replaced) show no gain (-0.4% to -0.5%, all intervals include zero).
-- Our M0/M1/M2 are within 0.0004 CRPS of the 2026-10-15 numbers, and all five of those findings reproduce. Both use the pipeline on main; the gap comes from M0 mean vs median centring, log-price input to Chronos-2, and a later data pull.
 - Chronos-2 is overconfident (90% intervals cover 85% for M1 and 83% for P1). The June 2022 export-ban origin carries a large share of total CRPS; dropping it changes nothing.
 - E1-E7 were added after the design was frozen, so they are exploratory.
 
@@ -108,11 +106,11 @@ At each forecast date, only data available on that date may be used: lagged driv
 
 ```
 configs/        drivers.yaml (sources, constants, release rules), frozen_design.yaml (frozen grid),
-                exploratory_drivers.yaml, teammate_results_2026-10-15.yaml (their numbers, for comparison)
+                exploratory_drivers.yaml
 data/           raw / clean (contents are gitignored; see data/README.md)
 docs/           driver_verification.md, chronos2_notes.md, handoff_m3.md, pipeline.md
 notebooks/      analysis notebooks (outputs stripped on commit)
-reports/        drivers_results.md (generated), 2026.10.15_results.md (teammate), figures/
+reports/        drivers_results.md (generated), figures/
 src/undercurrent/
   data/         one folder per series (fetch_*.py, prepare_*.py), schema.py, weekly.py, fred.py (shared FRED fetcher), fetch_all.py
   drivers/      derive.py (spreads, units), controls.py (negative controls), panel.py (point-in-time model frames)
@@ -129,7 +127,7 @@ tests/          pytest tests, run in CI
 conda create -n undercurrent python=3.11 && conda activate undercurrent
 pip install -r requirements.txt -r requirements-dev.txt && pip install -e .
 pre-commit install               # strips notebook outputs and runs ruff on commit
-cp .env.example .env             # then add FRED_API_KEY, MARS_API_KEY, EIA_API_KEY
+cp .env.example .env             # then add FRED_API_KEY and MARS_API_KEY
 
 python -m undercurrent.data.fetch_all      # idempotent; writes data/raw and data/clean
 python -m undercurrent.backtest.palm_grid  # frozen palm grid, about 7 minutes on CPU; writes results/palm_grid/
@@ -138,9 +136,9 @@ python -m undercurrent.reporting.drivers_report  # writes reports/drivers_result
 pytest                                      # UNDERCURRENT_SLOW=1 adds the Chronos leakage test
 ```
 
-The grid writes `forecasts.parquet`, `summary.csv` and `run_meta.json` to `results/palm_grid/`, the same layout as `backtest.run`. `--convert-legacy OLD.parquet` converts an old `palm_forecasts.parquet` to that layout without running any model.
+The grid writes `forecasts.parquet`, `summary.csv` and `run_meta.json` to `results/palm_grid/`, the same layout as `backtest.run`.
 
-The grid caps CPU at 4 threads and pauses between runs (`--cooldown`, default 15 s), because full-core runs overheated the laptop.
+The grid caps CPU at 2 threads (`num_threads` in `configs/frozen_design.yaml`) and pauses between runs (`--cooldown`, default 60 s), because heavier runs shut the laptop down. Finished runs are saved after each run, so a crash loses at most one.
 
 Data comes from public sources (MPOB, BNM/data.gov.my, FRED/ALFRED, EIA, USDA AMS/ESMIS). No company data is used and no NDA applies. Keys live in `.env` only.
 

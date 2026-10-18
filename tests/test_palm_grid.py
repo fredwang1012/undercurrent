@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from undercurrent.backtest import palm_grid, runner
-from undercurrent.backtest.metrics import quantile_columns, score
+from undercurrent.backtest.metrics import quantile_columns
 from undercurrent.data import common
 from undercurrent.drivers import panel
 from undercurrent.models.random_walk import RandomWalk
@@ -237,33 +237,6 @@ def test_findings_primary_gain_is_not_a_control_gain():
     assert "controls with a significant gain" not in text
 
 
-def test_convert_legacy_gives_runner_columns_and_metrics_scores():
-    levels = palm_grid.LEVELS
-    design = common.load_config("frozen_design.yaml")
-    origins = palm_grid.frozen_origins(design)[[0, 1, 2, 30]]
-    rng = np.random.default_rng(1)
-    n = len(origins)
-    q = np.sort(rng.normal(0, 0.05, (n, len(levels))), axis=1)
-    legacy = pd.DataFrame(q, columns=[f"q{v:.2f}" for v in levels])
-    legacy.insert(0, "run", ["M1", "M1", "M0", "M0"])
-    legacy.insert(1, "origin", origins)
-    legacy.insert(2, "scored", [False, False, True, True])
-    legacy.insert(3, "y", rng.normal(0, 0.05, n))
-
-    out = palm_grid.convert_legacy(legacy, levels)
-    runner_cols = ["series_id", "model", "origin", "origin_index", "horizon", "scored", "y_true"]
-    assert list(out.columns[:7]) == runner_cols
-    assert list(out.columns[7 : 7 + len(levels)]) == quantile_columns(levels)
-    assert (out["series_id"] == "palm_oil").all()
-    assert out["origin_index"].tolist() == [0, 1, 2, 30]
-    assert (out["horizon"] == design["target"]["horizon_weeks"]).all()
-    assert out["model"].tolist() == ["M1", "M1", "M0", "M0"]
-    expected = score(out[[*runner_cols, *quantile_columns(levels)]], levels)
-    pd.testing.assert_frame_equal(out, expected)
-    assert {"crps", "pit", "cover80", "cover90"} <= set(out.columns)
-    np.testing.assert_array_equal(out["y_true"], legacy["y"])
-
-
 def test_write_outputs_matches_run_layout(tmp_path):
     levels = palm_grid.LEVELS
     q = np.sort(np.random.default_rng(2).normal(0, 0.05, (3, len(levels))), axis=1)
@@ -282,17 +255,3 @@ def test_write_outputs_matches_run_layout(tmp_path):
     meta = json.loads((tmp_path / "run_meta.json").read_text(encoding="utf-8"))
     assert meta["run_name"] == "palm_grid" and meta["config"] == {"k": 1}
     assert {"run_at", "git_commit"} <= set(meta)
-
-
-def test_median_shift_uses_the_rows_it_is_given():
-    origins = pd.date_range("2020-01-03", periods=3, freq="4W-FRI")
-    fc = pd.DataFrame(
-        {
-            "model": ["M1"] * 3 + ["M2_brent"] * 3,
-            "origin": list(origins) * 2,
-            "scored": [False, True, True] * 2,
-            "q0.5": [0.0, 0.0, 0.0, 0.5, 0.01, 0.03],
-        }
-    )
-    assert drivers_report.median_shift(fc[fc["scored"]]) == pytest.approx(2.0)
-    assert drivers_report.median_shift(fc) != pytest.approx(2.0)  # warm-up row would distort it

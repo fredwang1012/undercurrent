@@ -14,7 +14,6 @@ Usage
     python -m undercurrent.backtest.palm_grid
     python -m undercurrent.backtest.palm_grid --runs M1 P1 --limit 3  # quick smoke
     python -m undercurrent.backtest.palm_grid --exploratory           # add the E runs
-    python -m undercurrent.backtest.palm_grid --convert-legacy OLD.parquet  # old file -> new format
 """
 
 from __future__ import annotations
@@ -104,21 +103,6 @@ def to_saved_table(frames: list[pd.DataFrame], levels: np.ndarray) -> pd.DataFra
     return score(pd.concat(frames, ignore_index=True), levels)
 
 
-def convert_legacy(old: pd.DataFrame, levels: np.ndarray) -> pd.DataFrame:
-    """Map the legacy ``palm_forecasts.parquet`` (``run, origin, scored, y, q0.01...``)."""
-    design = common.load_config("frozen_design.yaml")
-    index = frozen_origins(design).get_indexer(pd.DatetimeIndex(old["origin"]))
-    if (index < 0).any():
-        raise ValueError("legacy file has origins outside the frozen origins")
-    names = {f"q{v:.2f}": col for v, col in zip(levels, quantile_columns(levels), strict=True)}
-    out = old.rename(columns={"run": "model", "y": "y_true", **names})
-    out.insert(0, "series_id", TARGET)
-    out["origin_index"] = index
-    out["horizon"] = design["target"]["horizon_weeks"]
-    head = ["series_id", "model", "origin", "origin_index", "horizon", "scored", "y_true"]
-    return score(out[[*head, *quantile_columns(levels)]], levels)
-
-
 def merge_results(old: pd.DataFrame | None, new: pd.DataFrame, valid: set[str]) -> pd.DataFrame:
     """Replace rows of the models in ``new`` and drop rows of models not in ``valid``."""
     if old is None or old.empty:
@@ -149,21 +133,12 @@ def main() -> None:
     parser.add_argument("--runs", nargs="+", default=None)
     parser.add_argument("--limit", type=int, default=None, help="first N origins only")
     parser.add_argument("--exploratory", action="store_true", help="add the E runs")
-    parser.add_argument("--cooldown", type=float, default=15, help="seconds between runs")
-    parser.add_argument(
-        "--convert-legacy", type=Path, default=None, help="convert a legacy palm_forecasts.parquet"
-    )
+    parser.add_argument("--cooldown", type=float, default=60, help="seconds between runs")
     args = parser.parse_args()
 
     design = common.load_config("frozen_design.yaml")
     explo = exploratory_specs()
     config = {"design": design, "exploratory_runs": list(explo)}
-    if args.convert_legacy:  # return before torch and Chronos2 are imported
-        table = convert_legacy(pd.read_parquet(args.convert_legacy), LEVELS)
-        write_outputs(table, {**config, "converted_from": str(args.convert_legacy)})
-        print(f"converted {len(table)} rows to {OUT_DIR}")
-        return
-
     origins = frozen_origins(design)
     if args.limit:
         origins = origins[: args.limit]

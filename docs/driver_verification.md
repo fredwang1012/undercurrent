@@ -83,11 +83,10 @@ Status key: **verified** (seen on the live source), **partial** (some checks don
 - Older ESMIS file formats; completeness of the 167 files.
 - BNM OpenAPI terms of use; data.gov.my terms-of-use page.
 - Crush yields (11 lb oil / 44 lb meal / 60 lb per bushel) and the ULSD gallons-per-tonne constant: no source checked.
-- Chronos-2 determinism; effect of `revision=` in a real load.
 - Which AMS report and endpoint the soybean oil target uses (teammate).
 
 ## Deviations from the original driver plan
-- The plan says the existing pipeline can be reused. The repo contained no such code at the time of this verification run (2026-10-16); only a scaffold and two untracked fetch scripts.
+- The plan says the existing pipeline can be reused. At this verification run (2026-10-16) the repo had only a scaffold; the branch now runs on the pipeline from main (PR #1).
 - Scored origins: 114 holds only because the last origin is not yet scorable. Post-release scored origins: 12 under the official 2025-10-20 cut-off (11 under the teammate's date).
 - `DDFUELNYH` first-release lag is about 6 days, not 2.
 - The local BNM CSV is the 09:00 fixing, not 17:00.

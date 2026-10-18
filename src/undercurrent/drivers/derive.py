@@ -34,11 +34,6 @@ def log_ratio(oil_usd_t, diesel_usd_t):
     return np.log(np.asarray(oil_usd_t, dtype=float) / np.asarray(diesel_usd_t, dtype=float))
 
 
-def level_spread(oil_usd_t, diesel_usd_t):
-    """Diagnostic spread form: oil - diesel in USD/t."""
-    return np.asarray(oil_usd_t, dtype=float) - np.asarray(diesel_usd_t, dtype=float)
-
-
 def oil_share(
     oil_cents_lb,
     meal_usd_short_ton,

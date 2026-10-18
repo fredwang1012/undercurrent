@@ -38,8 +38,3 @@ def irrelevant_series(template: pd.DataFrame, seed: int, scale: float = 0.01) ->
     steps = np.random.default_rng(seed).normal(0.0, scale, len(out))
     out["value"] = np.exp(np.cumsum(steps))
     return out
-
-
-def as_long(table: pd.DataFrame) -> pd.DataFrame:
-    """Return only the long-schema columns (drop flag columns)."""
-    return table[["series_id", "observation_date", "value", "release_date"]].copy()

@@ -1,13 +1,13 @@
 # Handoff: driver tables for M3 (hierarchical Bayesian driver model)
 
 ## Where things are
-- Fetch everything: `python -m undercurrent.data.fetch_all` (idempotent; a second run reports `changed False`). Needs `FRED_API_KEY` in `.env`.
+- Fetch everything: `python -m undercurrent.data.fetch_all` (idempotent; a second run reports `changed False`). Needs `FRED_API_KEY` and `MARS_API_KEY` in `.env`; `--offline` rebuilds clean tables from raw files without network.
 - Clean tables (git-ignored): `data/clean/<series_id>.parquet`. Raw snapshots: `data/raw/<id>/<download date>[_<tag>].*` plus `manifest.json` (`iowa_soy` holds the shared soy pulls). Fetch log with the URL and terms link of every fetch (plus row counts where the fetch parses data; prepare prints the rows it writes): `data/raw/fetch_log.jsonl`.
 - Config and constants: `configs/drivers.yaml`. Frozen M2 design: `configs/frozen_design.yaml`.
 - Alignment: `undercurrent.data.weekly.align_tables` / `to_weekly_asof`. Derived series: `undercurrent.drivers.derive`. Point-in-time panel for one origin: `undercurrent.drivers.panel.weekly_inputs`.
 
 ## Schema
-Long format: `series_id, observation_date, value, release_date` (+ `release_rule`, and `source_report` for ESMIS). Raw levels in native frequency. Dates are naive calendar dates. No forward fill in the raw tables.
+Long format: `series_id, observation_date, value, release_date` (+ `release_rule` / `source_report` flags on the non-FRED driver tables). Raw levels in native frequency. Dates are naive calendar dates. No forward fill in the raw tables.
 
 ## Tables ready
 | series_id | what | span | release rule |
@@ -35,5 +35,5 @@ Not available: the weekly Iowa soybean oil target (2007-). MARS does not serve t
 - `usdmyr_bnm` comes from data.gov.my (CC BY 4.0), a republication; 17:00 rows for the most recent day appear a day later. Spot checks against the live BNM API matched on 5 of 5 dates.
 - `data/raw/bnm/exchange-rates_0900_middle_to_2026-10-16.csv` (local only, 09:00 fixing, unused) is not the 17:00 rate. Do not mix them.
 - FRED releases arrive in weekly batches (Monday for DEXMAUS, Wednesday for Brent and ULSD), so a Friday origin sees these drivers about a week stale.
-- One Brent row and one ULSD row were released the day before their observation date; their release date is clamped to the observation date and flagged in `release_rule`.
-- Series break at 2022-02-07 (Iowa NW_GR116 to national AMS_3511) is flagged only in `source_report`; its size is not measured.
+- FRED rows dated on or before their own observation day are moved to the next day, and in-archive rows with no first release are dropped (`data/fred.py`).
+- Series break at 2022-02-07 (Iowa NW_GR116 to national AMS_3511) is flagged in `source_report`; at the one measurable seam it is small (oil 0.1, meal 1.0 weekly standard deviations).
