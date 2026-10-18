@@ -14,4 +14,3 @@ python-dotenv
 pyyaml
 requests
 beautifulsoup4
-tabulate
