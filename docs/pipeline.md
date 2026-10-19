@@ -29,7 +29,6 @@ src/undercurrent/data/
 ├── brent/        fetch_brent.py     prepare_brent.py
 ├── palm_oil/     fetch_palm_oil.py  prepare_palm_oil.py
 ├── palm_oil_exports/ fetch_mpob_exports.py  prepare_palm_oil_exports.py
-└── soybean_oil/                     prepare_soybean_oil.py   (raw CSV downloaded by hand)
 ├── soybean_oil/                     prepare_soybean_oil.py   (raw CSV downloaded by hand)
 └── palm drivers (docs/drivers.md): pogo, usdmyr_bnm, ulsd_nyh_fred, nino34, rain_palm,
                                     freight_ppi, soyoil_imf, soyoil_iowa
