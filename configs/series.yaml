@@ -26,3 +26,10 @@ brent:
   positive: true
   unit: USD/barrel
   source: FRED DCOILBRENTEU (EIA), first-release values from ALFRED
+
+palm_oil_exports:
+  path: data/clean/palm_oil_exports.parquet
+  weekly_agg: last
+  positive: true
+  unit: tonnes
+  source: MPOB monthly export of oil palm products, PALM OIL (crude plus processed)

@@ -1,1 +1,1 @@
-"""Palm oil export volumes: fetch and evaluate as a price driver."""
+"""Palm oil export volumes: fetch and prepare into the data contract."""

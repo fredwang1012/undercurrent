@@ -12,7 +12,8 @@ keeps the tonne rows for three products:
 - ``PALM OIL``: their sum, the export driver
 
 Blank cells are unpublished months, not zeros.  The page has no release-date
-archive, so this file does not invent a ``released_at`` column.
+archive.  This script stores the published tonnes only; ``prepare_palm_oil_exports``
+assigns the release-date rule and writes the data contract.
 
 Usage
 -----
@@ -26,17 +27,19 @@ Usage
 from __future__ import annotations
 
 import argparse
+import json
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import pandas as pd
 import requests
 from bs4 import BeautifulSoup
 
-from undercurrent.paths import DATA_DIR
+from undercurrent.paths import DATA_DIR, REPO_ROOT
 
-DEFAULT_CACHE_DIR = DATA_DIR / "mpob"
+DEFAULT_CACHE_DIR = DATA_DIR / "raw" / "palm_oil_exports"
+CACHE_FILENAME = "palm_oil_exports_monthly.parquet"
 
 MPOB_REPORT_URL = "https://bepi.mpob.gov.my/stat/web_report1.php"
 MPOB_REFERER = "https://bepi.mpob.gov.my/"
@@ -241,6 +244,30 @@ def summarize(frame: pd.DataFrame) -> None:
     print(f"  palm oil != cpo + ppo : {int((gap > 1).sum())} months")
 
 
+def write_manifest(cache_path: Path, frame: pd.DataFrame, pull_date: date) -> None:
+    """Record source, series and pull date next to the raw file."""
+    manifest = {
+        "pull_date": pull_date.isoformat(),
+        "files": [
+            {
+                "path": cache_path.relative_to(REPO_ROOT).as_posix(),
+                "source": "Malaysian Palm Oil Board (MPOB)",
+                "series_id": "Monthly Export of Oil Palm Products, PALM OIL tonnes",
+                "url": MPOB_REPORT_URL,
+                "request": "GET val=<year>34, one request per year",
+                "units": "tonnes",
+                "span": f"{frame.date.min().date()} -> {frame.date.max().date()}",
+                "release_dates": (
+                    "not published; prepare_palm_oil_exports assumes the 15th of the next month"
+                ),
+                "terms_of_use": "academic use not yet confirmed (Data Notes, Sec. 2); do not share",
+            }
+        ],
+    }
+    manifest_path = cache_path.parent / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+
 def parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(description="Cache MPOB monthly Malaysian palm oil exports.")
@@ -268,12 +295,16 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     """Fetch the MPOB export history and write it to the parquet cache."""
     args = parse_args()
-    cache_path = args.cache_dir / "palm_oil_exports_monthly.parquet"
+    cache_path = args.cache_dir / CACHE_FILENAME
     end_year = args.end_year or datetime.now(tz=timezone.utc).year
 
     if cache_path.exists() and not args.refresh:
         cached = pd.read_parquet(cache_path)
         print(f"Cache already present at {cache_path}")
+        if not (args.cache_dir / "manifest.json").exists():
+            pulled = date.fromtimestamp(cache_path.stat().st_mtime)
+            write_manifest(cache_path, cached, pulled)
+            print(f"Wrote missing manifest.json (pull date {pulled} from file time)")
         summarize(cached)
         print("\nPass --refresh to re-download.")
         return
@@ -283,6 +314,7 @@ def main() -> None:
 
     args.cache_dir.mkdir(parents=True, exist_ok=True)
     frame.to_parquet(cache_path, index=False)
+    write_manifest(cache_path, frame, date.today())
     summarize(frame)
     print(f"\nWrote {len(frame):,} rows to {cache_path}")
 

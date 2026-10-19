@@ -27,6 +27,7 @@ src/undercurrent/data/
 ├── schema.py, weekly.py        shared: contract checks, weekly as-of alignment
 ├── brent/        fetch_brent.py     prepare_brent.py
 ├── palm_oil/     fetch_palm_oil.py  prepare_palm_oil.py
+├── palm_oil_exports/ fetch_mpob_exports.py  prepare_palm_oil_exports.py
 └── soybean_oil/                     prepare_soybean_oil.py   (raw CSV downloaded by hand)
 ```
 
