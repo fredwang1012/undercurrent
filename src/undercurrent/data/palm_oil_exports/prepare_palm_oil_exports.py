@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from undercurrent.data.palm_oil_exports.release import month_release_date as _month_release_date
 from undercurrent.data.schema import write_clean
 from undercurrent.paths import DATA_DIR
 
@@ -32,12 +33,7 @@ OUT_PATH = DATA_DIR / "clean" / f"{SERIES_ID}.parquet"
 
 def month_release_date(month_start: pd.Timestamp) -> pd.Timestamp:
     """Return the assumed publication date of the export month starting ``month_start``."""
-    fifteenth = (
-        pd.Timestamp(month_start).normalize() + pd.offsets.MonthBegin(1) + pd.Timedelta(days=14)
-    )
-    while fifteenth.weekday() >= 5:
-        fifteenth += pd.Timedelta(days=1)
-    return pd.Timestamp(fifteenth)
+    return pd.Timestamp(_month_release_date(pd.Timestamp(month_start).date()))
 
 
 def to_contract(raw: pd.DataFrame) -> pd.DataFrame:
