@@ -1,0 +1,71 @@
+# Palm oil drivers: random walk, Chronos-2 alone, with each driver alone, and with all of them.
+# Same targets-and-origins protocol as configs/chronos2_brent.yaml (4-week log return, origins
+# every 4 weeks from 2016-01-01, first 26 unscored). A model's own `drivers:` picks its subset
+# of the drivers listed below; models without `drivers:` get all of them.
+#
+# Needs the driver tables first, see docs/drivers.md. Run:
+#   python -m undercurrent.backtest.run --config configs/chronos2_drivers.yaml
+# On a laptop CPU, cap the threads first (OMP_NUM_THREADS=2) and keep the batch size small.
+
+run_name: chronos2_drivers
+
+targets: [palm_oil]
+drivers:
+  - brent
+  - pogo
+  - nino34
+  - nino34_lag26
+  - nino34_lag52
+  - rain_palm
+  - freight_ppi
+  - soyoil_imf
+  - soyoil_iowa             # weekly from 2018-11 only; earlier weeks are masked
+
+horizon: 4
+
+origins:
+  start: 2016-01-01
+  end: null
+  step_weeks: 4
+
+warmup_origins: 26
+
+quantile_levels: {start: 0.01, stop: 0.99, step: 0.01}
+
+# Shared Chronos-2 settings, merged into each driver model below.
+chronos2: &chronos2
+  type: chronos2
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda              # falls back to the CPU when there is no GPU
+  batch_size: 16
+  use_covariates: true
+  # Prices and ratios as log levels; the Nino anomaly and rainfall as they are.
+  covariate_transform:
+    brent: log
+    pogo: log
+    nino34: none
+    nino34_lag26: none
+    nino34_lag52: none
+    rain_palm: none
+    freight_ppi: log
+    soyoil_imf: log
+    soyoil_iowa: log
+
+models:
+  - type: random_walk
+    name: m0_random_walk
+
+  - {type: chronos2, name: m1_chronos2, model_id: amazon/chronos-2,
+     revision: 29ec3766d36d6f73f0696f85560a422f50e8498c, device: cuda, batch_size: 16}
+
+  - {<<: *chronos2, name: m2_brent, drivers: [brent]}
+  - {<<: *chronos2, name: m2_pogo, drivers: [pogo]}
+  - {<<: *chronos2, name: m2_nino34, drivers: [nino34]}
+  - {<<: *chronos2, name: m2_nino34_lags, drivers: [nino34_lag26, nino34_lag52]}
+  - {<<: *chronos2, name: m2_rain, drivers: [rain_palm]}
+  - {<<: *chronos2, name: m2_freight, drivers: [freight_ppi]}
+  - {<<: *chronos2, name: m2_soyoil_imf, drivers: [soyoil_imf]}
+  - {<<: *chronos2, name: m2_soyoil_iowa, drivers: [soyoil_iowa]}
+  - {<<: *chronos2, name: m2_all, drivers: [brent, pogo, nino34, nino34_lag26, nino34_lag52,
+                                            rain_palm, freight_ppi, soyoil_imf]}

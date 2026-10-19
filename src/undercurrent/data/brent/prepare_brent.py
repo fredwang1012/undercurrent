@@ -12,25 +12,13 @@ Usage
 
 from __future__ import annotations
 
-import pandas as pd
-
-from undercurrent.data.schema import write_clean
-from undercurrent.paths import DATA_DIR
-
-SERIES_ID = "brent"
-RAW_PATH = DATA_DIR / "raw" / "brent" / "fred_dcoilbrenteu.csv"
-OUT_PATH = DATA_DIR / "clean" / f"{SERIES_ID}.parquet"
+from undercurrent.data.brent.fetch_brent import SERIES
+from undercurrent.data.fred import prepare_main
 
 
 def main() -> None:
     """Write ``data/clean/brent.parquet``."""
-    raw = pd.read_csv(RAW_PATH, parse_dates=["observation_date", "release_date"])
-    frame = raw.rename(columns={"value_first_release": "value"}).assign(series_id=SERIES_ID)
-    out = write_clean(frame, OUT_PATH)
-    print(
-        f"Wrote {len(out)} rows to {OUT_PATH}  "
-        f"({out.observation_date.min().date()} -> {out.observation_date.max().date()})"
-    )
+    prepare_main(SERIES)
 
 
 if __name__ == "__main__":

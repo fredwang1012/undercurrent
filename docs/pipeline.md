@@ -25,9 +25,12 @@ raw file ──prepare_<id>.py──▶ data/clean/<id>.parquet ──load_weekl
 ```
 src/undercurrent/data/
 ├── schema.py, weekly.py        shared: contract checks, weekly as-of alignment
+├── fred.py, common.py          shared: FRED first-release fetcher, dated raw snapshots
 ├── brent/        fetch_brent.py     prepare_brent.py
 ├── palm_oil/     fetch_palm_oil.py  prepare_palm_oil.py
-└── soybean_oil/                     prepare_soybean_oil.py   (raw CSV downloaded by hand)
+├── soybean_oil/                     prepare_soybean_oil.py   (raw CSV downloaded by hand)
+└── palm drivers (docs/drivers.md): pogo, usdmyr_bnm, ulsd_nyh_fred, nino34, rain_palm,
+                                    freight_ppi, soyoil_imf, soyoil_iowa
 ```
 
 Run them as modules, e.g. `python -m undercurrent.data.palm_oil.fetch_palm_oil` then `python -m undercurrent.data.palm_oil.prepare_palm_oil`.

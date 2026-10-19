@@ -11,3 +11,6 @@ chronos-forecasting>=2.0
 fredapi
 wbgapi
 python-dotenv
+pyyaml
+requests
+beautifulsoup4

@@ -24,6 +24,10 @@ Short imperative subject line ("Add FRED freight series pull"). Say why in the b
 - Data is not committed. Pull it with code so anyone can reproduce it (see `data/README.md`).
 - API keys live in `.env` (gitignored). If a key is ever committed, rotate it right away.
 
+## Dependencies
+
+- CI installs `requirements-dev.txt` pinned by `constraints.txt` (exact versions of the data and test libraries). Change both in the same PR when you add or upgrade a package.
+
 ## The point-in-time rule
 
 Only data available on the forecast date may be used: lagged drivers, and combination weights learned from forecasts whose outcomes are already known. Reviewers check this on every PR that touches data or evaluation.

@@ -1,0 +1,13 @@
+# Exact versions of the data and test libraries the reported results were produced with
+# (Python 3.11.17). CI installs with:  pip install -c constraints.txt -r requirements-dev.txt
+# Update this file in the same PR that changes a dependency. The model stack used for the
+# palm grid (torch 2.14.1 CPU, chronos-forecasting 2.3.2, transformers 5.20.0) is recorded in
+# results/<run>/run_meta.json by the grid itself, because CI does not install it.
+numpy==2.4.6
+pandas==3.0.6
+pyarrow==26.0.0
+pyyaml==6.0.3
+requests==2.34.2
+beautifulsoup4==4.15.0
+python-dotenv==1.2.4
+pytest==9.1.1
