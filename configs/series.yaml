@@ -33,3 +33,74 @@ palm_oil_exports:
   positive: true
   unit: tonnes
   source: MPOB monthly export of oil palm products, PALM OIL (crude plus processed)
+# Palm drivers (see docs/drivers.md). Used by configs/chronos2_drivers.yaml.
+
+pogo:
+  path: data/clean/pogo.parquet
+  weekly_agg: last
+  positive: true
+  unit: ratio (palm USD/t over diesel USD/t)
+  source: derived by data/pogo/prepare_pogo.py from palm_oil, usdmyr_bnm and ulsd_nyh_fred
+
+usdmyr_bnm:
+  path: data/clean/usdmyr_bnm.parquet
+  weekly_agg: last
+  positive: true
+  unit: MYR per USD
+  source: BNM 17:00 middle rate via data.gov.my (CC BY 4.0); input to pogo only
+
+ulsd_nyh_fred:
+  path: data/clean/ulsd_nyh_fred.parquet
+  weekly_agg: last
+  positive: true
+  unit: USD/gallon
+  source: FRED DDFUELNYH (EIA), New York Harbor ULSD, first-release values from ALFRED; input to pogo
+
+nino34:
+  path: data/clean/nino34.parquet
+  weekly_agg: last
+  positive: false
+  unit: deg C anomaly (1991-2020 base)
+  source: NOAA CPC weekly Nino 3.4; release = week centre + 7 days (no vintages)
+
+nino34_lag26:
+  path: data/clean/nino34_lag26.parquet
+  weekly_agg: last
+  positive: false
+  unit: deg C anomaly
+  source: nino34 shifted 26 weeks (observation and release dates)
+
+nino34_lag52:
+  path: data/clean/nino34_lag52.parquet
+  weekly_agg: last
+  positive: false
+  unit: deg C anomaly
+  source: nino34 shifted 52 weeks (observation and release dates)
+
+rain_palm:
+  path: data/clean/rain_palm.parquet
+  weekly_agg: last
+  positive: false
+  unit: mm/day, weekly mean
+  source: NASA POWER daily rainfall, mean of 5 palm-belt points; release = week end + 7 days (no vintages)
+
+freight_ppi:
+  path: data/clean/freight_ppi.parquet
+  weekly_agg: last
+  positive: true
+  unit: index
+  source: FRED PCU483111483111 (BLS PPI, deep sea freight), monthly, first-release values from ALFRED
+
+soyoil_imf:
+  path: data/clean/soyoil_imf.parquet
+  weekly_agg: last
+  positive: true
+  unit: USD/tonne
+  source: FRED PSOILUSDM (IMF global soybean oil price), monthly, first-release values from ALFRED
+
+soyoil_iowa:
+  path: data/clean/soyoil_iowa.parquet
+  weekly_agg: last
+  positive: true
+  unit: US cents/lb
+  source: USDA AMS Iowa crude soybean oil midpoint, NW_GR116 (2018-11 to 2022-02) then AMS_3511

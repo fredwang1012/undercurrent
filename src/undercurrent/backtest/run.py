@@ -69,14 +69,37 @@ def run(config: dict[str, Any]) -> pd.DataFrame:
 
     tables = []
     for model_spec in config["models"]:
-        model = build_model(model_spec)
+        wanted = model_spec.get("drivers")
+        model = build_model({k: v for k, v in model_spec.items() if k != "drivers"})
         print(f"  running {model.name} ...")
         tables.append(
             run_backtest(
-                model, weekly, origins, horizon, levels, config["warmup_origins"], covariates
+                model,
+                weekly,
+                origins,
+                horizon,
+                levels,
+                config["warmup_origins"],
+                select_drivers(covariates, wanted, config.get("drivers") or []),
             )
         )
     return score(pd.concat(tables, ignore_index=True), levels)
+
+
+def select_drivers(
+    covariates: dict[str, pd.DataFrame] | None,
+    wanted: list[str] | None,
+    available: list[str],
+) -> dict[str, pd.DataFrame] | None:
+    """Restrict the config's drivers to a model's own ``drivers:`` list (default: all)."""
+    if wanted is None:
+        return covariates
+    unknown = [d for d in wanted if d not in available]
+    if unknown:
+        raise ValueError(f"model drivers {unknown} are not in the config's drivers {available}")
+    if not wanted:
+        return None
+    return {target: frame[list(wanted)] for target, frame in covariates.items()}
 
 
 def load_drivers(

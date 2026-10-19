@@ -37,7 +37,9 @@ class Chronos2(Forecaster):
         context_length: int | None = None,
         log_input: bool = False,
         use_covariates: bool = False,
-        covariate_transform: Literal["log", "none"] = "log",
+        covariate_transform: Literal["log", "none"] | dict[str, str] = "log",
+        seed: int | None = None,
+        deterministic: bool = False,
     ):
         """Load the pipeline.
 
@@ -51,12 +53,21 @@ class Chronos2(Forecaster):
             Feed log prices instead of prices (quantiles are mapped back either way).
         use_covariates : bool
             Pass ``ForecastInput.covariates`` as past-only covariates (M2).
-        covariate_transform : {"log", "none"}
-            Feed drivers as log levels or raw levels.
+        covariate_transform : {"log", "none"} or dict
+            Feed drivers as log levels or raw levels. A dict maps each driver to "log" or
+            "none" (e.g. "none" for an anomaly that can be negative, "log" for a price).
+        seed : int, optional
+            Seed torch before loading, for reproducible inference.
+        deterministic : bool
+            Require deterministic torch algorithms (frozen driver grid runs on CPU).
         """
         import torch
         from chronos import Chronos2Pipeline
 
+        if seed is not None:
+            torch.manual_seed(seed)
+        if deterministic:
+            torch.use_deterministic_algorithms(True)
         if device == "cuda" and not torch.cuda.is_available():
             device = "cpu"
         self.name = name
@@ -68,6 +79,15 @@ class Chronos2(Forecaster):
         self.pipeline = Chronos2Pipeline.from_pretrained(
             model_id, revision=revision, device_map=device
         )
+
+    def _transform_for(self, column: str) -> str:
+        """Transform ("log" or "none") for one driver column."""
+        transform = self.covariate_transform
+        if not isinstance(transform, dict):
+            return transform
+        if column not in transform:
+            raise KeyError(f"covariate_transform has no entry for driver {column!r}")
+        return transform[column]
 
     def _context(self, inp: ForecastInput) -> np.ndarray | dict[str, Any]:
         """Build one Chronos-2 input: the target array, or a dict with covariates."""
@@ -83,7 +103,7 @@ class Chronos2(Forecaster):
         past = {}
         for column in inp.covariates.columns:
             values = inp.covariates[column].to_numpy(dtype=np.float64, copy=True)
-            if self.covariate_transform == "log":
+            if self._transform_for(column) == "log":
                 values = np.log(values)
             past[column] = values[-len(target) :]
         return {"target": target, "past_covariates": past}
