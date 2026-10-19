@@ -27,6 +27,12 @@ brent:
   unit: USD/barrel
   source: FRED DCOILBRENTEU (EIA), first-release values from ALFRED
 
+palm_oil_exports:
+  path: data/clean/palm_oil_exports.parquet
+  weekly_agg: last
+  positive: true
+  unit: tonnes
+  source: MPOB monthly export of oil palm products, PALM OIL (crude plus processed)
 # Palm drivers (see docs/drivers.md). Used by configs/chronos2_drivers.yaml.
 
 pogo:

@@ -1,0 +1,40 @@
+# M2: Chronos-2 with Malaysian palm oil exports as a past-only covariate,
+# against M1 (univariate) and M0. Same origins, horizon and warm-up as
+# configs/chronos2_univariate.yaml.
+# Run: python -m undercurrent.backtest.run --config configs/chronos2_palm_oil_exports.yaml
+
+run_name: chronos2_palm_oil_exports
+
+targets: [soybean_oil, palm_oil]
+drivers: [palm_oil_exports]   # aligned to each target's Fridays with the as-of rule
+
+horizon: 4
+
+origins:
+  start: 2016-01-01
+  end: null
+  step_weeks: 4
+
+warmup_origins: 26
+
+quantile_levels: {start: 0.01, stop: 0.99, step: 0.01}
+
+models:
+  - type: random_walk
+    name: m0_random_walk
+
+  - type: chronos2
+    name: m1_chronos2
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda
+    batch_size: 64
+
+  - type: chronos2
+    name: m2_chronos2_palm_oil_exports
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda
+    batch_size: 64
+    use_covariates: true
+    covariate_transform: log  # export tonnes as a log level
