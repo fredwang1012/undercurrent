@@ -116,8 +116,7 @@ def _table_rows(html: str) -> list[list[str]]:
     rows: list[list[str]] = []
     for row in soup.find_all("tr"):
         cells = [
-            re.sub(r"\s+", " ", cell.get_text()).strip()
-            for cell in row.find_all(["td", "th"])
+            re.sub(r"\s+", " ", cell.get_text()).strip() for cell in row.find_all(["td", "th"])
         ]
         if cells:
             rows.append(cells)
