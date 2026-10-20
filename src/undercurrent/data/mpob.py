@@ -49,8 +49,9 @@ def fetch_all(
 ) -> pd.DataFrame:
     """Fetch and parse every year in the range, reporting progress per year.
 
-    Years whose request fails or whose table is empty are skipped with a note; if every year is
-    skipped, ``RuntimeError(no_data_error)`` is raised.  Returns the frames concatenated,
+    A year whose table is empty is skipped with a note (early years have no data); a failed
+    request raises, so a refresh never overwrites a good cache with one missing a year.  If every
+    year is empty, ``RuntimeError(no_data_error)`` is raised.  Returns the frames concatenated,
     deduplicated on ``date`` and sorted.
     """
     frames: list[pd.DataFrame] = []
@@ -59,8 +60,10 @@ def fetch_all(
             try:
                 frame = parse_year(fetch_year_html(year, session), year)
             except requests.RequestException as exc:
-                print(f"  {year}: request failed ({type(exc).__name__}) — skipped")
-                continue
+                raise RuntimeError(
+                    f"MPOB request for {year} failed ({type(exc).__name__}); "
+                    "not writing a cache with a missing year"
+                ) from exc
             if frame.empty:
                 print(f"  {year}: {empty_note} — skipped")
                 continue
