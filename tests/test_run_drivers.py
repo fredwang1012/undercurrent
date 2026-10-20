@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from undercurrent.backtest.run import select_drivers
+from undercurrent.models import build_model
 from undercurrent.models.base import ForecastInput
 from undercurrent.models.chronos2 import Chronos2
 
@@ -57,3 +58,21 @@ def test_scalar_transform_still_applies_to_every_driver():
 def test_dict_transform_missing_a_driver_is_an_error():
     with pytest.raises(KeyError, match="anomaly"):
         _model({"price": "log"})._context(_input())
+
+
+def test_covariates_infinite_after_the_transform_are_an_error():
+    inp = _input()
+    inp.covariates.iloc[2, 0] = 0.0  # log(0) = -inf; NaN would be fine (Chronos masks it)
+    with pytest.raises(ValueError, match="driver 'price' has infinite values"):
+        _model({"price": "log", "anomaly": "none"})._context(inp)
+    inp.covariates.iloc[2, 0] = np.nan
+    past = _model({"price": "log", "anomaly": "none"})._context(inp)["past_covariates"]
+    assert np.isnan(past["price"][2])
+
+
+def test_model_listing_drivers_without_using_them_is_an_error():
+    with pytest.raises(ValueError, match="does not use them"):
+        build_model({"type": "random_walk", "name": "m0", "drivers": ["brent"]})
+    with pytest.raises(ValueError, match="does not use them"):
+        build_model({"type": "chronos2", "name": "m1", "drivers": ["brent"]})
+    assert build_model({"type": "random_walk", "name": "m0", "drivers": []}).name == "m0"

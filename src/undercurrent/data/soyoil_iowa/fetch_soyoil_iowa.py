@@ -57,15 +57,20 @@ def fetch_esmis(max_pages: int = 30) -> list[dict]:
     """Walk the ESMIS listing and download every TXT once."""
     pairs: dict[str, str] = {}
     for page in range(max_pages):
-        found = parse_listing(common.get_with_retry(ESMIS_URL, params={"page": page}).text)
+        response = common.get_with_retry(ESMIS_URL, params={"page": page})
+        response.raise_for_status()
+        found = parse_listing(response.text)
         if not found:
             break
         for date, path in found:
             pairs.setdefault(path, date)
+    if not pairs:
+        raise RuntimeError(f"no NW_GR116 releases found at {ESMIS_URL}; page layout changed?")
     releases = []
     for path, date in sorted(pairs.items(), key=lambda kv: kv[1]):
-        text = common.get_with_retry(ESMIS_ROOT + path).text
-        releases.append({"release_date": date, "url": ESMIS_ROOT + path, "text": text})
+        response = common.get_with_retry(ESMIS_ROOT + path)
+        response.raise_for_status()
+        releases.append({"release_date": date, "url": ESMIS_ROOT + path, "text": response.text})
     return releases
 
 

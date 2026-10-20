@@ -3,8 +3,7 @@
 Re-running the function on a truncated file cannot catch a wrong date: both
 sides would move together.  These cases are the calendar itself.
 
-The rule lives in a module with no pandas import. CI installs only
-requirements-dev.txt, so this test has to run without pandas.
+The rule lives in a module with no pandas import, so this test needs no pandas.
 """
 
 from datetime import date

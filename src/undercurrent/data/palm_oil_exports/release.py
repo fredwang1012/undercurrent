@@ -6,8 +6,8 @@ than the one observed release (September 2026 was reported on 12–13 October,
 while this rule dates it 15 October), so the lag hides data rather than
 leaking it.
 
-This module uses the standard library only so the date rule can be tested in
-CI, which does not install pandas.
+This module uses the standard library only so the date rule can be tested
+without importing pandas.
 """
 
 from __future__ import annotations

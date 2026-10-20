@@ -20,9 +20,13 @@ def test_center_option_zeroes_median_or_mean():
 
 def test_default_is_median_centring():
     weeks = pd.date_range("2010-01-01", periods=120, freq="W-FRI")
-    prices = pd.Series(np.exp(np.linspace(0, 1, 120)) * 100, index=weeks)
-    out = RandomWalk().predict([ForecastInput("x", weeks[-1], prices)], 4, np.array([0.5]))
+    steps = np.where(np.arange(119) % 7 == 0, 0.3, -0.01)  # skewed: mean and median differ
+    prices = pd.Series(100 * np.exp(np.r_[0.0, np.cumsum(steps)]), index=weeks)
+    inputs = [ForecastInput("x", weeks[-1], prices)]
+    out = RandomWalk().predict(inputs, 4, np.array([0.5]))
+    mean_out = RandomWalk(center="mean").predict(inputs, 4, np.array([0.5]))
     assert abs(out[0, 0]) < 1e-12
+    assert abs(mean_out[0, 0]) > 0.01  # mean centring would leave a clearly nonzero median
 
 
 def test_invalid_center_fails_loudly():
