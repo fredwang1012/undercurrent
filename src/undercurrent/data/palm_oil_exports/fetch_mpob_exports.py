@@ -26,17 +26,13 @@ Usage
 
 from __future__ import annotations
 
-import argparse
-import json
 import re
-from datetime import date, datetime, timezone
-from pathlib import Path
 
 import pandas as pd
 import requests
-from bs4 import BeautifulSoup
 
-from undercurrent.paths import DATA_DIR, REPO_ROOT
+from undercurrent.data.mpob import run_cli, table_rows
+from undercurrent.paths import DATA_DIR
 
 DEFAULT_CACHE_DIR = DATA_DIR / "raw" / "palm_oil_exports"
 CACHE_FILENAME = "palm_oil_exports_monthly.parquet"
@@ -110,19 +106,6 @@ def fetch_year_html(year: int, session: requests.Session) -> str:
     return response.text
 
 
-def _table_rows(html: str) -> list[list[str]]:
-    """Return every table row as a list of cell strings."""
-    soup = BeautifulSoup(html, "html.parser")
-    rows: list[list[str]] = []
-    for row in soup.find_all("tr"):
-        cells = [
-            re.sub(r"\s+", " ", cell.get_text()).strip() for cell in row.find_all(["td", "th"])
-        ]
-        if cells:
-            rows.append(cells)
-    return rows
-
-
 def _parse_tonnes(cell: str) -> float | None:
     """Return a tonne count, or ``None`` for a blank unpublished month."""
     text = cell.strip()
@@ -147,7 +130,7 @@ def parse_year(html: str, year: int) -> pd.DataFrame:
         Columns ``date``, ``cpo_tonnes``, ``ppo_tonnes``, and ``palm_oil_tonnes``.
         Empty when the page has no palm oil row.
     """
-    rows = _table_rows(html)
+    rows = table_rows(html)
     header_index = next(
         (i for i, cells in enumerate(rows) if cells and cells[0].upper() == "PRODUCT"),
         None,
@@ -185,43 +168,6 @@ def parse_year(html: str, year: int) -> pd.DataFrame:
     return frame.sort_values("date").reset_index(drop=True)
 
 
-def fetch_all(start_year: int, end_year: int) -> pd.DataFrame:
-    """Fetch and parse every year in the range, reporting progress per year.
-
-    Parameters
-    ----------
-    start_year : int
-        First year to request.
-    end_year : int
-        Last year to request, inclusive.
-
-    Returns
-    -------
-    pd.DataFrame
-        Monthly palm oil export tonnes across all years.
-    """
-    frames: list[pd.DataFrame] = []
-    with requests.Session() as session:
-        for year in range(start_year, end_year + 1):
-            try:
-                frame = parse_year(fetch_year_html(year, session), year)
-            except requests.RequestException as exc:
-                print(f"  {year}: request failed ({type(exc).__name__}) — skipped")
-                continue
-            if frame.empty:
-                print(f"  {year}: no palm oil row — skipped")
-                continue
-            print(
-                f"  {year}: {len(frame):>2} months   "
-                f"palm oil {frame.palm_oil_tonnes.min():,.0f}-{frame.palm_oil_tonnes.max():,.0f} t"
-            )
-            frames.append(frame)
-
-    if not frames:
-        raise RuntimeError("MPOB returned no palm oil export rows for any requested year.")
-    return pd.concat(frames).drop_duplicates("date").sort_values("date").reset_index(drop=True)
-
-
 def summarize(frame: pd.DataFrame) -> None:
     """Print coverage, the 2022–2023 check, and whether palm oil equals its parts."""
     months = frame["date"].dt.to_period("M")
@@ -243,79 +189,33 @@ def summarize(frame: pd.DataFrame) -> None:
     print(f"  palm oil != cpo + ppo : {int((gap > 1).sum())} months")
 
 
-def write_manifest(cache_path: Path, frame: pd.DataFrame, pull_date: date) -> None:
-    """Record source, series and pull date next to the raw file."""
-    manifest = {
-        "pull_date": pull_date.isoformat(),
-        "files": [
-            {
-                "path": cache_path.relative_to(REPO_ROOT).as_posix(),
-                "source": "Malaysian Palm Oil Board (MPOB)",
-                "series_id": "Monthly Export of Oil Palm Products, PALM OIL tonnes",
-                "url": MPOB_REPORT_URL,
-                "request": "GET val=<year>34, one request per year",
-                "units": "tonnes",
-                "span": f"{frame.date.min().date()} -> {frame.date.max().date()}",
-                "release_dates": (
-                    "not published; prepare_palm_oil_exports assumes the 15th of the next month"
-                ),
-                "terms_of_use": "academic use not yet confirmed (Data Notes, Sec. 2); do not share",
-            }
-        ],
-    }
-    manifest_path = cache_path.parent / "manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-
-
-def parse_args() -> argparse.Namespace:
-    """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description="Cache MPOB monthly Malaysian palm oil exports.")
-    parser.add_argument(
-        "--refresh", action="store_true", help="Re-download even if the cache exists."
-    )
-    parser.add_argument(
-        "--start-year",
-        type=int,
-        default=EARLIEST_YEAR,
-        help=f"First year (default {EARLIEST_YEAR}).",
-    )
-    parser.add_argument(
-        "--end-year", type=int, default=None, help="Last year (default: current year)."
-    )
-    parser.add_argument(
-        "--cache-dir",
-        type=Path,
-        default=DEFAULT_CACHE_DIR,
-        help="Where to write the parquet.",
-    )
-    return parser.parse_args()
-
-
 def main() -> None:
     """Fetch the MPOB export history and write it to the parquet cache."""
-    args = parse_args()
-    cache_path = args.cache_dir / CACHE_FILENAME
-    end_year = args.end_year or datetime.now(tz=timezone.utc).year
-
-    if cache_path.exists() and not args.refresh:
-        cached = pd.read_parquet(cache_path)
-        print(f"Cache already present at {cache_path}")
-        if not (args.cache_dir / "manifest.json").exists():
-            pulled = date.fromtimestamp(cache_path.stat().st_mtime)
-            write_manifest(cache_path, cached, pulled)
-            print(f"Wrote missing manifest.json (pull date {pulled} from file time)")
-        summarize(cached)
-        print("\nPass --refresh to re-download.")
-        return
-
-    print(f"Fetching MPOB monthly palm oil exports, {args.start_year}-{end_year}:")
-    frame = fetch_all(args.start_year, end_year)
-
-    args.cache_dir.mkdir(parents=True, exist_ok=True)
-    frame.to_parquet(cache_path, index=False)
-    write_manifest(cache_path, frame, date.today())
-    summarize(frame)
-    print(f"\nWrote {len(frame):,} rows to {cache_path}")
+    run_cli(
+        description="Cache MPOB monthly Malaysian palm oil exports.",
+        label="MPOB monthly palm oil exports",
+        earliest_year=EARLIEST_YEAR,
+        cache_dir=DEFAULT_CACHE_DIR,
+        cache_filename=CACHE_FILENAME,
+        summarize=summarize,
+        manifest={
+            "series_id": "Monthly Export of Oil Palm Products, PALM OIL tonnes",
+            "url": MPOB_REPORT_URL,
+            "request": "GET val=<year>34, one request per year",
+            "units": "tonnes",
+            "release_dates": (
+                "not published; prepare_palm_oil_exports assumes the 15th of the next month"
+            ),
+        },
+        fetch_year_html=fetch_year_html,
+        parse_year=parse_year,
+        describe=lambda f: (
+            f"{len(f):>2} months   "
+            f"palm oil {f.palm_oil_tonnes.min():,.0f}-{f.palm_oil_tonnes.max():,.0f} t"
+        ),
+        empty_note="no palm oil row",
+        no_data_error="MPOB returned no palm oil export rows for any requested year.",
+    )
 
 
 if __name__ == "__main__":

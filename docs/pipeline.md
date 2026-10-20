@@ -25,7 +25,7 @@ raw file ──prepare_<id>.py──▶ data/clean/<id>.parquet ──load_weekl
 ```
 src/undercurrent/data/
 ├── schema.py, weekly.py        shared: contract checks, weekly as-of alignment
-├── fred.py, common.py          shared: FRED first-release fetcher, dated raw snapshots
+├── fred.py, common.py, mpob.py shared: FRED first-release fetcher, dated raw snapshots, MPOB year loop/CLI
 ├── brent/        fetch_brent.py     prepare_brent.py
 ├── palm_oil/     fetch_palm_oil.py  prepare_palm_oil.py
 ├── palm_oil_exports/ fetch_mpob_exports.py  prepare_palm_oil_exports.py
