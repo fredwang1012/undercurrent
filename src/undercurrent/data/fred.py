@@ -40,9 +40,9 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-import requests
 from dotenv import load_dotenv
 
+from undercurrent.data.common import get_with_retry
 from undercurrent.data.schema import write_clean
 from undercurrent.paths import DATA_DIR, REPO_ROOT
 
@@ -111,7 +111,7 @@ def get_api_key() -> str:
 
 def fred_get(endpoint: str, api_key: str, **params: Any) -> dict[str, Any]:
     """Call a FRED API endpoint and return the decoded JSON payload."""
-    response = requests.get(
+    response = get_with_retry(
         f"{FRED_API_BASE}/{endpoint}",
         params={**params, "api_key": api_key, "file_type": "json"},
         timeout=_REQUEST_TIMEOUT_SECONDS,

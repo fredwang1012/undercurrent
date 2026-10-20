@@ -171,6 +171,6 @@ def test_fred_get_exits_with_the_api_message_on_http_error(monkeypatch):
         status_code = 400
         text = "Bad Request. The series does not exist."
 
-    monkeypatch.setattr(fred.requests, "get", lambda *a, **k: Response())
+    monkeypatch.setattr(fred, "get_with_retry", lambda *a, **k: Response())
     with pytest.raises(SystemExit, match="400.*does not exist"):
         fred.fred_get("series/observations", "key", series_id="NOPE")

@@ -14,6 +14,7 @@ Candidate drivers for the palm oil forecast, each a series in the data contract 
 | `freight_ppi` | US deep sea freight producer price index | FRED `PCU483111483111` (BLS) | monthly | ALFRED first release |
 | `soyoil_imf` | global soybean oil price, USD/t | FRED `PSOILUSDM` (IMF) | monthly | ALFRED first release |
 | `soyoil_iowa` | Iowa crude soybean oil, cents/lb, from 2018-11 | USDA AMS `NW_GR116`, then `AMS_3511` | weekly | report release date |
+| `palm_oil_exports` | Malaysian palm oil export volume, tonnes; the model takes its log | MPOB monthly export table | monthly | 15th of the next month, or the next weekday (conservative; no archive) |
 
 ## Run
 
