@@ -9,15 +9,15 @@ Deliverables are one notebook and a short report. A finding that feeding drivers
 
 ## Comparison arms
 
-| # | Arm | What it is |
-|---|-----|-----------|
-| 1 | Chronos-2 alone | Foundation model, target series only |
-| 2 | Chronos-2 + covariates | Drivers fed in directly |
-| 3 | Driver model alone | Separate model on lagged drivers |
-| 4 | Simple learned weighting | Baseline combination of arms 1 and 3 |
-| 5 | Random walk | Naive baseline |
+| # | Arm | Model | What it is |
+|---|-----|-------|-----------|
+| 1 | Chronos-2 alone | M1 | Foundation model, target series only |
+| 2 | Chronos-2 + covariates | M2 | Drivers fed in directly |
+| 3 | Driver model alone | M3 | Separate model on lagged drivers |
+| 4 | Simple learned weighting | M5 | Baseline combination of arms 1 and 3 |
+| 5 | Random walk | M0 | Naive baseline |
 
-The BPS combination of Chronos-2 and the driver model is compared against all five. Scoring covers accuracy and calibration (is the stated uncertainty honest, not only whether the central forecast is close).
+The BPS combination of Chronos-2 and the driver model (M4) is compared against all five; M4 vs M2 is the primary comparison. All six models run from one config: `configs/poc_bps.yaml` (see `docs/models.md`). Scoring covers accuracy and calibration (is the stated uncertainty honest, not only whether the central forecast is close).
 
 ## The one rule
 

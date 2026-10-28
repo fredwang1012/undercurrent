@@ -1,0 +1,65 @@
+# Task 1 proof of concept: does BPS of Chronos-2 and a driver model beat Chronos-2 with
+# the drivers as native covariates? Primary comparison: M4 (BPS) vs M2 (Chronos-2 + Brent).
+# Both arms see the same information: each target's own history plus lagged Brent.
+#
+#   M0  random walk                       M3  hierarchical Bayesian driver model (Brent)
+#   M1  Chronos-2, target only            M4  BPS of M1 and M3
+#   M2  Chronos-2 + Brent (Path A)        M5  linear pool of M1 and M3 (learned weights)
+#
+# M4 and M5 learn from earlier origins only once their outcome is known (origin + 4 weeks),
+# so the 26 warm-up origins are their first training set. Same origins, horizon and warm-up
+# as configs/chronos2_brent.yaml, so M0-M2 reproduce the 2026-10-15 results.
+# Run: python -m undercurrent.backtest.run --config configs/poc_bps.yaml
+
+run_name: poc_bps
+
+targets: [soybean_oil, palm_oil]
+drivers: [brent]
+
+horizon: 4
+
+origins:
+  start: 2016-01-01
+  end: null
+  step_weeks: 4
+
+warmup_origins: 26
+
+quantile_levels: {start: 0.01, stop: 0.99, step: 0.01}
+
+models:
+  - type: random_walk
+    name: m0_random_walk
+
+  - type: chronos2
+    name: m1_chronos2
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda              # falls back to the CPU when there is no GPU
+    batch_size: 64
+    drivers: []               # target only
+
+  - type: chronos2
+    name: m2_chronos2_brent
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda
+    batch_size: 64
+    use_covariates: true
+    covariate_transform: log
+
+  # Brent's past 4-week log change; one coefficient per commodity, pooled toward a shared mean.
+  - type: driver_model
+    name: m3_driver
+    features: log_change
+    own_lag: false
+
+  - type: bps
+    name: m4_bps
+    agents: [m1_chronos2, m3_driver]
+    beta: 0.99                # state discount (weights drift slowly)
+    delta: 0.95               # volatility discount
+
+  - type: linear_pool
+    name: m5_linear_pool
+    agents: [m1_chronos2, m3_driver]

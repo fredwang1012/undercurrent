@@ -25,9 +25,9 @@ import pandas as pd
 import yaml
 
 from undercurrent.backtest.metrics import score, summarize
-from undercurrent.backtest.runner import make_origins, run_backtest
+from undercurrent.backtest.runner import make_origins, run_backtest, run_combination
 from undercurrent.data.weekly import load_registry, load_weekly
-from undercurrent.models import build_model
+from undercurrent.models import COMBINATION_TYPES, build_model
 from undercurrent.paths import REPO_ROOT, RESULTS_DIR
 
 
@@ -69,6 +69,22 @@ def run(config: dict[str, Any]) -> pd.DataFrame:
 
     tables = []
     for model_spec in config["models"]:
+        if model_spec["type"] in COMBINATION_TYPES:
+            # Combinations read the forecasts of models listed before them.
+            combiner = build_model(model_spec)
+            print(f"  combining {', '.join(combiner.agents)} -> {combiner.name} ...")
+            tables.append(
+                run_combination(
+                    combiner,
+                    pd.concat(tables, ignore_index=True),
+                    weekly,
+                    origins,
+                    horizon,
+                    levels,
+                    config["warmup_origins"],
+                )
+            )
+            continue
         wanted = model_spec.get("drivers")
         model = build_model({k: v for k, v in model_spec.items() if k != "drivers"})
         print(f"  running {model.name} ...")
@@ -83,6 +99,10 @@ def run(config: dict[str, Any]) -> pd.DataFrame:
                 select_drivers(covariates, wanted, config.get("drivers") or []),
             )
         )
+    names = [name for table in tables for name in table["model"].unique()]
+    duplicated = sorted({n for n in names if names.count(n) > 1})
+    if duplicated:
+        raise ValueError(f"model names must be unique, repeated: {duplicated}")
     return score(pd.concat(tables, ignore_index=True), levels)
 
 

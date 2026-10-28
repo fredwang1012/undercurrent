@@ -52,6 +52,10 @@ def predict(self, inputs: list[ForecastInput], horizon: int, quantile_levels) ->
 
 Register it in `build_model` (`src/undercurrent/models/__init__.py`) and list it in a config. All models share the same origins, outputs and scores (CRPS, PIT, 80/90% coverage).
 
+**Combinations (M4 BPS, M5 linear pool)** subclass `Combiner` (`src/undercurrent/models/combination.py`) instead and implement `combine(inp, levels)`. They never see prices: `run_combination` hands them the agents' quantiles at the origin plus the agents' forecasts and outcomes at earlier origins whose outcome was already known (origin + h ≤ t). List them after their agents with `agents: [...]`; see `docs/models.md`.
+
+All targets' inputs reach `predict` in one call, so a model may pool across commodities (M3 does).
+
 ## Run
 
 After the README setup:
