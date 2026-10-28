@@ -81,7 +81,7 @@ Quantile forecasts are treated as distributions with a quantile function linear 
 
 ## Not yet done
 
-- **No real-data results yet.** The code is tested on synthetic data only; the data sources and the Chronos-2 weights could not be reached from the environment this was written in. Run the two configs above on a machine with the data and `FRED_API_KEY`.
+- **Real-data results.** The first scored run of `poc_bps.yaml` (2026-10-28) is in `reports/poc_bps_evaluation.md`; `poc_bps_palm.yaml` has not been run yet.
 - **Two evaluation implementations.** `backtest/evaluate.py` here and `backtest/comparison.py` on the `yifei` branch share the bootstrap interface (`block_bootstrap_ci`); merge them into one when both reach main.
 - **Horizons 1, 8 and 13 weeks** in `poc_bps.yaml` are a proposal; Task 1 asks for 4 horizons but the design document fixes which. Confirm before any scored run.
 - **Design-doc check.** The priors and sampler settings above are defaults, not values taken from the partner's design document (Sections 3–4). Check them against it, and change them only before scored results are inspected.
