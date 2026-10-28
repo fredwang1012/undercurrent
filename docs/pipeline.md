@@ -7,6 +7,57 @@ raw file ──prepare_<id>.py──▶ data/clean/<id>.parquet ──load_weekl
  (yours)      (yours)          (contract, validated)      (shared)      (Friday, as-of)  (shared)
 ```
 
+## The whole pipeline
+
+```mermaid
+flowchart LR
+    subgraph data["Data (one folder per series)"]
+        raw["raw download<br/>data/raw/{id}/"] -->|"prepare_{id}.py"| clean["contract table<br/>value + observation_date<br/>+ release_date"]
+    end
+    clean -->|"load_weekly: as-of Fridays<br/>(release_date <= Friday)"| weekly["weekly targets<br/>and drivers"]
+    weekly -->|"cut at origin t"| inputs["history known at t"]
+
+    subgraph pathA["Path A: native covariates"]
+        m1["M1 Chronos-2<br/>target only"]
+        m2["M2 Chronos-2<br/>+ drivers"]
+    end
+    subgraph pathB["Path B: driver model + synthesis"]
+        m3["M3 hierarchical<br/>driver model"]
+        m4["M4 BPS"]
+        m5["M5 linear pool"]
+    end
+    m0["M0 random walk"]
+
+    inputs --> m0 & m1 & m2 & m3
+    m1 & m3 --> hist["agent forecasts at t<br/>+ resolved history:<br/>forecasts at s with s + h <= t<br/>and their outcomes"]
+    hist --> m4 & m5
+
+    m0 & m1 & m2 & m3 & m4 & m5 --> q["99 quantiles of<br/>log P[t+h] - log P[t]"]
+    q --> score["CRPS, PIT, 80/90% coverage"] --> eval["evaluate: bootstrap CIs,<br/>regimes, post-release"]
+```
+
+(A PNG of this diagram for slides: `docs/figures/pipeline.png`.)
+
+Every model gets the same origins and returns the same 99 quantiles, so every score and comparison is like for like. The point-in-time rule is enforced twice in shared code: `load_weekly` (a value enters on its release date) and `run_combination` (a combiner learns only from resolved forecasts).
+
+## Missing data
+
+Nothing is imputed with future information. Each step does one of the following:
+
+| Where | What is missing | What happens |
+|---|---|---|
+| Contract tables | null value, duplicate date, value released before its period | `write_clean` rejects the table |
+| FRED drivers | month with no first release inside the ALFRED archive | row dropped (`data/fred.py`) |
+| Weekly as-of alignment | no new release in a week (holiday, weekly batch, monthly series) | the latest released value is kept; `observation_date` records how stale it is |
+| Weekly as-of alignment | weeks before a series' first release | NaN |
+| Chronos-2 (M1, M2) | NaN in a driver's history | masked by Chronos-2's context mask, not filled |
+| M3 driver model | NaN predictor in a training week | that week is dropped |
+| M3 driver model | driver not yet released at the origin | enters at its training mean (standardized 0), i.e. no signal |
+| M4, M5 | outcome not yet known | the forecast is not in the training history |
+| Scoring | outcome not yet observed | origin forecast but `scored = False` |
+
+Known gaps: Brent has 9 missing weeks in 1994–2002 (before every backtest window); the IMF soybean oil series enters late before 2015-11 (backfilled in bulk); Iowa soybean oil changes report at 2022-02 (a 0.5% seam).
+
 ## Add a series (target or driver)
 
 1. Create a folder `src/undercurrent/data/<id>/` (with an `__init__.py`). If the download is scripted, put it in `fetch_<id>.py`; it writes to `data/raw/<id>/` with a `manifest.json` (source, series ID, pull date).
@@ -64,6 +115,7 @@ After the README setup:
 pip install -e .                                          # once: makes `undercurrent` importable
 python -m undercurrent.data.palm_oil.prepare_palm_oil     # once per series: writes data/clean/
 python -m undercurrent.backtest.run --config configs/chronos2_univariate.yaml
+python -m undercurrent.backtest.evaluate --run chronos2_univariate   # reports/<run>_evaluation.md
 ```
 
 Chronos-2 uses the GPU if torch has CUDA (`pip install torch --index-url https://download.pytorch.org/whl/cu128`), otherwise the CPU (slower; scores equal up to floating-point noise).

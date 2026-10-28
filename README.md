@@ -17,7 +17,7 @@ Deliverables are one notebook and a short report. A finding that feeding drivers
 | 4 | Simple learned weighting | M5 | Baseline combination of arms 1 and 3 |
 | 5 | Random walk | M0 | Naive baseline |
 
-The BPS combination of Chronos-2 and the driver model (M4) is compared against all five; M4 vs M2 is the primary comparison. All six models run from one config: `configs/poc_bps.yaml` (see `docs/models.md`). Scoring covers accuracy and calibration (is the stated uncertainty honest, not only whether the central forecast is close).
+The BPS combination of Chronos-2 and the driver model (M4) is compared against all five; M4 vs M2 is the primary comparison. All six models run from one config: `configs/poc_bps.yaml`, and `python -m undercurrent.backtest.evaluate --run poc_bps` writes the comparison report (see `docs/models.md`; the pipeline diagram and missing-data rules are in `docs/pipeline.md`). Scoring covers accuracy and calibration (is the stated uncertainty honest, not only whether the central forecast is close).
 
 ## The one rule
 

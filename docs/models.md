@@ -17,13 +17,18 @@ All three return the same 99 quantiles of `log P[t+4] - log P[t]` as M0–M2, so
 ```bash
 python -m undercurrent.backtest.run --config configs/poc_bps.yaml       # soybean + palm, Brent
 python -m undercurrent.backtest.run --config configs/poc_bps_palm.yaml  # palm, Brent + POGO
+python -m undercurrent.backtest.evaluate --run poc_bps                  # reports/poc_bps_evaluation.md
 ```
+
+`poc_bps.yaml` uses `palm_oil_usd` (build it first: `python -m undercurrent.data.palm_oil_usd.prepare_palm_oil_usd`, after `palm_oil` and `usdmyr_bnm`).
+
+The evaluation report lists, per series and horizon (and averaged over series): CRPS, coverage, PIT tail shares; CRPS differences for M4 vs M2 (primary), M4 vs M1, M4 vs M5, M2 vs M1, M1 vs M0 and M3 vs M0 with moving-block bootstrap 95% CIs and AR(1) effective sample sizes; and CRPS by regime (calm 2018–19, volatile 2020–22, recent 2023–) and after the Chronos-2 release. It holds aggregate scores only, never prices, so it can be committed.
 
 Combinations are listed after their agents in `models:` and name them with `agents:`. The runner runs the ordinary models first, then each combination on their forecast table (`run_combination` in `backtest/runner.py`). Rough CPU cost beyond Chronos-2: M3 about 10 s per target, M4 about 50 s per target, M5 a few seconds.
 
 ## The point-in-time rule for combinations
 
-At origin t a combiner gets the agents' forecasts at t, and for every earlier origin s with **s + 4 weeks ≤ t**, the agents' forecasts at s and the realized outcome. The outcome of s is the as-of price on Friday s + 4, which is public by then. `run_combination` builds this history in one place, so M4 and M5 cannot see an unresolved outcome; `CombinationInput` also refuses a history that reaches the origin or holds a missing outcome. With non-overlapping origins (step = horizon) the history at t is every earlier origin.
+At origin t a combiner gets the agents' forecasts at t, and for every earlier origin s with **s + h weeks ≤ t** (h the horizon), the agents' forecasts at s and the realized outcome. The outcome of s is the as-of price on Friday s + h, which is public by then. `run_combination` builds this history in one place, so M4 and M5 cannot see an unresolved outcome; `CombinationInput` also refuses a history that reaches the origin or holds a missing outcome. With h = 4 and origins every 4 weeks, the history at t is every earlier origin.
 
 M4 also needs evenly spaced origins with no gaps (the runner checks): its DLM counts time in origin steps. It forecasts k steps ahead of the last resolved origin: k = 1 when the horizon is at most the origin step, `ceil(h / step)` when it is longer. For h > step consecutive outcomes overlap and the synthesis treats them as independent, an approximation that makes it somewhat overconfident about its own weights at long horizons.
 
@@ -77,5 +82,6 @@ Quantile forecasts are treated as distributions with a quantile function linear 
 ## Not yet done
 
 - **No real-data results yet.** The code is tested on synthetic data only; the data sources and the Chronos-2 weights could not be reached from the environment this was written in. Run the two configs above on a machine with the data and `FRED_API_KEY`.
-- **Bootstrap comparison** of M4 vs M2 (moving-block CIs) lives in `backtest/comparison.py` on the `yifei` branch; apply it to `results/poc_bps/forecasts.parquet` once merged.
+- **Two evaluation implementations.** `backtest/evaluate.py` here and `backtest/comparison.py` on the `yifei` branch share the bootstrap interface (`block_bootstrap_ci`); merge them into one when both reach main.
+- **Horizons 1, 8 and 13 weeks** in `poc_bps.yaml` are a proposal; Task 1 asks for 4 horizons but the design document fixes which. Confirm before any scored run.
 - **Design-doc check.** The priors and sampler settings above are defaults, not values taken from the partner's design document (Sections 3–4). Check them against it, and change them only before scored results are inspected.
