@@ -40,14 +40,16 @@ MAX_FX_GAP = pd.Timedelta(days=7)
 
 def build_palm_oil_usd(palm: pd.DataFrame, usdmyr: pd.DataFrame) -> pd.DataFrame:
     """Daily palm price in USD/t from the two contract tables."""
-    left = palm[["observation_date", "value", "release_date"]].sort_values("observation_date")
-    right = (
-        usdmyr[["observation_date", "value", "release_date"]]
-        .rename(
-            columns={"observation_date": "fx_date", "value": "fx", "release_date": "fx_release"}
-        )
-        .sort_values("fx_date")
+    columns = ["observation_date", "value", "release_date"]
+    # The two tables can come back with different datetime units (us vs ns); merge_asof needs one.
+    palm, usdmyr = (
+        frame[columns].astype({"observation_date": "M8[ns]", "release_date": "M8[ns]"})
+        for frame in (palm, usdmyr)
     )
+    left = palm.sort_values("observation_date")
+    right = usdmyr.rename(
+        columns={"observation_date": "fx_date", "value": "fx", "release_date": "fx_release"}
+    ).sort_values("fx_date")
     merged = pd.merge_asof(
         left,
         right,
