@@ -23,7 +23,7 @@ from undercurrent.backtest.runner import (
 from undercurrent.data import schema, weekly
 from undercurrent.data.weekly import weekly_calendar
 from undercurrent.models import build_model, quantiles
-from undercurrent.models.bps import BPS
+from undercurrent.models.bps import BPS, steps_ahead
 from undercurrent.models.combination import CombinationInput, LinearPool, simplex_grid
 from undercurrent.models.driver_model import DriverModel
 from undercurrent.models.random_walk import RandomWalk
@@ -319,7 +319,8 @@ def test_build_model_knows_the_new_types():
 # --------------------------------------------------------------------------- config end to end
 
 
-def test_poc_config_runs_end_to_end(tmp_path, monkeypatch):
+@pytest.mark.parametrize("horizon", [4, [1, 4, 8]], ids=["h4", "h1-4-8"])
+def test_poc_config_runs_end_to_end(tmp_path, monkeypatch, horizon):
     """configs/poc_bps.yaml through run.py on synthetic tables, Chronos-2 replaced by M0."""
     config = yaml.safe_load((CONFIG_DIR / "poc_bps.yaml").read_text(encoding="utf-8"))
     reg = {}
@@ -354,15 +355,18 @@ def test_poc_config_runs_end_to_end(tmp_path, monkeypatch):
         **config,
         "origins": {"start": "2016-01-01", "end": None, "step_weeks": 4},
         "warmup_origins": 10,
+        "horizon": horizon,
     }
     scored = run_module.run(config)
+    horizons = [horizon] if isinstance(horizon, int) else horizon
+    assert sorted(scored["horizon"].unique()) == horizons
     names = [m["name"] for m in config["models"]]
     assert sorted(scored["model"].unique()) == sorted(names)
     summary = run_module.summarize(scored)
     assert set(summary["series_id"]) == set(config["targets"])
     assert summary["crps"].notna().all()
     # every model is scored on the same origins
-    counts = summary.groupby("series_id")["n_origins"].nunique()
+    counts = summary.groupby(["series_id", "horizon"])["n_origins"].nunique()
     assert (counts == 1).all()
 
 
@@ -376,14 +380,42 @@ def test_mixture_is_exact_with_a_point_mass():
     assert (np.diff(pooled) >= 0).all()
 
 
-def test_bps_refuses_origins_not_one_horizon_apart():
+def test_bps_refuses_uneven_origins():
     weekly, cov = _market()
-    origins = make_origins("2016-01-01", "2017-12-29", 2)  # outcomes would overlap
+    origins = make_origins("2016-01-01", "2017-12-29", 4)
     table = _agents_table(weekly, origins, cov)
-    with pytest.raises(ValueError, match="exactly 4 weeks apart"):
+    table = table[table["origin"] != origins[7]]  # a gap
+    with pytest.raises(ValueError, match="evenly spaced"):
         run_combination(
             BPS(agents=["rw", "rw_mean"], **SMALL_BPS), table, weekly, origins, HORIZON, LEVELS, 3
         )
+
+
+def test_bps_steps_ahead_counts_origin_steps():
+    dates = pd.date_range("2016-01-01", periods=10, freq="28D")
+    stack = np.zeros((2, 99))
+
+    def inp(n_past, at):
+        past = np.zeros((n_past, 2, 99))
+        return CombinationInput("a", dates[at], stack, past, np.zeros(n_past), dates[:n_past])
+
+    assert steps_ahead(inp(5, 5)) == 1  # h <= step: previous origin resolved
+    assert steps_ahead(inp(5, 6)) == 2  # h = 8 weeks, step 4: origins 0-4 resolved at 6
+
+
+def test_bps_wider_for_more_steps_ahead():
+    rng = np.random.default_rng(2)
+    stack = np.stack([_normal_q(0, 0.02), _normal_q(0.01, 0.04)])
+    dates = pd.date_range("2010-01-01", periods=30, freq="28D")
+    y = rng.normal(0, 0.03, 20)
+    bps = BPS(agents=["x", "y"], beta=0.9, **SMALL_BPS)
+    near = bps.combine(
+        CombinationInput("a", dates[20], stack, np.stack([stack] * 20), y, dates[:20]), LEVELS
+    )
+    far = bps.combine(
+        CombinationInput("a", dates[25], stack, np.stack([stack] * 20), y, dates[:20]), LEVELS
+    )
+    assert far[-5] - far[4] > near[-5] - near[4]
 
 
 def test_bps_draws_differ_across_series():
@@ -411,3 +443,9 @@ def test_duplicate_model_names_fail_before_running(monkeypatch):
     config["models"].append({"type": "random_walk", "name": "m0_random_walk"})
     with pytest.raises(ValueError, match="unique"):
         run_module.run(config)
+
+
+@pytest.mark.parametrize("bad", [0, [4, 4], [], "4", [1.5]])
+def test_config_horizons_rejects_bad_values(bad):
+    with pytest.raises(ValueError, match="horizon"):
+        run_module.config_horizons({"horizon": bad})

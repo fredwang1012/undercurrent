@@ -12,9 +12,12 @@ the standard beta-gamma volatility discount ``delta`` (West and Harrison, 1997).
 The intercept absorbs the agents' joint bias, the coefficients their
 miscalibration and dependence, and ``v_t`` the uncertainty they all miss.
 
-Here "time" is the sequence of resolved origins: at origin t the history is
-every earlier origin whose outcome was known at t (built by the runner), and
-the forecast is the one-step-ahead synthesis at t.
+Here "time" is the sequence of origins (evenly spaced, checked by the runner):
+at origin t the history is every earlier origin whose outcome was known at t,
+and the forecast is k steps ahead of the last of them, where k is the number of
+origin steps between it and t (1 when the horizon is at most the origin step;
+``ceil(h / step)`` when it is longer, in which case consecutive outcomes overlap
+and the synthesis treats them as independent, an approximation).
 
 Computation follows the paper's two-block Gibbs sampler:
 
@@ -25,7 +28,7 @@ Computation follows the paper's two-block Gibbs sampler:
 
 Several short chains run side by side (vectorized), each started at the agent
 means. The predictive draws ``x_{T+1}`` from the agents' actual quantile
-forecasts, ``theta_{T+1}`` and ``v_{T+1}`` from their one-step evolution, and
+forecasts, ``theta`` and ``v`` from their k-step evolution, and
 then ``y_{T+1}``, so the synthesis keeps the agents' own tail shape.
 
 Seeds depend only on the series and the origin date, so a forecast is a pure function of the
@@ -45,9 +48,8 @@ from undercurrent.models.combination import CombinationInput, Combiner
 class BPS(Combiner):
     """Dynamic BPS of two or more agents' quantile forecasts."""
 
-    #: The DLM treats consecutive resolved origins as one step apart and their outcomes
-    #: as non-overlapping, so origins must be exactly one horizon apart, with no gaps.
-    requires_one_step = True
+    #: The DLM counts time in origin steps, so origins must be evenly spaced with no gaps.
+    requires_even_spacing = True
 
     def __init__(
         self,
@@ -207,14 +209,19 @@ class BPS(Combiner):
             theta, v = self._backward_sample(rng, *filtered)
             x = self._sample_states(rng, y, theta, v, agent_mean, agent_var)
             if sweep >= self.burn:
-                # The final filter (given the latest x) defines the one-step predictive.
+                # The final filter (given the latest x) defines the k-step predictive.
                 ms, Cs, ns, ds, ss = self._forward_filter(y, x, m0, c0, n0, s0)
                 kept.append((ms[-1], Cs[-1], ns[-1], ss[-1]))
 
-        return self._predict(rng, kept, inp.current, levels)
+        return self._predict(rng, kept, inp.current, levels, steps_ahead(inp))
 
-    def _predict(self, rng, kept, current, levels):
-        """Quantiles of the one-step synthesis from the kept posterior summaries."""
+    def _predict(self, rng, kept, current, levels, k=1):
+        """Quantiles of the k-step synthesis from the kept posterior summaries.
+
+        With discount evolution the state variance grows by ``W = C (1 - beta) / beta``
+        per step, so ``R_k = C (1 + k (1 - beta) / beta)`` (``C / beta`` for k = 1), and
+        the volatility's degrees of freedom shrink to ``delta^k n``.
+        """
         n_draw = self.draws_per_sample
         samples = []
         for m, C, n, s in kept:
@@ -225,11 +232,20 @@ class BPS(Combiner):
                 axis=-1,
             )
             F = np.concatenate([np.ones((n_chains, n_draw, 1)), x_next], axis=2)
-            R = C / self.beta
+            R = C * (1 + k * (1 - self.beta) / self.beta)
             mean = np.einsum("cdi,ci->cd", F, m)
             scale2 = np.einsum("cdi,cij,cdj->cd", F, R, F) + s[:, None]
-            dof = self.delta * n
+            dof = self.delta**k * n
             t_draw = rng.standard_t(dof, size=mean.shape)
             samples.append(mean + np.sqrt(scale2) * t_draw)
         draws = np.concatenate([d.ravel() for d in samples])
         return np.quantile(draws, levels)
+
+
+def steps_ahead(inp: CombinationInput) -> int:
+    """Origin steps from the last resolved origin to ``inp.origin`` (at least 1)."""
+    past = inp.past_origins
+    if len(past) < 2:
+        return 1
+    step = past[-1] - past[-2]
+    return max(1, round((inp.origin - past[-1]) / step))

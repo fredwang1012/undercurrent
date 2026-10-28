@@ -12,6 +12,8 @@ All three return the same 99 quantiles of `log P[t+4] - log P[t]` as M0–M2, so
 
 ## Run
 
+`horizon:` takes one value or a list (`[4, 1, 8, 13]`); every model runs at every horizon on the same origins, and combinations combine each horizon separately.
+
 ```bash
 python -m undercurrent.backtest.run --config configs/poc_bps.yaml       # soybean + palm, Brent
 python -m undercurrent.backtest.run --config configs/poc_bps_palm.yaml  # palm, Brent + POGO
@@ -23,7 +25,7 @@ Combinations are listed after their agents in `models:` and name them with `agen
 
 At origin t a combiner gets the agents' forecasts at t, and for every earlier origin s with **s + 4 weeks ≤ t**, the agents' forecasts at s and the realized outcome. The outcome of s is the as-of price on Friday s + 4, which is public by then. `run_combination` builds this history in one place, so M4 and M5 cannot see an unresolved outcome; `CombinationInput` also refuses a history that reaches the origin or holds a missing outcome. With non-overlapping origins (step = horizon) the history at t is every earlier origin.
 
-M4 also needs origins exactly one horizon apart with no gaps (`step_weeks` = horizon): its DLM treats consecutive resolved origins as one step and their outcomes as non-overlapping. The runner refuses other spacings for BPS.
+M4 also needs evenly spaced origins with no gaps (the runner checks): its DLM counts time in origin steps. It forecasts k steps ahead of the last resolved origin: k = 1 when the horizon is at most the origin step, `ceil(h / step)` when it is longer. For h > step consecutive outcomes overlap and the synthesis treats them as independent, an approximation that makes it somewhat overconfident about its own weights at long horizons.
 
 The 26 warm-up origins are therefore the combinations' first training set: at the first scored origin M4 and M5 learn from 26 resolved forecasts. Below `min_history` resolved origins (default 8) both use an equal-weight linear pool.
 
@@ -39,7 +41,7 @@ beta_i ~ N(mu, diag(tau^2)),  mu ~ N(0, 0.5^2 I),  tau_k^2 ~ InvGamma(2, 0.02), 
 ```
 
 - **Predictors** (`features`): `log_change` = `log D[s] - log D[s-4]`, `change`, `level`, or `log_level`, per driver. `own_lag: true` adds the target's own past 4-week return (off by default, so M3 is a pure driver model).
-- **Training rows** at origin t: weeks s with s + 4 ≤ t, every 4th week back from the latest resolved week, so outcomes do not overlap and the posterior is not overconfident. Rows with a missing driver are dropped; a driver not yet released at the origin enters at its training mean.
+- **Training rows** at origin t: weeks s with s + h ≤ t, every `min(h, 4)` weeks back from the latest resolved week. For h ≤ 4 the outcomes do not overlap, so the posterior is not overconfident; at longer horizons they overlap, a trade for enough rows. Rows with a missing driver are dropped; a driver not yet released at the origin enters at its training mean.
 - **Standardization** of predictors and outcome uses the training rows only; priors are on that standardized scale.
 - **Hierarchy.** All targets at an origin are fit together, each with its own coefficients pulled toward a shared mean `mu`. A driver that moves both oils lends strength across them; weak drivers shrink toward zero. With one target it is a Bayesian regression with a learned shrinkage prior. This needs every target to have the same drivers, and a target with fewer than `min_train` rows stops that origin for every target.
 - **Fit.** Gibbs sampling, 1,500 sweeps (500 burn-in), 4 predictive draws per kept sweep. Seeded by the origin date.

@@ -23,8 +23,9 @@ with a learned shrinkage prior.
 Information set at origin t: only weeks s with ``s + h <= t`` are training
 rows (their outcome is known at t), every predictor is a weekly as-of value,
 and the standardization uses training rows only. Rows are taken every
-``stride`` weeks back from the latest resolved week (default ``stride = h``),
-so the outcomes do not overlap and the posterior is not overconfident.
+``stride`` weeks back from the latest resolved week (default ``min(h, 4)``):
+for h <= 4 the outcomes do not overlap, so the posterior is not overconfident;
+for longer horizons they overlap by ``h - 4`` weeks, a trade for enough rows.
 
 Fitted by Gibbs sampling at each origin, all targets at that origin together.
 The seed depends only on the origin date.
@@ -126,7 +127,7 @@ class DriverModel(Forecaster):
         own_lag : bool
             Also use the target's own past h-week return.
         stride : int, optional
-            Weeks between training rows; defaults to the horizon (non-overlapping).
+            Weeks between training rows; defaults to ``min(horizon, 4)``.
         min_train : int
             Fewest training rows a target needs at an origin.
         prior_mu_sd, tau_a, tau_b, sigma_a, sigma_b, alpha_sd : float
@@ -169,7 +170,7 @@ class DriverModel(Forecaster):
         levels: np.ndarray,
     ) -> np.ndarray:
         """Fit all targets at one origin jointly and return their forecast quantiles."""
-        stride = self.stride or horizon
+        stride = self.stride or min(horizon, 4)
         data = []
         names = None
         for inp in group:

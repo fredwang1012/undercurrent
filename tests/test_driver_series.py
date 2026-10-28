@@ -9,6 +9,7 @@ import pytest
 
 from undercurrent.data import common
 from undercurrent.data.nino34 import fetch_nino34, prepare_nino34
+from undercurrent.data.palm_oil_usd.prepare_palm_oil_usd import build_palm_oil_usd
 from undercurrent.data.pogo import prepare_pogo
 from undercurrent.data.rain_palm import fetch_rain_palm
 from undercurrent.data.schema import COLUMNS, validate
@@ -195,3 +196,32 @@ def test_latest_snapshot_picks_the_newest_and_names_the_folder_when_missing(tmp_
     assert common.latest_snapshot("s", ".txt").name == "2026-10-17.txt"
     with pytest.raises(FileNotFoundError, match="nope"):
         common.latest_snapshot("nope", ".txt")
+
+
+# --- palm oil in USD -------------------------------------------------------------------------
+
+
+def test_palm_usd_uses_the_same_day_rate_and_the_later_release():
+    palm = _table("palm_oil", ["2024-01-02", "2024-01-03", "2024-01-04"], [4000.0, 4100.0, 4200.0])
+    # no rate on 01-03 (holiday); the 01-02 rate is published two days late
+    fx = pd.DataFrame(
+        {
+            "series_id": "usdmyr_bnm",
+            "observation_date": pd.to_datetime(["2024-01-02", "2024-01-04"]),
+            "value": [4.0, 4.2],
+            "release_date": pd.to_datetime(["2024-01-05", "2024-01-05"]),
+        }
+    )
+    out = build_palm_oil_usd(palm, fx)
+    assert list(out.columns) == COLUMNS
+    assert np.allclose(out["value"], [1000.0, 1025.0, 1000.0])
+    # released when both inputs are public: max(palm release, rate release)
+    assert list(out["release_date"]) == list(pd.to_datetime(["2024-01-05"] * 3))
+    validate(out)
+
+
+def test_palm_usd_drops_days_before_the_first_rate():
+    palm = _table("palm_oil", ["2024-01-01", "2024-01-02"], [4000.0, 4100.0])
+    fx = _table("usdmyr_bnm", ["2024-01-02"], [4.1])
+    out = build_palm_oil_usd(palm, fx)
+    assert list(out["observation_date"]) == [pd.Timestamp("2024-01-02")]

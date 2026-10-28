@@ -20,6 +20,13 @@ palm_oil:
   unit: MYR/tonne
   source: MPOB daily CPO price, Local Delivered (physical, no futures rolls)
 
+palm_oil_usd:
+  path: data/clean/palm_oil_usd.parquet
+  weekly_agg: last
+  positive: true
+  unit: USD/tonne
+  source: derived by data/palm_oil_usd/prepare_palm_oil_usd.py from palm_oil / usdmyr_bnm (same-day rate)
+
 brent:
   path: data/clean/brent.parquet
   weekly_agg: last

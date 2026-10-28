@@ -67,8 +67,8 @@ class Combiner(ABC):
     name: str
     #: Names of the agent models, in the order of ``CombinationInput.current`` rows.
     agents: list[str]
-    #: Whether the combiner needs origins exactly one horizon apart (checked by the runner).
-    requires_one_step: bool = False
+    #: Whether the combiner needs evenly spaced origins with no gaps (checked by the runner).
+    requires_even_spacing: bool = False
 
     @abstractmethod
     def combine(self, inp: CombinationInput, levels: np.ndarray) -> np.ndarray:

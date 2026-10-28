@@ -6,18 +6,24 @@
 #   M1  Chronos-2, target only            M4  BPS of M1 and M3
 #   M2  Chronos-2 + Brent (Path A)        M5  linear pool of M1 and M3 (learned weights)
 #
-# M4 and M5 learn from earlier origins only once their outcome is known (origin + 4 weeks),
-# so the 26 warm-up origins are their first training set. Same origins, horizon and warm-up
-# as configs/chronos2_brent.yaml, so M0-M2 should match the 2026-10-15 results (Chronos-2 now
-# batches both targets together, which can move its quantiles by floating-point noise).
+# M4 and M5 learn from earlier origins only once their outcome is known (origin + h weeks),
+# so the 26 warm-up origins are their first training set.
+#
+# Prices in USD (Task 1 plan): palm is palm_oil_usd (MPOB / BNM same-day rate; build it with
+# python -m undercurrent.data.palm_oil_usd.prepare_palm_oil_usd). Soybean oil is already USD.
+# Put `palm_oil` back to compare with the 2026-10-15 MYR results (configs/chronos2_brent.yaml).
+#
+# Horizons: 4 weeks is the primary horizon (design doc, 2026-10-15 results). Task 1 asks for
+# 4 horizons; the other three below are a proposal to confirm with the partner before any
+# scored run. Origins stay every 4 weeks for all horizons.
 # Run: python -m undercurrent.backtest.run --config configs/poc_bps.yaml
 
 run_name: poc_bps
 
-targets: [soybean_oil, palm_oil]
+targets: [soybean_oil, palm_oil_usd]
 drivers: [brent]
 
-horizon: 4
+horizon: [4, 1, 8, 13]        # weeks; 4 = primary
 
 origins:
   start: 2016-01-01
