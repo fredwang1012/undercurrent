@@ -16,7 +16,7 @@ Both paths see the same information and are scored out of sample on the same ori
 | Oct 6–16 | Design document and data notes from H3L; kickoff; repo, CI and data contract | done |
 | Oct 15 | Baselines M0–M2 on palm and soybean oil (`reports/2026.10.15_results.md`) | done |
 | Oct 17–20 | Driver series and screening study (`docs/drivers.md`); mid-term progress check | done |
-| **Oct 30** | **Task 1: proof of concept on 2 oils, USD, 4 horizons, bootstrap CIs, M0–M5** | code done, scored run in progress |
+| **Oct 30** | **Task 1: proof of concept on 2 oils, USD, 4 horizons, bootstrap CIs, M0–M5** | done (results below) |
 | Nov 27 | Task 2: full study on 5–6 commodities, driver screening, calm vs shock periods | not started |
 | Dec 7 | Final notebook and short report | not started |
 
@@ -80,7 +80,22 @@ All bootstrap intervals on the differences include 0.
 
 **Driver screening (Oct 17).** On palm oil, none of POGO, Niño 3.4 (and its 26/52-week lags), palm-belt rainfall, freight PPI or the soybean oil prices, alone or together, gave a detectable improvement over Chronos-2 alone (114 origins, 95% block bootstrap).
 
-**Task 1 (Oct 30).** The full M0–M5 run on USD prices and four horizons writes `reports/poc_bps_evaluation.md`; the primary table is "M4 vs M2, h = 4".
+**Task 1 (run 2026-10-28; full tables in `reports/poc_bps_evaluation.md`).** USD prices, 115 scored origins (2017-12 to 2026-09), horizons 1, 4, 8 and 13 weeks, Brent as the driver.
+
+| 4-week horizon | Palm oil (USD) CRPS | Cover 90% | Soybean oil CRPS | Cover 90% |
+|---|---|---|---|---|
+| M0 random walk | 0.0464 | 0.90 | 0.0448 | 0.85 |
+| M1 Chronos-2 | 0.0449 | 0.84 | 0.0443 | 0.80 |
+| M2 Chronos-2 + Brent (Path A) | **0.0445** | 0.88 | 0.0452 | 0.83 |
+| M3 driver model | 0.0469 | 0.91 | 0.0445 | 0.86 |
+| M4 BPS of M1 + M3 (Path B) | 0.0468 | **0.91** | 0.0445 | **0.87** |
+| M5 linear pool of M1 + M3 | 0.0452 | 0.87 | **0.0441** | 0.82 |
+
+- **Primary verdict, M4 vs M2 at 4 weeks:** palm oil, M2 is 5.1% better (95% CI on the CRPS difference excludes 0); soybean oil, M4 is 1.5% better but the CI includes 0; both oils pooled, no detectable difference. **Path B does not beat Path A.**
+- **Calibration:** BPS does what it is for. Chronos-2's 90% intervals cover 80–84% of outcomes; M4's cover 91% (palm) and 87% (soybean, the best of any model there). It buys that coverage with wider intervals, which costs CRPS on palm: M4 also loses to M1 and to the plain linear pool M5 there.
+- **Drivers:** Brent as a covariate (M2 vs M1) shows no detectable effect at any horizon; the driver model alone (M3) never beats the random walk (it is worse on palm at 8 weeks). Chronos-2 beats the random walk only on palm at 4 weeks (3.3%, CI excludes 0).
+- **Longer horizons:** apart from M3 vs M0 on palm at 8 weeks, no pair differs detectably at 1, 8 or 13 weeks; effective sample sizes fall to about 30 at 13 weeks.
+- **Sanity check:** M0–M2 match the Oct 15 numbers (0.044–0.046) up to the switch to USD palm prices.
 
 ## Run
 
