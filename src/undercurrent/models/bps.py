@@ -28,11 +28,13 @@ means. The predictive draws ``x_{T+1}`` from the agents' actual quantile
 forecasts, ``theta_{T+1}`` and ``v_{T+1}`` from their one-step evolution, and
 then ``y_{T+1}``, so the synthesis keeps the agents' own tail shape.
 
-Seeds depend only on the origin date, so a forecast is a pure function of the
+Seeds depend only on the series and the origin date, so a forecast is a pure function of the
 information available at its origin.
 """
 
 from __future__ import annotations
+
+import zlib
 
 import numpy as np
 
@@ -42,6 +44,10 @@ from undercurrent.models.combination import CombinationInput, Combiner
 
 class BPS(Combiner):
     """Dynamic BPS of two or more agents' quantile forecasts."""
+
+    #: The DLM treats consecutive resolved origins as one step apart and their outcomes
+    #: as non-overlapping, so origins must be exactly one horizon apart, with no gaps.
+    requires_one_step = True
 
     def __init__(
         self,
@@ -187,7 +193,8 @@ class BPS(Combiner):
         if len(inp.past_outcomes) < self.min_history:
             return quantiles.mixture(inp.current, np.full(n_agents, 1 / n_agents), levels)
 
-        rng = np.random.default_rng([self.seed, inp.origin.toordinal()])
+        series_key = zlib.crc32(inp.series_id.encode())
+        rng = np.random.default_rng([self.seed, series_key, inp.origin.toordinal()])
         y = inp.past_outcomes.astype(float)
         agent_mean, agent_var = quantiles.moments(inp.past, levels)  # (T, J) each
         agent_var = np.maximum(agent_var, 1e-12)

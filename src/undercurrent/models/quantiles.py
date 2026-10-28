@@ -79,15 +79,34 @@ def mixture(q: np.ndarray, weights: np.ndarray, levels: np.ndarray) -> np.ndarra
 
     Notes
     -----
-    Each agent's CDF is piecewise linear between its own knots, so the mixture
-    CDF is piecewise linear between the union of all knots and inverts exactly.
+    Each agent's CDF is piecewise linear between its own knots, with a jump
+    wherever quantiles tie (a point mass, e.g. a stale price). The mixture CDF is
+    therefore piecewise linear between the union of all knots, plus jumps, and
+    inverts exactly: a jump becomes a flat stretch of the pooled quantiles.
     """
     full_q, full_levels = extend_tails(q, levels)
     knots = np.unique(full_q)
-    # CDF of every agent at every knot: shape (n_agents, n_knots).
-    cdf = np.stack([np.interp(knots, fq, full_levels) for fq in full_q])
+    # Left and right limits of every agent's CDF at every knot: (n_agents, n_knots).
+    limits = [_cdf_limits(knots, fq, full_levels) for fq in full_q]
+    left = np.stack([lo for lo, _ in limits])
+    right = np.stack([hi for _, hi in limits])
     w = np.atleast_2d(weights)
-    pooled = w @ cdf
-    pooled = np.maximum.accumulate(pooled, axis=1)
-    out = np.stack([np.interp(levels, row, knots) for row in pooled])
+    # Walk the pooled CDF graph knot by knot: (x, F(x-)) then (x, F(x)).
+    graph_x = np.repeat(knots, 2)
+    graph_f = np.stack([w @ left, w @ right], axis=2).reshape(len(w), -1)
+    graph_f = np.maximum.accumulate(graph_f, axis=1)
+    out = np.stack([np.interp(levels, row, graph_x) for row in graph_f])
     return out[0] if np.ndim(weights) == 1 else out
+
+
+def _cdf_limits(
+    knots: np.ndarray, fq: np.ndarray, full_levels: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Left and right limits, at ``knots``, of the CDF whose quantile function is ``fq``."""
+    cdf = np.interp(knots, fq, full_levels)
+    first = np.searchsorted(fq, knots, side="left")
+    last = np.searchsorted(fq, knots, side="right") - 1
+    on_knot = (first < len(fq)) & (fq[np.minimum(first, len(fq) - 1)] == knots)
+    left = np.where(on_knot, full_levels[np.minimum(first, len(fq) - 1)], cdf)
+    right = np.where(on_knot, full_levels[np.maximum(last, 0)], cdf)
+    return left, right

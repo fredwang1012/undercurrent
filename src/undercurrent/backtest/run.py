@@ -53,6 +53,11 @@ def git_commit() -> str:
 
 def run(config: dict[str, Any]) -> pd.DataFrame:
     """Run every model in the config and return the scored forecast table."""
+    names = [spec["name"] for spec in config["models"]]
+    duplicated = sorted({n for n in names if names.count(n) > 1})
+    if duplicated:
+        raise ValueError(f"model names must be unique, repeated: {duplicated}")
+
     registry = load_registry()
     weekly = {sid: load_weekly(sid, registry)["value"] for sid in config["targets"]}
     covariates = load_drivers(config.get("drivers") or [], weekly, registry)
@@ -99,10 +104,6 @@ def run(config: dict[str, Any]) -> pd.DataFrame:
                 select_drivers(covariates, wanted, config.get("drivers") or []),
             )
         )
-    names = [name for table in tables for name in table["model"].unique()]
-    duplicated = sorted({n for n in names if names.count(n) > 1})
-    if duplicated:
-        raise ValueError(f"model names must be unique, repeated: {duplicated}")
     return score(pd.concat(tables, ignore_index=True), levels)
 
 

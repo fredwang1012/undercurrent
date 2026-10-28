@@ -198,6 +198,13 @@ def run_combination(
         for agent_q in per_agent[1:]:
             dates = dates.intersection(agent_q.index)
         dates = pd.DatetimeIndex(dates.sort_values())
+        if getattr(combiner, "requires_one_step", False) and len(dates) > 1:
+            gaps = np.unique(np.diff(dates.to_numpy()))
+            if len(gaps) != 1 or gaps[0] != np.timedelta64(7 * horizon, "D"):
+                raise ValueError(
+                    f"{combiner.name} needs {series_id} origins exactly {horizon} weeks apart "
+                    "with no gaps (set origins.step_weeks to the horizon)"
+                )
         stack = np.stack([a.loc[dates].to_numpy() for a in per_agent], axis=1)
         realized = outcomes(prices, dates, horizon)
 

@@ -8,7 +8,8 @@
 #
 # M4 and M5 learn from earlier origins only once their outcome is known (origin + 4 weeks),
 # so the 26 warm-up origins are their first training set. Same origins, horizon and warm-up
-# as configs/chronos2_brent.yaml, so M0-M2 reproduce the 2026-10-15 results.
+# as configs/chronos2_brent.yaml, so M0-M2 should match the 2026-10-15 results (Chronos-2 now
+# batches both targets together, which can move its quantiles by floating-point noise).
 # Run: python -m undercurrent.backtest.run --config configs/poc_bps.yaml
 
 run_name: poc_bps

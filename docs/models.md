@@ -23,6 +23,8 @@ Combinations are listed after their agents in `models:` and name them with `agen
 
 At origin t a combiner gets the agents' forecasts at t, and for every earlier origin s with **s + 4 weeks ≤ t**, the agents' forecasts at s and the realized outcome. The outcome of s is the as-of price on Friday s + 4, which is public by then. `run_combination` builds this history in one place, so M4 and M5 cannot see an unresolved outcome; `CombinationInput` also refuses a history that reaches the origin or holds a missing outcome. With non-overlapping origins (step = horizon) the history at t is every earlier origin.
 
+M4 also needs origins exactly one horizon apart with no gaps (`step_weeks` = horizon): its DLM treats consecutive resolved origins as one step and their outcomes as non-overlapping. The runner refuses other spacings for BPS.
+
 The 26 warm-up origins are therefore the combinations' first training set: at the first scored origin M4 and M5 learn from 26 resolved forecasts. Below `min_history` resolved origins (default 8) both use an equal-weight linear pool.
 
 `tests/test_combination.py` checks this with the future-data invariance test: replacing every price released after a cutoff (which changes later outcomes and later agent forecasts) leaves every M3, M4 and M5 forecast at or before the cutoff bit-identical.
@@ -39,7 +41,7 @@ beta_i ~ N(mu, diag(tau^2)),  mu ~ N(0, 0.5^2 I),  tau_k^2 ~ InvGamma(2, 0.02), 
 - **Predictors** (`features`): `log_change` = `log D[s] - log D[s-4]`, `change`, `level`, or `log_level`, per driver. `own_lag: true` adds the target's own past 4-week return (off by default, so M3 is a pure driver model).
 - **Training rows** at origin t: weeks s with s + 4 ≤ t, every 4th week back from the latest resolved week, so outcomes do not overlap and the posterior is not overconfident. Rows with a missing driver are dropped; a driver not yet released at the origin enters at its training mean.
 - **Standardization** of predictors and outcome uses the training rows only; priors are on that standardized scale.
-- **Hierarchy.** All targets at an origin are fit together, each with its own coefficients pulled toward a shared mean `mu`. A driver that moves both oils lends strength across them; weak drivers shrink toward zero. With one target it is a Bayesian regression with a learned shrinkage prior. This needs every target to have the same drivers.
+- **Hierarchy.** All targets at an origin are fit together, each with its own coefficients pulled toward a shared mean `mu`. A driver that moves both oils lends strength across them; weak drivers shrink toward zero. With one target it is a Bayesian regression with a learned shrinkage prior. This needs every target to have the same drivers, and a target with fewer than `min_train` rows stops that origin for every target.
 - **Fit.** Gibbs sampling, 1,500 sweeps (500 burn-in), 4 predictive draws per kept sweep. Seeded by the origin date.
 
 ## M4: dynamic BPS
@@ -57,14 +59,14 @@ theta_0 | v_0 ~ N(m0, C0 v0/s0),  m0 = (0, 1/J, ..., 1/J),  1/v0 ~ Gamma(n0/2, n
 
 - The intercept learns the agents' joint bias, the coefficients their miscalibration and overlap, `v_t` the uncertainty they all miss. This is where BPS can fix Chronos-2's overconfidence (90% coverage of 0.80–0.84 in the 2026-10-15 results), which a linear pool cannot.
 - **Sampler.** The paper's two-block Gibbs sampler: latent states given `(theta, v)` (conditionally normal when each agent density is replaced by a normal with its mean and variance, computed exactly from its quantiles), then `(theta, v)` given the states by forward filtering, backward sampling. 40 short chains run vectorized from the agent means: 60 burn-in and 10 kept sweeps each.
-- **Predictive.** For each kept sample, `x_{T+1}` is drawn from the agents' actual quantile forecasts (not the normal approximation), then `y_{T+1}` from the one-step Student-t predictive. 4,000 draws give the 99 quantiles.
+- **Predictive.** For each kept sample, `x_{T+1}` is drawn from the agents' actual quantile forecasts (not the normal approximation), then `y_{T+1}` from the one-step Student-t predictive. 4,000 draws give the 99 quantiles. Seeds depend on the series and the origin date, so Monte Carlo noise is not shared across commodities.
 - **Check.** With `beta = delta = 1` the filter reduces to conjugate Bayesian regression; a test checks it matches the closed form exactly. Another test gives BPS one biased, overconfident agent and one honest agent; BPS recovers the right centre and spread.
 
 The discount factors and priors are config parameters. McAlinn and West use discount factors between 0.95 and 0.99; a sensitivity run over `beta` and `delta` should be fixed before test results are looked at (charter, decision rule).
 
 ## M5: learned linear pool
 
-The pool is the mixture of the agents' CDFs (exact for piecewise-linear quantile functions). At each origin the weights are the point on a simplex grid (step 0.05) with the lowest mean CRPS over the resolved history; `window: n` uses only the latest n origins. A linear pool can only widen or reweight; it cannot shift or rescale the agents, which is the difference BPS is meant to show.
+The pool is the mixture of the agents' CDFs, exact for piecewise-linear quantile functions, including point masses from tied quantiles. At each origin the weights are the point on a simplex grid (step 0.05) with the lowest mean CRPS over the resolved history; `window: n` uses only the latest n origins. A linear pool can only widen or reweight; it cannot shift or rescale the agents, which is the difference BPS is meant to show.
 
 ## Conventions shared by M4 and M5
 

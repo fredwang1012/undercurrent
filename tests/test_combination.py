@@ -364,3 +364,50 @@ def test_poc_config_runs_end_to_end(tmp_path, monkeypatch):
     # every model is scored on the same origins
     counts = summary.groupby("series_id")["n_origins"].nunique()
     assert (counts == 1).all()
+
+
+def test_mixture_is_exact_with_a_point_mass():
+    """Tied quantiles are an atom; the pooled quantiles must sit on it, not beside it."""
+    atom = np.zeros(len(LEVELS))
+    q = np.stack([atom, _normal_q(0.0, 0.05)])
+    pooled = quantiles.mixture(q, np.array([0.5, 0.5]), LEVELS)
+    inside = (LEVELS >= 0.26) & (LEVELS <= 0.74)
+    assert np.array_equal(pooled[inside], np.zeros(inside.sum()))
+    assert (np.diff(pooled) >= 0).all()
+
+
+def test_bps_refuses_origins_not_one_horizon_apart():
+    weekly, cov = _market()
+    origins = make_origins("2016-01-01", "2017-12-29", 2)  # outcomes would overlap
+    table = _agents_table(weekly, origins, cov)
+    with pytest.raises(ValueError, match="exactly 4 weeks apart"):
+        run_combination(
+            BPS(agents=["rw", "rw_mean"], **SMALL_BPS), table, weekly, origins, HORIZON, LEVELS, 3
+        )
+
+
+def test_bps_draws_differ_across_series():
+    rng = np.random.default_rng(0)
+    stack = np.stack([_normal_q(0, 0.02), _normal_q(0.01, 0.04)])
+    dates = pd.date_range("2010-01-01", periods=13, freq="28D")
+    y = rng.normal(0, 0.03, 12)
+    bps = BPS(agents=["x", "y"], **SMALL_BPS)
+    a = bps.combine(
+        CombinationInput("a", dates[12], stack, np.stack([stack] * 12), y, dates[:12]), LEVELS
+    )
+    b = bps.combine(
+        CombinationInput("b", dates[12], stack, np.stack([stack] * 12), y, dates[:12]), LEVELS
+    )
+    assert not np.array_equal(a, b)
+
+
+def test_duplicate_model_names_fail_before_running(monkeypatch):
+    def boom(spec):
+        raise AssertionError("no model should be built")
+
+    monkeypatch.setattr(run_module, "build_model", boom)
+    monkeypatch.setattr(run_module, "load_registry", boom)
+    config = yaml.safe_load((CONFIG_DIR / "poc_bps.yaml").read_text(encoding="utf-8"))
+    config["models"].append({"type": "random_walk", "name": "m0_random_walk"})
+    with pytest.raises(ValueError, match="unique"):
+        run_module.run(config)
