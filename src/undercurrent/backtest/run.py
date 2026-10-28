@@ -149,10 +149,10 @@ def load_drivers(
     return out
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Run a backtest from a YAML config.")
     parser.add_argument("--config", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
     run_name = config["run_name"]
