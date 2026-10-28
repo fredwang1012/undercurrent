@@ -245,7 +245,11 @@ class BPS(Combiner):
 def steps_ahead(inp: CombinationInput) -> int:
     """Origin steps from the last resolved origin to ``inp.origin`` (at least 1)."""
     past = inp.past_origins
-    if len(past) < 2:
+    if len(past) == 0:
         return 1
-    step = past[-1] - past[-2]
+    step = inp.origin_step
+    if step is None:
+        if len(past) < 2:
+            raise ValueError("steps_ahead needs the origin step or two past origins")
+        step = past[-1] - past[-2]
     return max(1, round((inp.origin - past[-1]) / step))

@@ -41,7 +41,7 @@ models:
     use_covariates: true
     covariate_transform: {brent: log, pogo: log}
 
-  # Brent's 4-week move, and how expensive palm is against diesel (log POGO level).
+  # Brent's h-week move, and how expensive palm is against diesel (log POGO level).
   - type: driver_model
     name: m3_driver
     features: {brent: log_change, pogo: log_level}

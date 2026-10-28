@@ -401,6 +401,11 @@ def test_bps_steps_ahead_counts_origin_steps():
 
     assert steps_ahead(inp(5, 5)) == 1  # h <= step: previous origin resolved
     assert steps_ahead(inp(5, 6)) == 2  # h = 8 weeks, step 4: origins 0-4 resolved at 6
+    # with a single resolved origin the runner's grid step is needed (h = 13: 4 steps)
+    one = CombinationInput(
+        "a", dates[4], stack, np.zeros((1, 2, 99)), np.zeros(1), dates[:1], dates[1] - dates[0]
+    )
+    assert steps_ahead(one) == 4
 
 
 def test_bps_wider_for_more_steps_ahead():

@@ -47,13 +47,16 @@ Nothing is imputed with future information. Each step does one of the following:
 | Where | What is missing | What happens |
 |---|---|---|
 | Contract tables | null value, duplicate date, value released before its period | `write_clean` rejects the table |
-| FRED drivers | month with no first release inside the ALFRED archive | row dropped (`data/fred.py`) |
+| FRED drivers | observation with no first release inside the ALFRED archive, or a non-positive placeholder | row dropped (`data/fred.py`) |
+| `palm_oil_usd` | no BNM rate on a palm day | latest earlier rate within 7 days (holidays); otherwise the day is dropped, as are days before the first rate |
 | Weekly as-of alignment | no new release in a week (holiday, weekly batch, monthly series) | the latest released value is kept; `observation_date` records how stale it is |
 | Weekly as-of alignment | weeks before a series' first release | NaN |
 | Chronos-2 (M1, M2) | NaN in a driver's history | masked by Chronos-2's context mask, not filled |
 | M3 driver model | NaN predictor in a training week | that week is dropped |
 | M3 driver model | driver not yet released at the origin | enters at its training mean (standardized 0), i.e. no signal |
 | M4, M5 | outcome not yet known | the forecast is not in the training history |
+| M4, M5 | an agent has no forecast at an origin | that origin is left out of the combination |
+| Backtest | target price missing at an origin | that origin is skipped for that series |
 | Scoring | outcome not yet observed | origin forecast but `scored = False` |
 
 Known gaps: Brent has 9 missing weeks in 1994–2002 (before every backtest window); the IMF soybean oil series enters late before 2015-11 (backfilled in bulk); Iowa soybean oil changes report at 2022-02 (a 0.5% seam).
@@ -124,8 +127,8 @@ Drivers: list series ids under `drivers:` in the config (see `configs/chronos2_b
 
 Each run writes to `results/<run_name>/` (gitignored, regenerate by re-running):
 
-- `forecasts.parquet`: one row per series × model × origin, with 99 quantile columns, outcome and scores
-- `summary.csv`: mean scores per series × model
+- `forecasts.parquet`: one row per series × horizon × model × origin, with 99 quantile columns, outcome and scores
+- `summary.csv`: mean scores per series × horizon × model
 - `run_meta.json`: config, git commit, run time
 
 `tests/test_leakage.py` is the future-data invariance test: on synthetic data it replaces all target or driver data released after a cutoff and checks that earlier forecasts stay bit-identical (M0 and a driver-using test model; no GPU needed).

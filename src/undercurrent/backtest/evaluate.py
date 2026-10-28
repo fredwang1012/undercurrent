@@ -4,15 +4,19 @@ Reads ``results/<run>/forecasts.parquet`` (written by ``backtest.run``) and writ
 ``reports/<run>_evaluation.md``. Only aggregate scores leave ``results/``: no prices,
 quantiles or outcomes, so the report can be shared without republishing source data.
 
-What it reports, per series and horizon (and pooled over series):
+What it reports, per series and horizon:
 
 * mean CRPS, 80/90% coverage and the share of outcomes in the PIT's bottom and top deciles;
-* CRPS differences for model pairs (``baseline - candidate``, positive = candidate better),
-  with a moving-block bootstrap 95% CI over origins and the AR(1) effective sample size.
+* CRPS differences for model pairs (``baseline - candidate``, positive = candidate
+  better), also pooled over series (``all``), with a moving-block bootstrap 95% CI over
+  origins and the AR(1) effective sample size.
   An interval that holds 0 reads "no detectable difference at this power";
 * the same mean CRPS by regime (calm 2018-19, volatile 2020-22, recent 2023-) and on the
   origins after the Chronos-2 release (2025-10-20), where its pretraining cannot have seen
-  the outcomes.
+  the outcomes (2025-10-30 as an alternative cutoff).
+
+The primary verdict is M4 vs M2 at the 4-week horizon; every other pair and horizon is
+reported as secondary.
 
 Usage
 -----
@@ -41,7 +45,14 @@ REGIMES = {
 }
 #: Official Chronos-2 release; later origins are free of pretraining contamination.
 CHRONOS2_RELEASE = pd.Timestamp("2025-10-20")
+#: Alternative cutoff from the frozen design (weights commit date on Hugging Face).
+CHRONOS2_RELEASE_ALT = pd.Timestamp("2025-10-30")
+#: Bootstrap seed of the frozen design (configs/frozen_design.yaml on data/drivers).
+SEED = 20261016
+#: The horizon the primary comparison is decided on; other horizons are secondary.
+PRIMARY_HORIZON = 4
 NULL_VERDICT = "no detectable difference at this power"
+TOO_FEW = "too few origins to tell"
 
 #: Default comparisons as (baseline prefix, candidate prefix); the first is the primary one.
 DEFAULT_PAIRS = [
@@ -59,7 +70,7 @@ def block_bootstrap_ci(
     block: int = 4,
     n_boot: int = 5000,
     level: float = 0.95,
-    seed: int = 0,
+    seed: int = SEED,
 ) -> tuple[float, float]:
     """Moving-block bootstrap interval for the mean of a time-ordered series.
 
@@ -88,13 +99,21 @@ def effective_n(values: np.ndarray) -> float:
     n = len(values)
     if n < 3 or np.std(values) == 0:
         return float(n)
+    if np.std(values[:-1]) == 0 or np.std(values[1:]) == 0:  # lag correlation undefined
+        return float(n)
     rho = np.corrcoef(values[:-1], values[1:])[0, 1]
     rho = float(np.clip(rho, 0.0, 0.99))
     return n * (1 - rho) / (1 + rho)
 
 
-def verdict(lo: float, hi: float, candidate: str, baseline: str) -> str:
-    """Plain reading of a CI on ``baseline - candidate`` CRPS."""
+def verdict(lo: float, hi: float, candidate: str, baseline: str, n: int, block: int = 4) -> str:
+    """Plain reading of a CI on ``baseline - candidate`` CRPS.
+
+    With fewer than two blocks of origins every resample is (nearly) the whole series and
+    the interval collapses, so no verdict is given.
+    """
+    if n < 2 * block:
+        return TOO_FEW
     if lo > 0:
         return f"{candidate} better"
     if hi < 0:
@@ -117,17 +136,17 @@ def compare_pair(
     metric: str = "crps",
     block: int = 4,
     n_boot: int = 5000,
-    seed: int = 0,
+    seed: int = SEED,
 ) -> pd.DataFrame:
     """``baseline - candidate`` per series and horizon, plus ``all`` (mean over series).
 
     Only origins scored for both models are used; ``all`` uses origins scored for both
     models in every series, so its resampling keeps commodities of one date together.
     """
-    wide = _per_origin(scored, metric)
-    if baseline not in wide or candidate not in wide:
-        raise KeyError(f"{baseline!r} or {candidate!r} not in the run")
-    wide = wide[[baseline, candidate]].dropna()
+    missing = {baseline, candidate} - set(scored["model"])
+    if missing:
+        raise KeyError(f"{sorted(missing)} not in the run")
+    wide = _per_origin(scored, metric).reindex(columns=[baseline, candidate]).dropna()
     groups = []
     for (series_id, horizon), g in wide.groupby(level=["series_id", "horizon"]):
         groups.append((series_id, horizon, g.droplevel(["series_id", "horizon"])))
@@ -157,10 +176,27 @@ def compare_pair(
                 "relative": diff.mean() / g[baseline].mean(),
                 "ci_low": lo,
                 "ci_high": hi,
-                "verdict": verdict(lo, hi, candidate, baseline),
+                "verdict": verdict(lo, hi, candidate, baseline, len(diff), block),
             }
         )
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=COMPARE_COLUMNS)
+
+
+COMPARE_COLUMNS = [
+    "series_id",
+    "horizon",
+    "baseline",
+    "candidate",
+    "n",
+    "n_eff",
+    "baseline_mean",
+    "candidate_mean",
+    "diff",
+    "relative",
+    "ci_low",
+    "ci_high",
+    "verdict",
+]
 
 
 def score_table(scored: pd.DataFrame) -> pd.DataFrame:
@@ -185,6 +221,7 @@ def regime_table(scored: pd.DataFrame) -> pd.DataFrame:
     windows = {
         **{name: (pd.Timestamp(a), pd.Timestamp(b)) for name, (a, b) in REGIMES.items()},
         "post Chronos-2 release": (CHRONOS2_RELEASE, pd.Timestamp("2100-01-01")),
+        "post 2025-10-30 (alt. cutoff)": (CHRONOS2_RELEASE_ALT, pd.Timestamp("2100-01-01")),
     }
     frames = []
     for name, (start, end) in windows.items():
@@ -257,31 +294,48 @@ def build_report(
         "",
         "`diff` = baseline CRPS - candidate CRPS (positive = candidate better); `relative` = "
         "diff / baseline. 95% CI from a moving-block bootstrap (block 4 origins, "
-        f"{n_boot} resamples); `n_eff` is the AR(1) effective sample size of the differences. "
-        "`all` averages the series at each origin.",
+        f"{n_boot} resamples, seed {SEED}); `n_eff` is the AR(1) effective sample size of "
+        "the differences. `all` averages the series at each origin. Fewer than 8 origins: "
+        f"'{TOO_FEW}'.",
         "",
     ]
-    if resolved:
-        primary_base, primary_cand = DEFAULT_PAIRS[0]
-        for baseline, candidate in resolved:
-            table = compare_pair(scored, baseline, candidate, n_boot=n_boot)
-            primary = baseline.startswith(primary_base) and candidate.startswith(primary_cand)
-            title = f"### {candidate} vs {baseline}" + (" (primary)" if primary else "")
-            cols = ["series_id", "horizon", "n", "n_eff", "diff", "relative"]
-            lines += [
-                title,
-                "",
-                markdown_table(table[[*cols, "ci_low", "ci_high", "verdict"]]),
-                "",
-            ]
-    else:
+    cols = ["series_id", "horizon", "n", "n_eff", "diff", "relative", "ci_low", "ci_high"]
+    primary_base, primary_cand = DEFAULT_PAIRS[0]
+    tables = {pair: compare_pair(scored, *pair, n_boot=n_boot) for pair in resolved}
+    for (baseline, candidate), table in tables.items():
+        if not (baseline.startswith(primary_base) and candidate.startswith(primary_cand)):
+            continue
+        main_rows = table[table["horizon"] == PRIMARY_HORIZON]
+        lines += [
+            f"### Primary: {candidate} vs {baseline}, h = {PRIMARY_HORIZON} weeks",
+            "",
+            markdown_table(main_rows[[*cols, "verdict"]])
+            if len(main_rows)
+            else f"No origins at h = {PRIMARY_HORIZON} scored for both models.",
+            "",
+        ]
+    lines += [
+        "### All pairs and horizons (secondary)",
+        "",
+    ]
+    if not tables:
         lines += ["No model pairs to compare.", ""]
+    for (baseline, candidate), table in tables.items():
+        lines += [
+            f"#### {candidate} vs {baseline}",
+            "",
+            markdown_table(table[[*cols, "verdict"]])
+            if len(table)
+            else "No origins scored for both models.",
+            "",
+        ]
     lines += [
         "## By regime",
         "",
-        "Mean CRPS by window. The post-release window is the only one where Chronos-2's "
-        "pretraining cannot have seen the outcomes; it is small, so read it as a check, "
-        "not a verdict.",
+        "Mean CRPS by window, with origins assigned by their date (at long horizons an "
+        "origin near a boundary resolves in the next window). The post-release windows are "
+        "the only ones where Chronos-2's pretraining cannot have seen the outcomes; they are "
+        "small, so read them as a check, not a verdict.",
         "",
         markdown_table(regime_table(scored)),
         "",

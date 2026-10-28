@@ -1,7 +1,9 @@
 """Build ``palm_oil_usd``: the MPOB palm price converted to USD per tonne (no download).
 
 Each MPOB price day is divided by the BNM USD/MYR middle rate of the same day, or of the
-latest earlier day with a rate (BNM holidays):
+latest earlier day with a rate within ``MAX_FX_GAP`` (BNM holidays). Days with no rate that
+recent are dropped, so a rate snapshot that ends before the palm snapshot cannot silently
+convert later prices at a stale rate:
 
     palm_usd = palm_myr_per_t / usdmyr
 
@@ -31,6 +33,9 @@ from undercurrent.paths import DATA_DIR
 SERIES_ID = "palm_oil_usd"
 INPUTS = ("palm_oil", "usdmyr_bnm")
 OUT_PATH = DATA_DIR / "clean" / f"{SERIES_ID}.parquet"
+#: Longest gap between a palm day and its rate: covers the longest Malaysian public holiday
+#: runs (Hari Raya, Chinese New Year), not a missing data pull.
+MAX_FX_GAP = pd.Timedelta(days=7)
 
 
 def build_palm_oil_usd(palm: pd.DataFrame, usdmyr: pd.DataFrame) -> pd.DataFrame:
@@ -44,7 +49,12 @@ def build_palm_oil_usd(palm: pd.DataFrame, usdmyr: pd.DataFrame) -> pd.DataFrame
         .sort_values("fx_date")
     )
     merged = pd.merge_asof(
-        left, right, left_on="observation_date", right_on="fx_date", direction="backward"
+        left,
+        right,
+        left_on="observation_date",
+        right_on="fx_date",
+        direction="backward",
+        tolerance=MAX_FX_GAP,
     ).dropna(subset=["fx"])
     out = pd.DataFrame(
         {

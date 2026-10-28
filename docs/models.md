@@ -4,11 +4,11 @@ Path B of the study: a separate driver model (M3) combined with Chronos-2 (M1) b
 
 | Model | Config `type` | Code | What it is |
 |---|---|---|---|
-| M3 | `driver_model` | `models/driver_model.py` | Hierarchical Bayesian regression of the 4-week return on lagged driver moves |
+| M3 | `driver_model` | `models/driver_model.py` | Hierarchical Bayesian regression of the h-week return on lagged driver moves |
 | M4 | `bps` | `models/bps.py` | Dynamic BPS of two or more agents (McAlinn and West, 2019) |
 | M5 | `linear_pool` | `models/combination.py` | Mixture of the agents' CDFs, weights chosen by past CRPS |
 
-All three return the same 99 quantiles of `log P[t+4] - log P[t]` as M0–M2, so the scores (CRPS, PIT, 80/90% coverage) are comparable.
+All three return the same 99 quantiles of `log P[t+h] - log P[t]` as M0–M2, so the scores (CRPS, PIT, 80/90% coverage) are comparable.
 
 ## Run
 
@@ -22,7 +22,7 @@ python -m undercurrent.backtest.evaluate --run poc_bps                  # report
 
 `poc_bps.yaml` uses `palm_oil_usd` (build it first: `python -m undercurrent.data.palm_oil_usd.prepare_palm_oil_usd`, after `palm_oil` and `usdmyr_bnm`).
 
-The evaluation report lists, per series and horizon (and averaged over series): CRPS, coverage, PIT tail shares; CRPS differences for M4 vs M2 (primary), M4 vs M1, M4 vs M5, M2 vs M1, M1 vs M0 and M3 vs M0 with moving-block bootstrap 95% CIs and AR(1) effective sample sizes; and CRPS by regime (calm 2018–19, volatile 2020–22, recent 2023–) and after the Chronos-2 release. It holds aggregate scores only, never prices, so it can be committed.
+The evaluation report lists, per series and horizon: CRPS, coverage, PIT tail shares; the primary verdict (M4 vs M2 at h = 4) in its own table; CRPS differences (per series and averaged over series) for M4 vs M2 at every horizon, M4 vs M1, M4 vs M5, M2 vs M1, M1 vs M0 and M3 vs M0 with moving-block bootstrap 95% CIs and AR(1) effective sample sizes; and CRPS by regime (calm 2018–19, volatile 2020–22, recent 2023–; origins assigned by date) and after the Chronos-2 release (2025-10-20, and 2025-10-30 as an alternative cutoff). Bootstrap seed 20261016 as in the frozen design; fewer than 8 origins give no verdict. It holds aggregate scores only, never prices, so it can be committed.
 
 Combinations are listed after their agents in `models:` and name them with `agents:`. The runner runs the ordinary models first, then each combination on their forecast table (`run_combination` in `backtest/runner.py`). Rough CPU cost beyond Chronos-2: M3 about 10 s per target, M4 about 50 s per target, M5 a few seconds.
 
@@ -32,7 +32,7 @@ At origin t a combiner gets the agents' forecasts at t, and for every earlier or
 
 M4 also needs evenly spaced origins with no gaps (the runner checks): its DLM counts time in origin steps. It forecasts k steps ahead of the last resolved origin: k = 1 when the horizon is at most the origin step, `ceil(h / step)` when it is longer. For h > step consecutive outcomes overlap and the synthesis treats them as independent, an approximation that makes it somewhat overconfident about its own weights at long horizons.
 
-The 26 warm-up origins are therefore the combinations' first training set: at the first scored origin M4 and M5 learn from 26 resolved forecasts. Below `min_history` resolved origins (default 8) both use an equal-weight linear pool.
+The 26 warm-up origins are therefore the combinations' first training set: at the first scored origin M4 and M5 learn from 26 resolved forecasts for h ≤ 4 (25 at h = 8, 23 at h = 13). Below `min_history` resolved origins (default 8) both use an equal-weight linear pool.
 
 `tests/test_combination.py` checks this with the future-data invariance test: replacing every price released after a cutoff (which changes later outcomes and later agent forecasts) leaves every M3, M4 and M5 forecast at or before the cutoff bit-identical.
 
@@ -45,10 +45,10 @@ y_is = alpha_i + x_is' beta_i + e_is,          e_is ~ N(0, sigma_i^2)
 beta_i ~ N(mu, diag(tau^2)),  mu ~ N(0, 0.5^2 I),  tau_k^2 ~ InvGamma(2, 0.02),  sigma_i^2 ~ InvGamma(2, 1)
 ```
 
-- **Predictors** (`features`): `log_change` = `log D[s] - log D[s-4]`, `change`, `level`, or `log_level`, per driver. `own_lag: true` adds the target's own past 4-week return (off by default, so M3 is a pure driver model).
+- **Predictors** (`features`): `log_change` = `log D[s] - log D[s-h]` (the driver's move over the same h weeks as the forecast), `change`, `level`, or `log_level`, per driver. `own_lag: true` adds the target's own past h-week return (off by default, so M3 is a pure driver model).
 - **Training rows** at origin t: weeks s with s + h ≤ t, every `min(h, 4)` weeks back from the latest resolved week. For h ≤ 4 the outcomes do not overlap, so the posterior is not overconfident; at longer horizons they overlap, a trade for enough rows. Rows with a missing driver are dropped; a driver not yet released at the origin enters at its training mean.
 - **Standardization** of predictors and outcome uses the training rows only; priors are on that standardized scale.
-- **Hierarchy.** All targets at an origin are fit together, each with its own coefficients pulled toward a shared mean `mu`. A driver that moves both oils lends strength across them; weak drivers shrink toward zero. With one target it is a Bayesian regression with a learned shrinkage prior. This needs every target to have the same drivers, and a target with fewer than `min_train` rows stops that origin for every target.
+- **Hierarchy.** All targets at an origin are fit together, each with its own coefficients pulled toward a shared mean `mu`. A driver that moves both oils lends strength across them; weak drivers shrink toward zero. With one target it is a Bayesian regression with a learned shrinkage prior. This needs every target to have the same drivers, and a target with fewer than `min_train` training rows at any origin stops the run with an error (start the origins later or lower `min_train`).
 - **Fit.** Gibbs sampling, 1,500 sweeps (500 burn-in), 4 predictive draws per kept sweep. Seeded by the origin date.
 
 ## M4: dynamic BPS

@@ -44,6 +44,8 @@ class CombinationInput:
         Realized log returns for ``past``, shape ``(n_past,)``.
     past_origins : pd.DatetimeIndex
         Origins of ``past``.
+    origin_step : pd.Timedelta, optional
+        Spacing of the origin grid, when it is even (set by the runner).
     """
 
     series_id: str
@@ -52,6 +54,7 @@ class CombinationInput:
     past: np.ndarray
     past_outcomes: np.ndarray
     past_origins: pd.DatetimeIndex
+    origin_step: pd.Timedelta | None = None
 
     def __post_init__(self) -> None:
         if len(self.past_origins) and self.past_origins.max() >= self.origin:

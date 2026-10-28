@@ -225,3 +225,12 @@ def test_palm_usd_drops_days_before_the_first_rate():
     fx = _table("usdmyr_bnm", ["2024-01-02"], [4.1])
     out = build_palm_oil_usd(palm, fx)
     assert list(out["observation_date"]) == [pd.Timestamp("2024-01-02")]
+
+
+def test_palm_usd_never_uses_a_stale_rate():
+    palm = _table("palm_oil", pd.bdate_range("2024-05-27", "2024-06-28"), 4000.0)
+    fx = _table("usdmyr_bnm", pd.bdate_range("2024-05-27", "2024-05-31"), 4.7)  # pull ends early
+    out = build_palm_oil_usd(palm, fx)
+    gap = out["observation_date"] - pd.Timestamp("2024-05-31")
+    assert (gap <= pd.Timedelta(days=7)).all()
+    assert out["observation_date"].max() == pd.Timestamp("2024-06-07")

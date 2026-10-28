@@ -203,6 +203,8 @@ def run_combination(
                 raise ValueError(
                     f"{combiner.name} needs {series_id} origins evenly spaced with no gaps"
                 )
+        gaps = np.unique(np.diff(dates.to_numpy()))
+        step = pd.Timedelta(gaps[0]) if len(gaps) == 1 else None
         stack = np.stack([a.loc[dates].to_numpy() for a in per_agent], axis=1)
         realized = outcomes(prices, dates, horizon)
 
@@ -216,6 +218,7 @@ def run_combination(
                 past=stack[past],
                 past_outcomes=realized[past],
                 past_origins=dates[past],
+                origin_step=step,
             )
             q[i] = combiner.combine(inp, quantile_levels)
         if (np.diff(q, axis=1) < -1e-12).any():

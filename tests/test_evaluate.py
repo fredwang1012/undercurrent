@@ -91,7 +91,11 @@ def test_default_pairs_put_the_primary_first():
 
 def test_regimes_and_post_release_window():
     table = evaluate.regime_table(_scored())
-    assert set(table["window"]) == {*evaluate.REGIMES, "post Chronos-2 release"}
+    assert set(table["window"]) == {
+        *evaluate.REGIMES,
+        "post Chronos-2 release",
+        "post 2025-10-30 (alt. cutoff)",
+    }
     post = table[table["window"] == "post Chronos-2 release"]
     assert post["n"].between(1, 13).all()  # 2025-10-20 to 2026-08-28, every 4 weeks
 
@@ -106,8 +110,10 @@ def test_report_has_no_prices_and_writes(tmp_path, monkeypatch):
     monkeypatch.setattr(evaluate, "RESULTS_DIR", tmp_path / "results")
     out = evaluate.main(["--run", "demo", "--n-boot", "200", "--out", str(tmp_path / "r.md")])
     text = out.read_text(encoding="utf-8")
-    assert "### m4_bps vs m2_chronos2 (primary)" in text and "## By regime" in text
-    assert "m1_chronos2 (primary)" not in text
+    assert "### Primary: m4_bps vs m2_chronos2, h = 4 weeks" in text
+    assert "## By regime" in text
+    primary = text.split("### Primary")[1].split("### All pairs")[0]
+    assert "| 8 |" not in primary  # only the primary horizon in the primary table
     assert "123.456" not in text and "98.765" not in text
 
 
@@ -115,4 +121,20 @@ def test_no_primary_label_without_m2():
     scored = _scored()
     scored = scored[scored["model"] != "m2_chronos2"]
     text = evaluate.build_report(scored, "demo", n_boot=100)
-    assert "(primary)" not in text
+    assert "Primary" not in text
+
+
+def test_too_few_origins_gives_no_verdict():
+    assert evaluate.verdict(0.0015, 0.0015, "c", "b", n=3) == evaluate.TOO_FEW
+    assert evaluate.verdict(0.001, 0.002, "c", "b", n=50) == "c better"
+
+
+def test_effective_n_never_nan():
+    assert evaluate.effective_n(np.array([0, 0, 0, 0, 0.01])) == 5
+
+
+def test_report_survives_a_pair_without_shared_origins():
+    scored = _scored()
+    scored.loc[scored["model"] == "m4_bps", "scored"] = False
+    text = evaluate.build_report(scored, "demo", pairs=["m2_chronos2:m4_bps"], n_boot=100)
+    assert "No origins" in text
