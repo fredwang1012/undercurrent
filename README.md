@@ -91,10 +91,9 @@ The palm screening used 114 scored origins (2018–2026) with MYR prices; shuffl
 pip install -r requirements.txt -r requirements-dev.txt && pip install -e .
 cp .env.example .env    # add FRED_API_KEY
 
-for s in palm_oil brent usdmyr_bnm; do
+for s in palm_oil brent usdmyr_bnm soybean_oil; do
   python -m undercurrent.data.$s.fetch_$s && python -m undercurrent.data.$s.prepare_$s
 done
-python -m undercurrent.data.soybean_oil.prepare_soybean_oil      # needs data/raw/soybean_oil/soybean_oil.csv
 python -m undercurrent.data.palm_oil_usd.prepare_palm_oil_usd
 
 OMP_NUM_THREADS=2 python -m undercurrent.backtest.run --config configs/poc_bps.yaml
