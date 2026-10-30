@@ -34,9 +34,9 @@ Run of 2026-10-28: 115 scored origins (Dec 2017 to Sep 2026), every 4 weeks, hor
 | M4 BPS of M1 + M3 (Path B) | 0.0468 | 0.91 | 0.0445 | **0.87** |
 | M5 linear pool of M1 + M3 | 0.0452 | 0.87 | **0.0441** | 0.82 |
 
-1. **Path B does not beat Path A.** Palm: M2 is 5.1% better than M4 (95% block-bootstrap CI excludes 0). Soybean and both oils pooled: no detectable difference.
-2. **BPS fixes Chronos-2's overconfidence.** Chronos-2's 90% intervals cover 80–84% of outcomes; M4's cover 87–91%. The wider intervals cost CRPS on palm, where M4 also loses to M1 and M5.
-3. **Brent adds nothing detectable**, as a covariate (M2 vs M1) or in the driver model (M3 never beats the random walk).
+1. **No informative driver yet, so Path A vs Path B is not decided.** Brent adds nothing detectable by either route: as a covariate (M2 vs M1) or in the driver model (M3 never beats the random walk). With a driver that carries no signal, neither path can add value, so the comparison says little about which path is better. That test needs a driver that helps (Task 2).
+2. **Head to head with Brent:** palm, M2 is 5.1% better than M4 (95% block-bootstrap CI excludes 0); soybean and both oils pooled, no detectable difference.
+3. **BPS fixes Chronos-2's overconfidence.** Chronos-2's 90% intervals cover 80–84% of outcomes; M4's cover 87–91%. This comes from recalibrating Chronos-2, not from Brent. The wider intervals cost CRPS on palm, where M4 also loses to M1 and M5.
 4. **Chronos-2 beats the random walk only on palm at 4 weeks** (3.3%). Nothing differs at 1, 8 or 13 weeks except M3 losing to M0 on palm at 8 weeks.
 5. Earlier work agrees: the Oct 15 baselines ([`reports/2026-10-15_baselines.md`](reports/2026-10-15_baselines.md)) and the driver screening (POGO, Niño 3.4, rainfall, freight PPI, soybean oil prices, palm exports; [`docs/drivers.md`](docs/drivers.md)) found no driver that helps.
 
@@ -49,6 +49,7 @@ Run of 2026-10-28: 115 scored origins (Dec 2017 to Sep 2026), every 4 weeks, hor
 | Freight data | weekly indices are licensed | Using the US deep-sea freight PPI (monthly) as a weak free proxy. Ask if H3L has access. |
 | MPOB and CARD terms of use | not confirmed | Data stays in this private repo. Fallback for palm: CME palm oil futures. |
 | Weather data | mentioned at the Oct 16 meeting | We use NASA POWER palm-belt rainfall. Check whether H3L is sending a dataset. |
+| No informative driver | Brent and the palm drivers screened so far show no signal | Task 2 driver screening (partner's list, Granger causality, cross-correlation) comes before the Path A vs B test. |
 | Small sample | 115 origins, effective n about 30 at 13 weeks | Long-horizon differences are not detectable at this power. |
 
 ## How it works
