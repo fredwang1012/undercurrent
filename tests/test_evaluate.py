@@ -138,3 +138,76 @@ def test_report_survives_a_pair_without_shared_origins():
     scored.loc[scored["model"] == "m4_bps", "scored"] = False
     text = evaluate.build_report(scored, "demo", pairs=["m2_chronos2:m4_bps"], n_boot=100)
     assert "No origins" in text
+
+
+def test_score_table_has_a_ci_for_every_metric():
+    table = evaluate.score_table(_scored(), n_boot=300)
+    for metric in evaluate.SCORE_METRICS:
+        lo, mid, hi = table[f"{metric}_lo"], table[metric], table[f"{metric}_hi"]
+        assert ((lo <= mid + 1e-12) & (mid <= hi + 1e-12)).all()
+    assert "all" in set(table["series_id"])  # pooled over series, resampled together
+    pooled = table[(table["series_id"] == "all") & (table["model"] == "m4_bps")]
+    assert (pooled["n"] == _scored()["origin"].nunique()).all()
+
+
+def test_mean_ci_needs_two_blocks():
+    mean, lo, hi = evaluate.mean_ci(np.array([0.1, 0.2, 0.3]))
+    assert mean == pytest.approx(0.2) and np.isnan(lo) and np.isnan(hi)
+    assert "too few origins" in evaluate.ci_text(mean, lo, hi)
+
+
+def test_relative_ci_matches_absolute_ci():
+    table = evaluate.compare_pair(_scored(), "m2_chronos2", "m4_bps", n_boot=300)
+    assert np.allclose(table["rel_low"], table["ci_low"] / table["baseline_mean"])
+    assert np.allclose(table["rel_high"], table["ci_high"] / table["baseline_mean"])
+
+
+def test_coverage_comparison_sign_and_verdict():
+    scored = _scored()
+    is_m4, is_m1 = scored["model"] == "m4_bps", scored["model"] == "m1_chronos2"
+    scored.loc[is_m4, "cover90"] = True
+    scored.loc[is_m1, "cover90"] = np.arange(is_m1.sum()) % 2 == 0  # covers half the time
+    table = evaluate.compare_coverage(scored, "m1_chronos2", "m4_bps", 0.9, n_boot=300)
+    assert (table["diff"] > 0.4).all()
+    assert (table["ci_low"] > 0).all()
+    assert (table["verdict"] == "m4_bps covers more").all()
+
+
+def test_regime_table_has_cis():
+    table = evaluate.regime_table(_scored(), n_boot=200)
+    big = table[table["n"] >= 8]
+    assert ((big["crps_lo"] <= big["crps"]) & (big["crps"] <= big["crps_hi"])).all()
+
+
+def test_report_shows_intervals_everywhere():
+    text = evaluate.build_report(_scored(), "demo", n_boot=200)
+    for section in [
+        "## Headline: h = 4 weeks",
+        "## Scores",
+        "## CRPS comparisons",
+        "## Calibration comparisons",
+        "## By regime",
+    ]:
+        assert section in text
+    headline = text.split("## Headline")[1].split("## Scores")[0]
+    assert headline.count("[") >= 12  # 3 models x (2 series + all) x 2 metrics, minus none
+
+
+def test_readme_block_is_replaced_and_rest_kept(tmp_path):
+    readme = tmp_path / "README.md"
+    start, end = evaluate.README_START, evaluate.README_END
+    readme.write_text(f"intro\n{start}\nold table\n{end}\noutro\n", encoding="utf-8")
+    evaluate.update_readme(readme, _scored(), "demo", n_boot=200)
+    text = readme.read_text(encoding="utf-8")
+    assert text.startswith("intro\n") and text.endswith("outro\n")
+    assert "old table" not in text and "M4 BPS" in text and "[" in text
+    assert "all CRPS" not in text  # README table lists the commodities only
+    evaluate.update_readme(readme, _scored(), "demo", n_boot=200)  # idempotent
+    assert readme.read_text(encoding="utf-8").count(start) == 1
+
+
+def test_readme_without_markers_is_refused(tmp_path):
+    readme = tmp_path / "README.md"
+    readme.write_text("no markers\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="needs exactly one"):
+        evaluate.update_readme(readme, _scored(), "demo", n_boot=200)
