@@ -57,9 +57,9 @@ def score(forecasts: pd.DataFrame, levels: np.ndarray) -> pd.DataFrame:
 
 
 def summarize(scored: pd.DataFrame) -> pd.DataFrame:
-    """Mean scores per model and series over the scored (post-warm-up) origins."""
+    """Mean scores per series, horizon and model over the scored (post-warm-up) origins."""
     kept = scored[scored["scored"]]
-    summary = kept.groupby(["series_id", "model"]).agg(
+    summary = kept.groupby(["series_id", "horizon", "model"]).agg(
         n_origins=("crps", "size"),
         crps=("crps", "mean"),
         cover80=("cover80", "mean"),
