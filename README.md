@@ -51,14 +51,14 @@ Targets: palm oil (main focus) and soybean oil. Every driver enters at its relea
 | Brent + POGO | energy | both together | palm | +1.3%; CI includes 0 |
 | Niño 3.4 | weather | NOAA sea-surface temperature anomaly | palm | +0.6%; CI includes 0 |
 | Niño 3.4 lagged 26 / 52 weeks | weather | El Niño hits palm yields months later | palm | +0.9%; CI includes 0 |
-| Palm-belt rainfall | weather | NASA POWER, mean of 5 Malaysian / Indonesian points | palm | +2.0%; CI just includes 0 (closest to a signal) |
+| Palm-belt rainfall | weather | NASA POWER, mean of 5 Malaysian / Indonesian points | palm | +2.0%; CI just includes 0 |
 | Freight PPI | freight | US deep-sea freight producer price index, monthly | palm | 0.0%; CI includes 0 |
 | Soybean oil price (IMF, monthly) | substitute | FRED `PSOILUSDM` | palm | +0.2%; CI includes 0 |
 | Soybean oil price (Iowa, weekly) | substitute | USDA, from 2018-11 only | palm | +0.3%; CI includes 0 |
 | All of the above | | together | palm | +1.5%; CI includes 0 |
 | Palm oil exports | demand | MPOB monthly export tonnes | palm and soybean | smoke test only (7 origins), not scored |
 
-The palm screening used 114 scored origins (2018–2026) with MYR prices; shuffled and shifted versions of POGO (negative controls) scored the same as the real one, as expected. Full tables are on the `data/drivers` branch (`reports/drivers_results.md`).
+With about ten drivers tested, one landing near the edge of its interval is what chance alone would produce, so rainfall is a hypothesis to retest in Task 2 (on new data, chosen before looking at results), not evidence. The palm screening used 114 scored origins (2018–2026) with MYR prices; shuffled and shifted versions of POGO (negative controls) scored the same as the real one, as expected. Full tables are on the `data/drivers` branch (`reports/drivers_results.md`).
 
 **Not tested yet:** exchange rates as a driver. USD/MYR was in the original plan but was dropped after the first scored run (Oct 17) and is only used to convert palm prices to USD. FX is one of the three driver groups H3L named, so it is the first gap to close.
 
