@@ -95,6 +95,7 @@ def run_backtest(
     q_all = model.predict(inputs, horizon, quantile_levels)
     if q_all.shape != (len(inputs), len(quantile_levels)):
         raise ValueError(f"{model.name} returned shape {q_all.shape}")
+    _check_finite(q_all, model.name, inputs)
     if (np.diff(q_all, axis=1) < -1e-12).any():
         raise ValueError(f"{model.name} returned crossing quantiles")
 
@@ -117,6 +118,17 @@ def run_backtest(
             )
         )
     return pd.concat(frames, ignore_index=True)
+
+
+def _check_finite(q: np.ndarray, model_name: str, inputs: list) -> None:
+    """Reject NaN or infinite quantiles, which would pass the crossing check and skew scores."""
+    bad = np.flatnonzero(~np.isfinite(q).all(axis=1))
+    if bad.size:
+        first = inputs[bad[0]]
+        raise ValueError(
+            f"{model_name} returned non-finite quantiles for {first.series_id} "
+            f"at origin {first.origin.date()}"
+        )
 
 
 def _forecast_frame(
@@ -221,6 +233,12 @@ def run_combination(
                 origin_step=step,
             )
             q[i] = combiner.combine(inp, quantile_levels)
+        bad = np.flatnonzero(~np.isfinite(q).all(axis=1))
+        if bad.size:
+            raise ValueError(
+                f"{combiner.name} returned non-finite quantiles for {series_id} "
+                f"at origin {dates[bad[0]].date()}"
+            )
         if (np.diff(q, axis=1) < -1e-12).any():
             raise ValueError(f"{combiner.name} returned crossing quantiles")
         frames.append(

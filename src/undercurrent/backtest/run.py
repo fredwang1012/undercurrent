@@ -94,7 +94,7 @@ def run(config: dict[str, Any]) -> pd.DataFrame:
                 )
             continue
         wanted = model_spec.get("drivers")
-        model = build_model({k: v for k, v in model_spec.items() if k != "drivers"})
+        model = build_model(model_spec)
         drivers = select_drivers(covariates, wanted, config.get("drivers") or [])
         print(f"  running {model.name} ...")
         for horizon in horizons:

@@ -8,8 +8,10 @@ Release date: MPOB publishes no vintage archive.  A month is treated as public
 on the 15th of the next month, or the next weekday when the 15th is a weekend.
 That is later than the one observed release (September 2026 was reported on
 12–13 October, while this rule dates it 15 October), so the lag hides data
-rather than leaking it.  Weekly alignment is left to ``load_weekly``: the
-Friday value is the latest month released on or before that Friday.
+rather than leaking it.  The export figures are today's values (no vintage archive),
+so earlier months may have been revised since first publication: the release date fixes
+timing but not level, the same caveat as nino34 and rain_palm.  Weekly alignment is left to
+``load_weekly``: the Friday value is the latest month released on or before that Friday.
 
 Usage
 -----

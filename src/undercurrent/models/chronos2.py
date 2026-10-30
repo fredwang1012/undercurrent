@@ -104,7 +104,14 @@ class Chronos2(Forecaster):
         for column in inp.covariates.columns:
             values = inp.covariates[column].to_numpy(dtype=np.float64, copy=True)
             if self._transform_for(column) == "log":
-                values = np.log(values)
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    values = np.log(values)
+            if np.isinf(values).any():
+                raise ValueError(
+                    f"{self.name}: driver {column!r} has infinite values after the "
+                    f"{self._transform_for(column)!r} transform at {inp.series_id} "
+                    f"origin {inp.origin.date()} (log of 0?)"
+                )
             past[column] = values[-len(target) :]
         return {"target": target, "past_covariates": past}
 

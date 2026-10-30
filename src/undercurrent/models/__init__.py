@@ -17,6 +17,12 @@ def build_model(spec: dict[str, Any]) -> Forecaster | Combiner:
     """Instantiate a model from its experiment-config entry (``type`` plus kwargs)."""
     spec = dict(spec)
     kind = spec.pop("type")
+    drivers = spec.pop("drivers", None)
+    if drivers and not (kind == "chronos2" and spec.get("use_covariates")):
+        raise ValueError(
+            f"model {spec.get('name', kind)!r} lists drivers {drivers} but does not use "
+            "them (set use_covariates: true on a chronos2 model)"
+        )
     if kind == "random_walk":
         from undercurrent.models.random_walk import RandomWalk
 
