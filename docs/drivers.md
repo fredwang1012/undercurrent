@@ -4,7 +4,7 @@ Candidate drivers for the palm oil forecast, each a series in the data contract 
 
 | Series | What | Source | Frequency | Release date |
 |---|---|---|---|---|
-| `brent` | Brent crude, USD/bbl | FRED `DCOILBRENTEU` | daily | ALFRED first release (see `docs/Brent oil.md`) |
+| `brent` | Brent crude, USD/bbl | FRED `DCOILBRENTEU` | daily | ALFRED first release (see `docs/brent.md`) |
 | `pogo` | palm vs diesel price ratio (both USD/t); the model takes its log | derived from `palm_oil`, `usdmyr_bnm`, `ulsd_nyh_fred` | weekly | the Friday it is built for |
 | `usdmyr_bnm` | USD/MYR, only to convert palm to USD inside `pogo` | Bank Negara Malaysia via data.gov.my (CC BY 4.0) | daily | observation + 1 day |
 | `ulsd_nyh_fred` | NY Harbor ULSD diesel, USD/gal, the other half of `pogo` | FRED `DDFUELNYH` (EIA) | daily | ALFRED first release |
@@ -14,6 +14,7 @@ Candidate drivers for the palm oil forecast, each a series in the data contract 
 | `freight_ppi` | US deep sea freight producer price index | FRED `PCU483111483111` (BLS) | monthly | ALFRED first release |
 | `soyoil_imf` | global soybean oil price, USD/t | FRED `PSOILUSDM` (IMF) | monthly | ALFRED first release |
 | `soyoil_iowa` | Iowa crude soybean oil, cents/lb, from 2018-11 | USDA AMS `NW_GR116`, then `AMS_3511` | weekly | report release date |
+| `palm_oil_exports` | Malaysian palm oil export volume, tonnes; the model takes its log | MPOB monthly export table | monthly | 15th of the next month, or the next weekday (conservative; no archive) |
 
 ## Run
 
