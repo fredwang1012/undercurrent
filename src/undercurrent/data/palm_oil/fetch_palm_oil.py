@@ -40,18 +40,14 @@ Usage
 
 from __future__ import annotations
 
-import argparse
 import calendar
-import json
 import re
-from datetime import date, datetime, timezone
-from pathlib import Path
 
 import pandas as pd
 import requests
-from bs4 import BeautifulSoup
 
-from undercurrent.paths import DATA_DIR, REPO_ROOT
+from undercurrent.data.mpob import run_cli, table_rows
+from undercurrent.paths import DATA_DIR
 
 DEFAULT_CACHE_DIR = DATA_DIR / "raw" / "palm_oil"
 CACHE_FILENAME = "mpob_cpo_daily.parquet"
@@ -102,19 +98,6 @@ def fetch_year_html(year: int, session: requests.Session) -> str:
     return response.text
 
 
-def _table_rows(html: str) -> list[list[str]]:
-    """Return every table row in the document as a list of cell strings."""
-    soup = BeautifulSoup(html, "html.parser")
-    rows: list[list[str]] = []
-    for row in soup.find_all("tr"):
-        cells = [
-            re.sub(r"\s+", " ", cell.get_text()).strip() for cell in row.find_all(["td", "th"])
-        ]
-        if cells:
-            rows.append(cells)
-    return rows
-
-
 def parse_year(html: str, year: int) -> pd.DataFrame:
     """Flatten one year's day-by-month grid into tidy ``(date, myr)`` rows.
 
@@ -134,7 +117,7 @@ def parse_year(html: str, year: int) -> pd.DataFrame:
         Columns ``date`` (datetime64) and ``myr`` (float), sorted ascending.
         Empty when the page carries no data.
     """
-    rows = _table_rows(html)
+    rows = table_rows(html)
     header_index = next(
         (
             i
@@ -182,41 +165,6 @@ def _parse_price(cell: str) -> float | None:
     return float(text.replace(",", ""))
 
 
-def fetch_all(start_year: int, end_year: int) -> pd.DataFrame:
-    """Fetch and parse every year in the range, reporting progress per year.
-
-    Parameters
-    ----------
-    start_year : int
-        First year to request.
-    end_year : int
-        Last year to request, inclusive.
-
-    Returns
-    -------
-    pd.DataFrame
-        Deduplicated ``(date, myr)`` frame across all years.
-    """
-    frames: list[pd.DataFrame] = []
-    with requests.Session() as session:
-        for year in range(start_year, end_year + 1):
-            try:
-                frame = parse_year(fetch_year_html(year, session), year)
-            except requests.RequestException as exc:
-                print(f"  {year}: request failed ({type(exc).__name__}) — skipped")
-                continue
-            if frame.empty:
-                print(f"  {year}: no data returned — skipped")
-                continue
-            low, high = frame.myr.min(), frame.myr.max()
-            print(f"  {year}: {len(frame):>3} daily prices   MYR {low:.0f}-{high:.0f}")
-            frames.append(frame)
-
-    if not frames:
-        raise RuntimeError("MPOB returned no data for any requested year.")
-    return pd.concat(frames).drop_duplicates("date").sort_values("date").reset_index(drop=True)
-
-
 def summarize(frame: pd.DataFrame) -> None:
     """Print coverage and continuity checks for the fetched series."""
     weekly = frame.set_index("date")["myr"].resample("W-FRI").last().dropna()
@@ -229,74 +177,28 @@ def summarize(frame: pd.DataFrame) -> None:
     print(f"  largest gap        : {int(gaps.max())} days   (gaps > 10 days: {(gaps > 10).sum()})")
 
 
-def write_manifest(cache_path: Path, frame: pd.DataFrame, pull_date: date) -> None:
-    """Record source, series and pull date next to the raw file."""
-    manifest = {
-        "pull_date": pull_date.isoformat(),
-        "files": [
-            {
-                "path": cache_path.relative_to(REPO_ROOT).as_posix(),
-                "source": "Malaysian Palm Oil Board (MPOB)",
-                "series_id": "Local Prices Summary of CPO, Malaysia (daily, Local Delivered)",
-                "url": MPOB_POST_URL,
-                "request": "POST jenis=1Y&tahun=<year>&Submit123=Submit, one request per year",
-                "units": "MYR per tonne",
-                "span": f"{frame.date.min().date()} -> {frame.date.max().date()}",
-                "release_dates": "not published; MPOB posts each price on the next working day",
-                "terms_of_use": "academic use not yet confirmed (Data Notes, Sec. 2); do not share",
-            }
-        ],
-    }
-    manifest_path = cache_path.parent / "manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-
-
-def parse_args() -> argparse.Namespace:
-    """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description="Cache MPOB daily crude palm oil prices.")
-    parser.add_argument(
-        "--refresh", action="store_true", help="Re-download even if the cache exists."
-    )
-    parser.add_argument(
-        "--start-year",
-        type=int,
-        default=EARLIEST_YEAR,
-        help=f"First year (default {EARLIEST_YEAR}).",
-    )
-    parser.add_argument(
-        "--end-year", type=int, default=None, help="Last year (default: current year)."
-    )
-    parser.add_argument(
-        "--cache-dir", type=Path, default=DEFAULT_CACHE_DIR, help="Where to write the parquet."
-    )
-    return parser.parse_args()
-
-
 def main() -> None:
     """Fetch the MPOB price history and write it to the parquet cache."""
-    args = parse_args()
-    cache_path = args.cache_dir / CACHE_FILENAME
-    end_year = args.end_year or datetime.now(tz=timezone.utc).year
-
-    if cache_path.exists() and not args.refresh:
-        cached = pd.read_parquet(cache_path)
-        print(f"Cache already present at {cache_path}")
-        if not (args.cache_dir / "manifest.json").exists():
-            pulled = date.fromtimestamp(cache_path.stat().st_mtime)
-            write_manifest(cache_path, cached, pulled)
-            print(f"Wrote missing manifest.json (pull date {pulled} from file time)")
-        summarize(cached)
-        print("\nPass --refresh to re-download.")
-        return
-
-    print(f"Fetching MPOB daily CPO prices, {args.start_year}-{end_year}:")
-    frame = fetch_all(args.start_year, end_year)
-
-    args.cache_dir.mkdir(parents=True, exist_ok=True)
-    frame.to_parquet(cache_path, index=False)
-    write_manifest(cache_path, frame, date.today())
-    summarize(frame)
-    print(f"\nWrote {len(frame):,} rows to {cache_path}")
+    run_cli(
+        description="Cache MPOB daily crude palm oil prices.",
+        label="MPOB daily CPO prices",
+        earliest_year=EARLIEST_YEAR,
+        cache_dir=DEFAULT_CACHE_DIR,
+        cache_filename=CACHE_FILENAME,
+        summarize=summarize,
+        manifest={
+            "series_id": "Local Prices Summary of CPO, Malaysia (daily, Local Delivered)",
+            "url": MPOB_POST_URL,
+            "request": "POST jenis=1Y&tahun=<year>&Submit123=Submit, one request per year",
+            "units": "MYR per tonne",
+            "release_dates": "not published; MPOB posts each price on the next working day",
+        },
+        fetch_year_html=fetch_year_html,
+        parse_year=parse_year,
+        describe=lambda f: f"{len(f):>3} daily prices   MYR {f.myr.min():.0f}-{f.myr.max():.0f}",
+        empty_note="no data returned",
+        no_data_error="MPOB returned no data for any requested year.",
+    )
 
 
 if __name__ == "__main__":
