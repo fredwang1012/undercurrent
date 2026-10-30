@@ -25,9 +25,9 @@ import pandas as pd
 import yaml
 
 from undercurrent.backtest.metrics import score, summarize
-from undercurrent.backtest.runner import make_origins, run_backtest
+from undercurrent.backtest.runner import make_origins, run_backtest, run_combination
 from undercurrent.data.weekly import load_registry, load_weekly
-from undercurrent.models import build_model
+from undercurrent.models import COMBINATION_TYPES, build_model
 from undercurrent.paths import REPO_ROOT, RESULTS_DIR
 
 
@@ -53,37 +53,68 @@ def git_commit() -> str:
 
 def run(config: dict[str, Any]) -> pd.DataFrame:
     """Run every model in the config and return the scored forecast table."""
+    names = [spec["name"] for spec in config["models"]]
+    duplicated = sorted({n for n in names if names.count(n) > 1})
+    if duplicated:
+        raise ValueError(f"model names must be unique, repeated: {duplicated}")
+
     registry = load_registry()
     weekly = {sid: load_weekly(sid, registry)["value"] for sid in config["targets"]}
     covariates = load_drivers(config.get("drivers") or [], weekly, registry)
 
-    horizon = config["horizon"]
+    horizons = config_horizons(config)
     spec = config["origins"]
     last_week = min(series.index.max() for series in weekly.values())
     origins = make_origins(spec["start"], spec.get("end") or last_week, spec["step_weeks"])
     levels = quantile_grid(config["quantile_levels"])
     print(
         f"{len(origins)} origins {origins[0].date()} -> {origins[-1].date()}, "
-        f"h={horizon}, warm-up {config['warmup_origins']}, {len(levels)} quantile levels"
+        f"h={', '.join(map(str, horizons))}, warm-up {config['warmup_origins']}, "
+        f"{len(levels)} quantile levels"
     )
 
     tables = []
     for model_spec in config["models"]:
+        if model_spec["type"] in COMBINATION_TYPES:
+            # Combinations read the forecasts of models listed before them, horizon by horizon.
+            combiner = build_model(model_spec)
+            print(f"  combining {', '.join(combiner.agents)} -> {combiner.name} ...")
+            earlier = pd.concat(tables, ignore_index=True)
+            for horizon in horizons:
+                tables.append(
+                    run_combination(
+                        combiner,
+                        earlier[earlier["horizon"] == horizon],
+                        weekly,
+                        origins,
+                        horizon,
+                        levels,
+                        config["warmup_origins"],
+                    )
+                )
+            continue
         wanted = model_spec.get("drivers")
         model = build_model({k: v for k, v in model_spec.items() if k != "drivers"})
+        drivers = select_drivers(covariates, wanted, config.get("drivers") or [])
         print(f"  running {model.name} ...")
-        tables.append(
-            run_backtest(
-                model,
-                weekly,
-                origins,
-                horizon,
-                levels,
-                config["warmup_origins"],
-                select_drivers(covariates, wanted, config.get("drivers") or []),
+        for horizon in horizons:
+            tables.append(
+                run_backtest(
+                    model, weekly, origins, horizon, levels, config["warmup_origins"], drivers
+                )
             )
-        )
     return score(pd.concat(tables, ignore_index=True), levels)
+
+
+def config_horizons(config: dict[str, Any]) -> list[int]:
+    """Forecast horizons in weeks: ``horizon: 4`` or ``horizon: [1, 4, 8, 13]``."""
+    value = config["horizon"]
+    horizons = [value] if isinstance(value, int) else list(value)
+    if not horizons or any(not isinstance(h, int) or h < 1 for h in horizons):
+        raise ValueError(f"horizon must be a positive integer or a list of them, got {value!r}")
+    if len(set(horizons)) != len(horizons):
+        raise ValueError(f"repeated horizon in {value!r}")
+    return horizons
 
 
 def select_drivers(
@@ -118,10 +149,10 @@ def load_drivers(
     return out
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Run a backtest from a YAML config.")
     parser.add_argument("--config", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
     run_name = config["run_name"]

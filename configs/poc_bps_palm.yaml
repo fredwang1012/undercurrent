@@ -1,0 +1,55 @@
+# Palm oil with the frozen palm covariates (brent, pogo; configs on the data/drivers branch):
+# the same M0-M5 comparison as configs/poc_bps.yaml, with both drivers in M2 and M3.
+# Needs the driver tables first (docs/drivers.md). Run:
+#   python -m undercurrent.backtest.run --config configs/poc_bps_palm.yaml
+# On a laptop CPU, cap the threads first (OMP_NUM_THREADS=2) and keep the batch size small.
+
+run_name: poc_bps_palm
+
+targets: [palm_oil]
+drivers: [brent, pogo]
+
+horizon: 4
+
+origins:
+  start: 2016-01-01
+  end: null
+  step_weeks: 4
+
+warmup_origins: 26
+
+quantile_levels: {start: 0.01, stop: 0.99, step: 0.01}
+
+models:
+  - type: random_walk
+    name: m0_random_walk
+
+  - type: chronos2
+    name: m1_chronos2
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda
+    batch_size: 16
+    drivers: []
+
+  - type: chronos2
+    name: m2_chronos2_brent_pogo
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda
+    batch_size: 16
+    use_covariates: true
+    covariate_transform: {brent: log, pogo: log}
+
+  # Brent's h-week move, and how expensive palm is against diesel (log POGO level).
+  - type: driver_model
+    name: m3_driver
+    features: {brent: log_change, pogo: log_level}
+
+  - type: bps
+    name: m4_bps
+    agents: [m1_chronos2, m3_driver]
+
+  - type: linear_pool
+    name: m5_linear_pool
+    agents: [m1_chronos2, m3_driver]
