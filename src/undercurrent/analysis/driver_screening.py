@@ -35,9 +35,12 @@ Usage
 
     python -m undercurrent.analysis.driver_screening
     python -m undercurrent.analysis.driver_screening --target soybean_oil \\
-        --drivers diesel_gulf natural_gas usd_broad brl_usd cny_usd
+        --drivers diesel_gulf natural_gas brl_usd cny_usd
     python -m undercurrent.analysis.driver_screening --target palm_oil_usd \\
-        --drivers brent ulsd_nyh_fred usdmyr_bnm usd_broad cny_usd
+        --drivers brent ulsd_nyh_fred usdmyr_bnm cny_usd
+
+A driver with no value before the split (e.g. ``usd_broad``, first published in
+2019) has no selection window and is rejected.
 """
 
 from __future__ import annotations
@@ -54,7 +57,7 @@ from undercurrent.data.weekly import load_weekly
 from undercurrent.paths import RESULTS_DIR
 
 DEFAULT_TARGET = "soybean_oil"
-DEFAULT_DRIVERS = ["diesel_gulf", "natural_gas", "usd_broad", "brl_usd", "cny_usd"]
+DEFAULT_DRIVERS = ["diesel_gulf", "natural_gas", "brl_usd", "cny_usd"]
 DEFAULT_SPLIT = "2016-01-01"
 
 FIXED_LAGS = (1, 2, 4, 8, 13)
@@ -65,14 +68,23 @@ HORIZON = 4
 OUT_DIR = RESULTS_DIR / "driver_screening"
 
 
-def weekly_returns(target: str, drivers: list[str]) -> pd.DataFrame:
-    """Weekly log returns of the target and each driver on the target's Fridays."""
+def weekly_returns(
+    target: str, drivers: list[str], split: pd.Timestamp | None = None
+) -> pd.DataFrame:
+    """Weekly log returns of the target and each driver on the target's Fridays.
+
+    With ``split``, every series must have a value before it, or it has no selection window.
+    """
     levels = load_weekly(target)["value"].rename(target).to_frame()
     for driver in drivers:
         levels[driver] = load_weekly(driver, weeks=levels.index)["value"]
     non_positive = [c for c in levels.columns if (levels[c] <= 0).any()]
     if non_positive:
         raise ValueError(f"log returns need positive levels; not positive: {non_positive}")
+    if split is not None:
+        late = [c for c in levels.columns if levels.loc[levels.index < split, c].dropna().empty]
+        if late:
+            raise ValueError(f"no values before {split.date()}, so no selection window: {late}")
     return np.log(levels).diff().dropna()
 
 
@@ -228,7 +240,7 @@ def main() -> None:
     """Run the screen and write the three tables."""
     args = parse_args()
     split = pd.Timestamp(args.split)
-    returns = weekly_returns(args.target, args.drivers)
+    returns = weekly_returns(args.target, args.drivers, split)
 
     out_dir = OUT_DIR / args.target
     out_dir.mkdir(parents=True, exist_ok=True)

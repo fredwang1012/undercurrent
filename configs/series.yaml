@@ -133,7 +133,7 @@ usd_broad:
   weekly_agg: last
   positive: true
   unit: index, Jan 2006 = 100
-  source: FRED DTWEXBGS (Federal Reserve H.10), first-release values from ALFRED; back-calculated before 2019
+  source: FRED DTWEXBGS (Federal Reserve H.10), launched 2019-02-04 and back-calculated to 2006; values before the launch are released on 2019-02-04
 
 diesel_gulf:
   path: data/clean/diesel_gulf.parquet

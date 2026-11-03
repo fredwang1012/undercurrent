@@ -4,13 +4,13 @@ Series: ``DTWEXBGS`` -- Nominal Broad U.S. Dollar Index (goods and services),
 index January 2006 = 100, daily, from the Federal Reserve H.10 release. Driver
 for soybean oil: a stronger dollar weighs on every commodity priced in USD.
 
-Release dates, first-release values and the pre-archive fallback rule are
-described in :mod:`undercurrent.data.fred`. The first ALFRED vintage is
-2019-02-04: the Federal Reserve introduced this goods-and-services index in
-2019 and back-calculated it to 2006. Values before 2019 were therefore not
-public in this form at the time; they carry fallback release dates. Results
-from origins before 2019 that use this driver see a reconstructed index and
-should say so.
+Release dates and first-release values are described in
+:mod:`undercurrent.data.fred`. The first ALFRED vintage is 2019-02-04: the
+Federal Reserve introduced this goods-and-services index then and
+back-calculated it to 2006. Those older values did not exist before the launch,
+so ``introduced`` releases them all on 2019-02-04, and the index is missing at
+earlier forecast origins. For earlier years the goods-only broad index
+``DTWEXB`` was published at the time (discontinued at the end of 2019).
 
 **Prerequisite:** ``FRED_API_KEY`` in the repo-root ``.env``.
 
@@ -31,6 +31,7 @@ SERIES = FredSeries(
     fred_id="DTWEXBGS",
     source="FRED / ALFRED (Federal Reserve H.10)",
     units="Index Jan 2006=100",
+    introduced="2019-02-04",
 )
 
 

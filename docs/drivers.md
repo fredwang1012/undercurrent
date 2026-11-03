@@ -17,7 +17,7 @@ Candidate drivers for the vegetable oil forecasts, each a series in the data con
 | `palm_oil_exports` | Malaysian palm oil export volume, tonnes; the model takes its log | MPOB monthly export table | monthly | 15th of the next month, or the next weekday (conservative; no archive) |
 | `brl_usd` | Brazilian real per USD; Brazil is the largest soybean exporter | FRED `DEXBZUS` (Fed H.10) | daily | ALFRED first release |
 | `cny_usd` | Chinese yuan per USD; China is the largest soybean importer | FRED `DEXCHUS` (Fed H.10) | daily | ALFRED first release |
-| `usd_broad` | nominal broad US dollar index, Jan 2006 = 100 | FRED `DTWEXBGS` (Fed H.10) | daily | ALFRED first release; introduced 2019, earlier values back-calculated |
+| `usd_broad` | nominal broad US dollar index, Jan 2006 = 100 | FRED `DTWEXBGS` (Fed H.10) | daily | ALFRED first release; launched 2019-02-04, so every earlier value is released that day |
 | `diesel_gulf` | US Gulf Coast ULSD diesel, USD/gal | FRED `DDFUELUSGULF` (EIA) | daily | ALFRED first release |
 | `natural_gas` | Henry Hub natural gas spot, USD/MMBtu | FRED `DHHNGSP` (EIA) | daily | ALFRED first release |
 
@@ -58,6 +58,6 @@ python -m undercurrent.backtest.run --config configs/chronos2_brl.yaml
 - **POGO constant.** `GAL_PER_TONNE_ULSD = 312.6` assumes a diesel density of 0.845 kg/L and is not from an official table. It shifts log POGO by a constant, which the model rescales away.
 - **Freight.** The PPI is a US index, a weak proxy for the tanker freight that moves vegetable oils; free weekly freight data (Baltic Dry, Freightos) is licensed.
 - **Iowa seam.** `NW_GR116` ends 2022-02-01 and `AMS_3511` starts 2022-02-11; the one measurable seam moved oil by 0.5%.
-- **Dollar index.** The Federal Reserve introduced `DTWEXBGS` in 2019 and back-calculated it to 2006, so values before 2019 were not public in this form: origins before 2019 see a reconstructed index.
+- **Dollar index.** The Federal Reserve launched `DTWEXBGS` on 2019-02-04 and back-calculated it to 2006. Those values did not exist before the launch, so they are all released on 2019-02-04 (`introduced` in `data/fred.py`) and the index is missing at earlier origins. The goods-only broad index `DTWEXB` was published at the time and runs to the end of 2019; it is the candidate for earlier years.
 - **Diesel twice.** `diesel_gulf` and `ulsd_nyh_fred` are the same product at two US hubs, near duplicates. A model should use one of them.
 - **Earlier result.** In a longer study on the `data/drivers` branch (114 scored origins, 95% moving-block bootstrap), none of these drivers, alone or together, gave a detectable improvement over Chronos-2 alone.

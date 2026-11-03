@@ -58,3 +58,15 @@ def test_weekly_returns_rejects_non_positive_levels(monkeypatch):
     monkeypatch.setattr(driver_screening, "load_weekly", lambda sid, weeks=None: frames[sid])
     with pytest.raises(ValueError, match="anomaly"):
         driver_screening.weekly_returns("target", ["anomaly"])
+
+
+def test_weekly_returns_rejects_a_driver_that_starts_after_the_split(monkeypatch):
+    # Like usd_broad: first published in 2019, so nothing to screen before a 2016 split.
+    weeks = pd.date_range("2015-11-06", periods=12, freq="W-FRI")  # to 2016-01-22
+    frames = {
+        "target": pd.DataFrame({"value": np.arange(1.0, 13.0)}, index=weeks),
+        "late": pd.DataFrame({"value": [np.nan] * 9 + [1.0, 1.1, 1.2]}, index=weeks),
+    }
+    monkeypatch.setattr(driver_screening, "load_weekly", lambda sid, weeks=None: frames[sid])
+    with pytest.raises(ValueError, match="late"):
+        driver_screening.weekly_returns("target", ["late"], SPLIT)
