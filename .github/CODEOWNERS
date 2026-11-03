@@ -1,4 +1,2 @@
-# Everything is reviewed by the coordinator by default.
-# Add teammates' GitHub handles on the same line, e.g.:
-#   * @fredwang1012 @teammate1 @teammate2
-* @fredwang1012
+# Every pull request requests a review from the whole team; one approval merges.
+* @fredwang1012 @Dennis-Ding1 @Sophiaaa12 @zyf265600

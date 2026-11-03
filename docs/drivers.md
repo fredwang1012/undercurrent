@@ -1,6 +1,6 @@
-# Palm oil drivers
+# Drivers
 
-Candidate drivers for the palm oil forecast, each a series in the data contract (`docs/pipeline.md`) with its own folder under `src/undercurrent/data/`. `configs/chronos2_drivers.yaml` runs the random walk, Chronos-2 alone, Chronos-2 with each driver alone, and with all of them together.
+Candidate drivers for the vegetable oil forecasts, each a series in the data contract (`docs/pipeline.md`) with its own folder under `src/undercurrent/data/`. The first block was screened on palm oil: `configs/chronos2_drivers.yaml` runs the random walk, Chronos-2 alone, Chronos-2 with each driver alone, and with all of them together. The FX and energy block at the end comes from H3L's candidate driver list (Oct 23) and is screened with `undercurrent.analysis.driver_screening` (below).
 
 | Series | What | Source | Frequency | Release date |
 |---|---|---|---|---|
@@ -15,6 +15,11 @@ Candidate drivers for the palm oil forecast, each a series in the data contract 
 | `soyoil_imf` | global soybean oil price, USD/t | FRED `PSOILUSDM` (IMF) | monthly | ALFRED first release |
 | `soyoil_iowa` | Iowa crude soybean oil, cents/lb, from 2018-11 | USDA AMS `NW_GR116`, then `AMS_3511` | weekly | report release date |
 | `palm_oil_exports` | Malaysian palm oil export volume, tonnes; the model takes its log | MPOB monthly export table | monthly | 15th of the next month, or the next weekday (conservative; no archive) |
+| `brl_usd` | Brazilian real per USD; Brazil is the largest soybean exporter | FRED `DEXBZUS` (Fed H.10) | daily | ALFRED first release |
+| `cny_usd` | Chinese yuan per USD; China is the largest soybean importer | FRED `DEXCHUS` (Fed H.10) | daily | ALFRED first release |
+| `usd_broad` | nominal broad US dollar index, Jan 2006 = 100 | FRED `DTWEXBGS` (Fed H.10) | daily | ALFRED first release; introduced 2019, earlier values back-calculated |
+| `diesel_gulf` | US Gulf Coast ULSD diesel, USD/gal | FRED `DDFUELUSGULF` (EIA) | daily | ALFRED first release |
+| `natural_gas` | Henry Hub natural gas spot, USD/MMBtu | FRED `DHHNGSP` (EIA) | daily | ALFRED first release |
 
 ## Run
 
@@ -31,6 +36,20 @@ python -m undercurrent.backtest.run --config configs/chronos2_drivers.yaml
 
 On a laptop CPU set `OMP_NUM_THREADS=2` first: full-core runs have shut a laptop down. A 7-origin smoke test of all 11 models takes about 35 seconds on 2 threads.
 
+The FX and energy block, and Chronos-2 with the real on soybean oil:
+
+```bash
+for s in brl_usd cny_usd usd_broad diesel_gulf natural_gas; do
+  python -m undercurrent.data.$s.fetch_$s
+  python -m undercurrent.data.$s.prepare_$s
+done
+python -m undercurrent.backtest.run --config configs/chronos2_brl.yaml
+```
+
+## Screening
+
+`python -m undercurrent.analysis.driver_screening --target <id> --drivers <id> ...` tests each driver against one target on weekly log returns: a Granger test (does the driver's past add to an AR model of the target; HC3 errors), the cross-correlation at lags −13 to 13 weeks (raw, and after prewhitening with an AR filter fitted to the driver), and a 4-week predictive regression (Newey-West errors). P-values are Holm-adjusted across drivers. Drivers are chosen on the selection window only, the weeks before the first backtest origin (2016-01-01); the later windows are descriptive. Tables go to `results/driver_screening/<target>/`.
+
 ## Notes and limits
 
 - **Information set.** Every value enters at its release date. FRED series use first releases from ALFRED; before the archive starts, release is observation + the measured 90th-percentile lag (`data/fred.py`). Months with no first release inside the archive are dropped.
@@ -39,4 +58,6 @@ On a laptop CPU set `OMP_NUM_THREADS=2` first: full-core runs have shut a laptop
 - **POGO constant.** `GAL_PER_TONNE_ULSD = 312.6` assumes a diesel density of 0.845 kg/L and is not from an official table. It shifts log POGO by a constant, which the model rescales away.
 - **Freight.** The PPI is a US index, a weak proxy for the tanker freight that moves vegetable oils; free weekly freight data (Baltic Dry, Freightos) is licensed.
 - **Iowa seam.** `NW_GR116` ends 2022-02-01 and `AMS_3511` starts 2022-02-11; the one measurable seam moved oil by 0.5%.
+- **Dollar index.** The Federal Reserve introduced `DTWEXBGS` in 2019 and back-calculated it to 2006, so values before 2019 were not public in this form: origins before 2019 see a reconstructed index.
+- **Diesel twice.** `diesel_gulf` and `ulsd_nyh_fred` are the same product at two US hubs, near duplicates. A model should use one of them.
 - **Earlier result.** In a longer study on the `data/drivers` branch (114 scored origins, 95% moving-block bootstrap), none of these drivers, alone or together, gave a detectable improvement over Chronos-2 alone.
