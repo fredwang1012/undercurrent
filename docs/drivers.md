@@ -6,7 +6,7 @@ Candidate drivers for the vegetable oil forecasts, each a series in the data con
 |---|---|---|---|---|
 | `brent` | Brent crude, USD/bbl | FRED `DCOILBRENTEU` | daily | ALFRED first release (see `docs/brent.md`) |
 | `pogo` | palm vs diesel price ratio (both USD/t); the model takes its log | derived from `palm_oil`, `usdmyr_bnm`, `ulsd_nyh_fred` | weekly | the Friday it is built for |
-| `usdmyr_bnm` | USD/MYR, only to convert palm to USD inside `pogo` | Bank Negara Malaysia via data.gov.my (CC BY 4.0) | daily | observation + 1 day |
+| `usdmyr_bnm` | USD/MYR: converts palm to USD (`palm_oil_usd`, `pogo`) and is on the driver shortlist for palm (`docs/decisions.md`) | Bank Negara Malaysia via data.gov.my (CC BY 4.0) | daily | observation + 1 day |
 | `ulsd_nyh_fred` | NY Harbor ULSD diesel, USD/gal, the other half of `pogo` | FRED `DDFUELNYH` (EIA) | daily | ALFRED first release |
 | `nino34` | Niño 3.4 sea-surface-temperature anomaly, deg C | NOAA CPC `wksst9120.for` | weekly | week centre + 7 days |
 | `nino34_lag26`, `nino34_lag52` | the same series moved 26 / 52 weeks later (dry spells hit yields months later) | derived in `prepare_nino34` | weekly | release + 26 / 52 weeks |
@@ -18,6 +18,10 @@ Candidate drivers for the vegetable oil forecasts, each a series in the data con
 | `brl_usd` | Brazilian real per USD; Brazil is the largest soybean exporter | FRED `DEXBZUS` (Fed H.10) | daily | ALFRED first release |
 | `cny_usd` | Chinese yuan per USD; China is the largest soybean importer | FRED `DEXCHUS` (Fed H.10) | daily | ALFRED first release |
 | `usd_broad` | nominal broad US dollar index, Jan 2006 = 100 | FRED `DTWEXBGS` (Fed H.10) | daily | ALFRED first release; launched 2019-02-04, so every earlier value is released that day |
+| `cad_usd` | Canadian dollar per USD; Canada is the largest canola exporter | FRED `DEXCAUS` (Fed H.10) | daily | ALFRED first release |
+| `inr_usd` | Indian rupee per USD; India is the largest vegetable oil importer | FRED `DEXINUS` (Fed H.10) | daily | ALFRED first release |
+| `usd_goods` | goods-only broad US dollar index, Jan 1997 = 100, 1995 to 2019-12-31 | FRED `DTWEXB` (Fed H.10) | daily | ALFRED first release (from 2014-03) |
+| `usd_index` | broad US dollar index: `usd_goods` before 2019-02-04, `usd_broad` rescaled by k after | derived in `prepare_usd_index` | daily | each row keeps its source's release date |
 | `diesel_gulf` | US Gulf Coast ULSD diesel, USD/gal | FRED `DDFUELUSGULF` (EIA) | daily | ALFRED first release |
 | `natural_gas` | Henry Hub natural gas spot, USD/MMBtu | FRED `DHHNGSP` (EIA) | daily | ALFRED first release |
 
@@ -36,19 +40,21 @@ python -m undercurrent.backtest.run --config configs/chronos2_drivers.yaml
 
 On a laptop CPU set `OMP_NUM_THREADS=2` first: full-core runs have shut a laptop down. A 7-origin smoke test of all 11 models takes about 35 seconds on 2 threads.
 
-The FX and energy block, and Chronos-2 with the real on soybean oil:
+The FX and energy block:
 
 ```bash
-for s in brl_usd cny_usd usd_broad diesel_gulf natural_gas; do
+for s in brl_usd cny_usd cad_usd inr_usd usd_goods usd_broad diesel_gulf natural_gas; do
   python -m undercurrent.data.$s.fetch_$s
   python -m undercurrent.data.$s.prepare_$s
 done
-python -m undercurrent.backtest.run --config configs/chronos2_brl.yaml
+python -m undercurrent.data.usd_index.prepare_usd_index
 ```
 
 ## Screening
 
-`python -m undercurrent.analysis.driver_screening --target <id> --drivers <id> ...` tests each driver against one target on weekly log returns: a Granger test (does the driver's past add to an AR model of the target; HC3 errors), the cross-correlation at lags −13 to 13 weeks (raw, and after prewhitening with an AR filter fitted to the driver), and a 4-week predictive regression (Newey-West errors). P-values are Holm-adjusted across drivers. Drivers are chosen on the selection window only, the weeks before the first backtest origin (2016-01-01); the later windows are descriptive. Tables go to `results/driver_screening/<target>/`.
+`python -m undercurrent.analysis.driver_screening --target <id> --drivers <id> ... [--split 2016-01-01]` tests each driver against one target on weekly changes: log returns for always-positive series, plain differences for Niño 3.4 and rainfall (`positive: false` in `configs/series.yaml`). It runs a Granger test (does the driver's past add to an AR model of the target; HC3 errors), the cross-correlation at lags −13 to 13 weeks (raw, and after prewhitening with an AR filter fitted to the driver), the lag 1 to 8 correlations (95% moving-block bootstrap interval, 4-week blocks) and a 4-week predictive regression (95% moving-block bootstrap interval, 8-week blocks). P-values are Holm-adjusted across drivers. These use each driver's values as released by each Friday; only the driver-to-driver correlations (`driver_corr.csv`) place each driver in the week its values describe. Drivers are chosen on the selection window only, the weeks before the first backtest origin (`--split`, 2016-01-01); the later windows are descriptive. Tables go to `results/driver_screening/<target>/`.
+
+`python -m undercurrent.analysis.driver_study --targets <id> ... --drivers <id> ... [--split 2016-01-01]` writes the driver study, `reports/driver_study.md`: one card per driver with the Granger test, the lag 1 to 8 correlations, the 4-week regression and its correlations with the kept drivers, all on the selection window only, and one figure per driver and target in `reports/figures/driver_study/`. Decisions and reasons come from `configs/driver_shortlist.yaml`. Without arguments it runs the study's two targets (`palm_oil_usd`, `soybean_oil`) and 12 drivers.
 
 ## Notes and limits
 
@@ -58,6 +64,6 @@ python -m undercurrent.backtest.run --config configs/chronos2_brl.yaml
 - **POGO constant.** `GAL_PER_TONNE_ULSD = 312.6` assumes a diesel density of 0.845 kg/L and is not from an official table. It shifts log POGO by a constant, which the model rescales away.
 - **Freight.** The PPI is a US index, a weak proxy for the tanker freight that moves vegetable oils; free weekly freight data (Baltic Dry, Freightos) is licensed.
 - **Iowa seam.** `NW_GR116` ends 2022-02-01 and `AMS_3511` starts 2022-02-11; the one measurable seam moved oil by 0.5%.
-- **Dollar index.** The Federal Reserve launched `DTWEXBGS` on 2019-02-04 and back-calculated it to 2006. Those values did not exist before the launch, so they are all released on 2019-02-04 (`introduced` in `data/fred.py`) and the index is missing at earlier origins. The goods-only broad index `DTWEXB` was published at the time and runs to the end of 2019; it is the candidate for earlier years.
+- **Dollar index.** Use `usd_index`, not `usd_broad`. The Federal Reserve launched `DTWEXBGS` on 2019-02-04 and back-calculated it to 2006, so `usd_broad` releases every earlier value that day (`introduced` in `data/fred.py`) and is missing at earlier origins. `usd_index` is the goods-only `usd_goods` (`DTWEXB`, published at the time) before 2019-02-04 and the goods-and-services `usd_broad` after, times k, the goods / broad ratio on the last common day on or before the switch. Pre-switch rows keep goods release dates, so k never reaches back into them.
 - **Diesel twice.** `diesel_gulf` and `ulsd_nyh_fred` are the same product at two US hubs, near duplicates. A model should use one of them.
 - **Earlier result.** In a longer study on the `data/drivers` branch (114 scored origins, 95% moving-block bootstrap), none of these drivers, alone or together, gave a detectable improvement over Chronos-2 alone.
