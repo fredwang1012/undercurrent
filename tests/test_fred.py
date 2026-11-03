@@ -196,3 +196,25 @@ def test_fred_get_exits_with_the_api_message_on_http_error(monkeypatch):
     monkeypatch.setattr(fred, "get_with_retry", lambda *a, **k: Response())
     with pytest.raises(SystemExit, match="400.*does not exist"):
         fred.fred_get("series/observations", "key", series_id="NOPE")
+
+
+def test_release_date_source_reads_the_raw_table_its_manifest_names(tmp_path, monkeypatch):
+    monkeypatch.setattr(fred, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(fred, "REPO_ROOT", tmp_path)
+    raw = tmp_path / "data" / "raw" / "x"
+    raw.mkdir(parents=True)
+    pd.DataFrame(
+        {
+            "observation_date": ["2010-01-04", "2014-03-17"],
+            "release_date": ["2010-01-11", "2014-03-24"],
+            "release_date_source": ["fallback", "alfred"],
+        }
+    ).to_csv(raw / "fred_x.csv", index=False)
+    (raw / "manifest.json").write_text('{"files": [{"path": "data/raw/x/fred_x.csv"}]}')
+    source = fred.release_date_source("x")
+    expected = zip(_dates("2010-01-04", "2014-03-17"), ["fallback", "alfred"], strict=True)
+    assert source.to_dict() == dict(expected)
+    # no manifest, or a manifest that does not name a FRED table: no per-row source
+    assert fred.release_date_source("missing") is None
+    (raw / "manifest.json").write_text('{"files": ["2026-10-28.parquet"]}')
+    assert fred.release_date_source("x") is None

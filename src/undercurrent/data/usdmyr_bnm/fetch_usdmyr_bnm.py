@@ -1,9 +1,10 @@
 """Download the Bank Negara Malaysia USD/MYR rate (data.gov.my) into ``data/raw/usdmyr_bnm/``.
 
-Only used to turn palm oil (MYR per tonne) into USD inside the POGO spread; it is not a driver
-by itself. The data.gov.my parquet republishes BNM's 17:00 session, wide (one row per ``date``
-x ``rate_type``); ``USD`` is MYR per 1 USD and we keep the ``middle`` rate. The republication
-time is not documented, so ``release_date = observation_date + 1 day``. Licence: CC BY 4.0.
+Turns palm oil (MYR per tonne) into USD for ``palm_oil_usd`` and the POGO spread, and is a palm
+oil driver candidate in the driver study. The data.gov.my parquet republishes BNM's 17:00
+session, wide (one row per ``date`` x ``rate_type``); ``USD`` is MYR per 1 USD and we keep the
+``middle`` rate. The republication time is not documented, so
+``release_date = observation_date + 1 day``. Licence: CC BY 4.0.
 
 Usage
 -----

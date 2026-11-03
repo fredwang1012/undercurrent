@@ -272,6 +272,27 @@ def summarize(table: pd.DataFrame, stats: dict[str, Any]) -> None:
     print(f"  revised values     : {int(revised.sum())} rows differ from the latest vintage")
 
 
+def release_date_source(series_id: str) -> pd.Series | None:
+    """How each row of a fetched FRED series got its release date, by observation date.
+
+    ``"alfred"`` (first release measured by ALFRED) or ``"fallback"`` (observation date plus
+    the 90th-percentile measured lag), read from the raw table that
+    ``data/raw/<series_id>/manifest.json`` names. None for a series without such a table.
+    """
+    manifest = DATA_DIR / "raw" / series_id / "manifest.json"
+    if not manifest.exists():
+        return None
+    files = json.loads(manifest.read_text(encoding="utf-8")).get("files") or [None]
+    if not isinstance(files[0], dict) or not str(files[0].get("path", "")).endswith(".csv"):
+        return None
+    path = REPO_ROOT / files[0]["path"]
+    columns = ["observation_date", "release_date_source"]
+    if not set(columns) <= set(pd.read_csv(path, nrows=0).columns):
+        return None
+    raw = pd.read_csv(path, usecols=columns, parse_dates=["observation_date"])
+    return raw.set_index("observation_date")["release_date_source"]
+
+
 def write_manifest(
     series: FredSeries, out_dir: Path, out_path: Path, stats: dict[str, Any]
 ) -> None:
