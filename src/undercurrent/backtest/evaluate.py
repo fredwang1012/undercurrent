@@ -4,16 +4,22 @@ Reads ``results/<run>/forecasts.parquet`` (written by ``backtest.run``) and writ
 ``reports/<run>_evaluation.md``. Only aggregate scores leave ``results/``: no prices,
 quantiles or outcomes, so the report can be shared without republishing source data.
 
-What it reports, per series and horizon:
+What it reports, per series and horizon (and pooled over series, ``all``), every number
+with a 95% moving-block bootstrap confidence interval over origins (block 4, seed of the
+frozen design):
 
+* a headline table at the primary horizon: CRPS and 90% coverage per model;
 * mean CRPS, 80/90% coverage and the share of outcomes in the PIT's bottom and top deciles;
 * CRPS differences for model pairs (``baseline - candidate``, positive = candidate
-  better), also pooled over series (``all``), with a moving-block bootstrap 95% CI over
-  origins and the AR(1) effective sample size.
+  better), absolute and relative, with the AR(1) effective sample size.
   An interval that holds 0 reads "no detectable difference at this power";
-* the same mean CRPS by regime (calm 2018-19, volatile 2020-22, recent 2023-) and on the
-  origins after the Chronos-2 release (2025-10-20), where its pretraining cannot have seen
-  the outcomes (2025-10-30 as an alternative cutoff).
+* coverage differences for the same pairs (``candidate - baseline``): does one model's
+  interval cover outcomes more often than the other's, tested on the same origins;
+* mean CRPS by regime (calm 2018-19, volatile 2020-22, recent 2023-) and on the origins
+  after the Chronos-2 release (2025-10-20), where its pretraining cannot have seen the
+  outcomes (2025-10-30 as an alternative cutoff).
+
+Fewer than two blocks of origins (8) give no interval: the bootstrap collapses there.
 
 The primary verdict is M4 vs M2 at the 4-week horizon; every other pair and horizon is
 reported as secondary.
@@ -91,6 +97,19 @@ def block_bootstrap_ci(
     tail = (1 - level) / 2 * 100
     lo, hi = np.percentile(means, [tail, 100 - tail])
     return float(lo), float(hi)
+
+
+def mean_ci(
+    values: np.ndarray, block: int = 4, n_boot: int = 5000, seed: int = SEED
+) -> tuple[float, float, float]:
+    """Mean of a time-ordered series and its block-bootstrap 95% CI (NaN below 2 blocks)."""
+    values = np.asarray(values, dtype=float)
+    if len(values) == 0:
+        return float("nan"), float("nan"), float("nan")
+    if len(values) < 2 * block:
+        return float(values.mean()), float("nan"), float("nan")
+    lo, hi = block_bootstrap_ci(values, block, n_boot, seed=seed)
+    return float(values.mean()), lo, hi
 
 
 def effective_n(values: np.ndarray) -> float:
@@ -176,6 +195,8 @@ def compare_pair(
                 "relative": diff.mean() / g[baseline].mean(),
                 "ci_low": lo,
                 "ci_high": hi,
+                "rel_low": lo / g[baseline].mean(),
+                "rel_high": hi / g[baseline].mean(),
                 "verdict": verdict(lo, hi, candidate, baseline, len(diff), block),
             }
         )
@@ -195,44 +216,132 @@ COMPARE_COLUMNS = [
     "relative",
     "ci_low",
     "ci_high",
+    "rel_low",
+    "rel_high",
     "verdict",
 ]
 
 
-def score_table(scored: pd.DataFrame) -> pd.DataFrame:
-    """Mean CRPS, coverage and PIT tail shares per series, horizon and model."""
+#: Per-origin quantities averaged in the score table: column -> how to get it from a row.
+SCORE_METRICS = {
+    "crps": lambda f: f["crps"],
+    "cover80": lambda f: f["cover80"].astype(float),
+    "cover90": lambda f: f["cover90"].astype(float),
+    "pit_bottom10": lambda f: (f["pit"] <= 0.1).astype(float),
+    "pit_top10": lambda f: (f["pit"] >= 0.9).astype(float),
+}
+
+
+def _series_by_origin(kept: pd.DataFrame) -> list[tuple[str, int, str, pd.DataFrame]]:
+    """Per (series, horizon, model) frames ordered by origin, plus ``all`` pooled over series.
+
+    The pooled frame holds, per origin scored in every series, the mean over series of each
+    per-origin quantity, so its bootstrap keeps the commodities of one date together.
+    """
+    values = kept[["series_id", "horizon", "model", "origin"]].assign(
+        **{name: get(kept) for name, get in SCORE_METRICS.items()}
+    )
+    groups = []
+    for (series_id, horizon, model), g in values.groupby(["series_id", "horizon", "model"]):
+        groups.append((series_id, horizon, model, g.sort_values("origin")))
+    if values["series_id"].nunique() > 1:
+        for (horizon, model), g in values.groupby(["horizon", "model"]):
+            wide = g.pivot_table(index="origin", columns="series_id", values=list(SCORE_METRICS))
+            complete = wide.dropna()
+            if len(complete):
+                pooled = pd.DataFrame(
+                    {m: complete[m].mean(axis=1) for m in SCORE_METRICS}, index=complete.index
+                )
+                groups.append(("all", horizon, model, pooled.reset_index()))
+    return groups
+
+
+def score_table(
+    scored: pd.DataFrame, block: int = 4, n_boot: int = 5000, seed: int = SEED
+) -> pd.DataFrame:
+    """Mean CRPS, coverage and PIT tail shares with 95% CIs per series, horizon and model.
+
+    Each metric ``m`` comes with ``m_lo`` and ``m_hi``. Rows with ``series_id == "all"``
+    average the series at each origin.
+    """
     kept = scored[scored["scored"]]
-    g = kept.groupby(["series_id", "horizon", "model"])
-    return pd.DataFrame(
+    rows = []
+    for series_id, horizon, model, g in _series_by_origin(kept):
+        row = {"series_id": series_id, "horizon": horizon, "model": model, "n": len(g)}
+        for name in SCORE_METRICS:
+            row[name], row[f"{name}_lo"], row[f"{name}_hi"] = mean_ci(
+                g[name].to_numpy(), block, n_boot, seed
+            )
+        rows.append(row)
+    columns = ["series_id", "horizon", "model", "n"]
+    columns += [c for m in SCORE_METRICS for c in (m, f"{m}_lo", f"{m}_hi")]
+    return pd.DataFrame(rows, columns=columns)
+
+
+def compare_coverage(
+    scored: pd.DataFrame,
+    baseline: str,
+    candidate: str,
+    level: float = 0.9,
+    block: int = 4,
+    n_boot: int = 5000,
+    seed: int = SEED,
+) -> pd.DataFrame:
+    """Paired coverage difference ``candidate - baseline`` of the central ``level`` interval.
+
+    Positive means the candidate's interval holds the outcome more often. Whether that is
+    better depends on which side of the nominal level each model sits, so the verdict only
+    says which covers more.
+    """
+    metric = f"cover{round(level * 100)}"
+    table = compare_pair(scored, baseline, candidate, metric, block, n_boot, seed)
+    out = pd.DataFrame(
         {
-            "n": g.size(),
-            "crps": g["crps"].mean(),
-            "cover80": g["cover80"].mean(),
-            "cover90": g["cover90"].mean(),
-            "pit_bottom10": g["pit"].apply(lambda p: float((p <= 0.1).mean())),
-            "pit_top10": g["pit"].apply(lambda p: float((p >= 0.9).mean())),
+            "series_id": table["series_id"],
+            "horizon": table["horizon"],
+            "baseline": baseline,
+            "candidate": candidate,
+            "nominal": level,
+            "n": table["n"],
+            "baseline_cover": table["baseline_mean"],
+            "candidate_cover": table["candidate_mean"],
+            "diff": -table["diff"],
+            "ci_low": -table["ci_high"],
+            "ci_high": -table["ci_low"],
         }
-    ).reset_index()
+    )
+    out["verdict"] = [
+        TOO_FEW
+        if n < 2 * block
+        else f"{candidate} covers more"
+        if lo > 0
+        else f"{candidate} covers less"
+        if hi < 0
+        else NULL_VERDICT
+        for n, lo, hi in zip(out["n"], out["ci_low"], out["ci_high"], strict=True)
+    ]
+    return out
 
 
-def regime_table(scored: pd.DataFrame) -> pd.DataFrame:
-    """Mean CRPS per series, horizon and model in each regime and after the Chronos-2 release."""
+def regime_table(
+    scored: pd.DataFrame, block: int = 4, n_boot: int = 5000, seed: int = SEED
+) -> pd.DataFrame:
+    """Mean CRPS with 95% CI per series, horizon and model in each regime and post-release."""
     kept = scored[scored["scored"]].copy()
     windows = {
         **{name: (pd.Timestamp(a), pd.Timestamp(b)) for name, (a, b) in REGIMES.items()},
         "post Chronos-2 release": (CHRONOS2_RELEASE, pd.Timestamp("2100-01-01")),
         "post 2025-10-30 (alt. cutoff)": (CHRONOS2_RELEASE_ALT, pd.Timestamp("2100-01-01")),
     }
-    frames = []
+    columns = ["series_id", "horizon", "model", "window", "n", "crps", "crps_lo", "crps_hi"]
+    rows = []
     for name, (start, end) in windows.items():
         part = kept[(kept["origin"] >= start) & (kept["origin"] <= end)]
-        if part.empty:
-            continue
-        g = part.groupby(["series_id", "horizon", "model"])["crps"].agg(["size", "mean"])
-        frames.append(g.rename(columns={"size": "n", "mean": "crps"}).assign(window=name))
-    if not frames:
-        return pd.DataFrame(columns=["series_id", "horizon", "model", "window", "n", "crps"])
-    return pd.concat(frames).reset_index()[["series_id", "horizon", "model", "window", "n", "crps"]]
+        for (series_id, horizon, model), g in part.groupby(["series_id", "horizon", "model"]):
+            crps = g.sort_values("origin")["crps"].to_numpy()
+            mean, lo, hi = mean_ci(crps, block, n_boot, seed)
+            rows.append([series_id, horizon, model, name, len(crps), mean, lo, hi])
+    return pd.DataFrame(rows, columns=columns)
 
 
 def resolve_pairs(models: Sequence[str], pairs: Sequence[str] | None) -> list[tuple[str, str]]:
@@ -267,6 +376,89 @@ def markdown_table(frame: pd.DataFrame, digits: int = 4) -> str:
     return "\n".join([header, rule, *body])
 
 
+def ci_text(mean: float, lo: float, hi: float, digits: int = 4, pct: bool = False) -> str:
+    """``mean [lo, hi]`` for a report cell; no interval when there were too few origins."""
+
+    def f(v: float) -> str:
+        v = v + 0.0  # no "-0.000"
+        text = f"{100 * v:+.1f}%" if pct else f"{v:.{digits}f}"
+        return text.replace("-0.0%", "0.0%").replace("+0.0%", "0.0%") if pct else text
+
+    if np.isnan(mean):
+        return ""
+    if np.isnan(lo) or np.isnan(hi):
+        return f"{f(mean)} (too few origins for a CI)"
+    return f"{f(mean)} [{f(lo)}, {f(hi)}]"
+
+
+def _ci_column(frame: pd.DataFrame, metric: str, digits: int = 4) -> list[str]:
+    return [
+        ci_text(m, lo, hi, digits)
+        for m, lo, hi in zip(
+            frame[metric], frame[f"{metric}_lo"], frame[f"{metric}_hi"], strict=True
+        )
+    ]
+
+
+def _series_order(series: Sequence[str]) -> list[str]:
+    return sorted(s for s in set(series) if s != "all") + (["all"] if "all" in series else [])
+
+
+def headline_table(
+    scores: pd.DataFrame, horizon: int = PRIMARY_HORIZON, include_all: bool = True
+) -> pd.DataFrame:
+    """Models as rows; CRPS and 90% coverage with CIs per series at one horizon."""
+    at_h = scores[scores["horizon"] == horizon]
+    if not include_all:
+        at_h = at_h[at_h["series_id"] != "all"]
+    out = pd.DataFrame({"model": sorted(at_h["model"].unique())})
+    for series_id in _series_order(at_h["series_id"].unique()):
+        sub = at_h[at_h["series_id"] == series_id].set_index("model").reindex(out["model"])
+        out[f"{series_id} CRPS"] = _ci_column(sub, "crps")
+        out[f"{series_id} cover 90%"] = _ci_column(sub, "cover90", digits=2)
+    return out
+
+
+def _comparison_display(table: pd.DataFrame) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "series_id": table["series_id"],
+            "horizon": table["horizon"],
+            "n": table["n"],
+            "n_eff": table["n_eff"],
+            "diff [95% CI]": [
+                ci_text(d, lo, hi)
+                for d, lo, hi in zip(table["diff"], table["ci_low"], table["ci_high"], strict=True)
+            ],
+            "relative [95% CI]": [
+                ci_text(r, lo, hi, pct=True)
+                for r, lo, hi in zip(
+                    table["relative"], table["rel_low"], table["rel_high"], strict=True
+                )
+            ],
+            "verdict": table["verdict"],
+        }
+    )
+
+
+def _coverage_display(table: pd.DataFrame) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "series_id": table["series_id"],
+            "horizon": table["horizon"],
+            "level": table["nominal"].map(lambda v: f"{round(100 * v)}%"),
+            "n": table["n"],
+            "baseline": table["baseline_cover"].map(lambda v: f"{v:.2f}"),
+            "candidate": table["candidate_cover"].map(lambda v: f"{v:.2f}"),
+            "candidate - baseline [95% CI]": [
+                ci_text(d, lo, hi, digits=3)
+                for d, lo, hi in zip(table["diff"], table["ci_low"], table["ci_high"], strict=True)
+            ],
+            "verdict": table["verdict"],
+        }
+    )
+
+
 def build_report(
     scored: pd.DataFrame, run_name: str, pairs: Sequence[str] | None = None, n_boot: int = 5000
 ) -> str:
@@ -274,6 +466,7 @@ def build_report(
     models = sorted(scored["model"].unique())
     resolved = resolve_pairs(models, pairs)
     kept = scored[scored["scored"]]
+    scores = score_table(scored, n_boot=n_boot)
     lines = [
         f"# Evaluation: {run_name}",
         "",
@@ -286,20 +479,42 @@ def build_report(
         "(nominal 0.80 / 0.90). PIT tails are the shares of outcomes in the bottom and top "
         "decile of the forecast (nominal 0.10 each).",
         "",
-        "## Scores",
-        "",
-        markdown_table(score_table(scored)),
-        "",
-        "## Comparisons",
-        "",
-        "`diff` = baseline CRPS - candidate CRPS (positive = candidate better); `relative` = "
-        "diff / baseline. 95% CI from a moving-block bootstrap (block 4 origins, "
-        f"{n_boot} resamples, seed {SEED}); `n_eff` is the AR(1) effective sample size of "
-        "the differences. `all` averages the series at each origin. Fewer than 8 origins: "
-        f"'{TOO_FEW}'.",
+        "Every number is shown as `value [95% CI]`: a moving-block bootstrap over origins "
+        f"(block 4 origins, {n_boot} resamples, seed {SEED}), which keeps the serial "
+        "dependence between neighbouring origins. `all` averages the series at each origin "
+        "and resamples them together. Fewer than 8 origins give no interval.",
         "",
     ]
-    cols = ["series_id", "horizon", "n", "n_eff", "diff", "relative", "ci_low", "ci_high"]
+    if PRIMARY_HORIZON in set(scores["horizon"]):
+        lines += [
+            f"## Headline: h = {PRIMARY_HORIZON} weeks",
+            "",
+            "Per-model CIs say how precisely each score is known. To compare two models use "
+            "the paired differences below: they share origins, so they are much tighter than "
+            "the overlap of two separate intervals suggests.",
+            "",
+            markdown_table(headline_table(scores)),
+            "",
+        ]
+    display = scores[["series_id", "horizon", "model", "n"]].copy()
+    for metric, label, digits in [
+        ("crps", "CRPS", 4),
+        ("cover80", "cover 80%", 2),
+        ("cover90", "cover 90%", 2),
+        ("pit_bottom10", "PIT bottom 10%", 2),
+        ("pit_top10", "PIT top 10%", 2),
+    ]:
+        display[label] = _ci_column(scores, metric, digits)
+    lines += ["## Scores", "", markdown_table(display), ""]
+
+    lines += [
+        "## CRPS comparisons",
+        "",
+        "`diff` = baseline CRPS - candidate CRPS per origin (positive = candidate better); "
+        "`relative` = diff / baseline mean CRPS. `n_eff` is the AR(1) effective sample size "
+        "of the differences.",
+        "",
+    ]
     primary_base, primary_cand = DEFAULT_PAIRS[0]
     tables = {pair: compare_pair(scored, *pair, n_boot=n_boot) for pair in resolved}
     for (baseline, candidate), table in tables.items():
@@ -309,26 +524,56 @@ def build_report(
         lines += [
             f"### Primary: {candidate} vs {baseline}, h = {PRIMARY_HORIZON} weeks",
             "",
-            markdown_table(main_rows[[*cols, "verdict"]])
+            markdown_table(_comparison_display(main_rows))
             if len(main_rows)
             else f"No origins at h = {PRIMARY_HORIZON} scored for both models.",
             "",
         ]
-    lines += [
-        "### All pairs and horizons (secondary)",
-        "",
-    ]
+    lines += ["### All pairs and horizons (secondary)", ""]
     if not tables:
         lines += ["No model pairs to compare.", ""]
     for (baseline, candidate), table in tables.items():
         lines += [
             f"#### {candidate} vs {baseline}",
             "",
-            markdown_table(table[[*cols, "verdict"]])
+            markdown_table(_comparison_display(table))
             if len(table)
             else "No origins scored for both models.",
             "",
         ]
+
+    lines += [
+        "## Calibration comparisons",
+        "",
+        "Coverage of the central 80% and 90% intervals, paired on the same origins: "
+        "`candidate - baseline` > 0 means the candidate's interval holds the outcome more "
+        "often. Which is better depends on where each sits against the nominal level, so "
+        "read it with the per-model coverage CIs above.",
+        "",
+    ]
+    for baseline, candidate in resolved:
+        parts = [
+            compare_coverage(scored, baseline, candidate, level, n_boot=n_boot)
+            for level in (0.8, 0.9)
+        ]
+        table = pd.concat(parts, ignore_index=True)
+        order = {sid: i for i, sid in enumerate(_series_order(table["series_id"].unique()))}
+        table = table.sort_values(
+            ["series_id", "horizon", "nominal"],
+            key=lambda c: c.map(order) if c.name == "series_id" else c,
+        )
+        lines += [
+            f"### {candidate} vs {baseline}",
+            "",
+            markdown_table(_coverage_display(table))
+            if len(table)
+            else "No origins scored for both models.",
+            "",
+        ]
+
+    regimes = regime_table(scored, n_boot=n_boot)
+    regime_display = regimes[["series_id", "horizon", "model", "window", "n"]].copy()
+    regime_display["CRPS [95% CI]"] = _ci_column(regimes, "crps")
     lines += [
         "## By regime",
         "",
@@ -337,10 +582,54 @@ def build_report(
         "the only ones where Chronos-2's pretraining cannot have seen the outcomes; they are "
         "small, so read them as a check, not a verdict.",
         "",
-        markdown_table(regime_table(scored)),
+        markdown_table(regime_display),
         "",
     ]
     return "\n".join(lines)
+
+
+README_START = "<!-- evaluate:headline:start -->"
+README_END = "<!-- evaluate:headline:end -->"
+README_MODEL_NAMES = {
+    "m0_random_walk": "M0 random walk",
+    "m1_chronos2": "M1 Chronos-2",
+    "m2_chronos2_brent": "M2 Chronos-2 + Brent (Path A)",
+    "m3_driver": "M3 driver model",
+    "m4_bps": "M4 BPS of M1 + M3 (Path B)",
+    "m5_linear_pool": "M5 linear pool of M1 + M3",
+}
+README_SERIES_NAMES = {"palm_oil_usd": "Palm (USD)", "soybean_oil": "Soybean"}
+
+
+def _readme_labels(table: pd.DataFrame) -> pd.DataFrame:
+    """Readable model and series names for the README; unknown ids are kept as they are."""
+    out = table.copy()
+    out["model"] = out["model"].map(lambda m: README_MODEL_NAMES.get(m, m))
+    columns = {}
+    for col in out.columns:
+        for series_id, name in README_SERIES_NAMES.items():
+            if col.startswith(f"{series_id} "):
+                columns[col] = name + col[len(series_id) :]
+    return out.rename(columns={"model": "Model", **columns})
+
+
+def update_readme(readme: Path, scored: pd.DataFrame, run_name: str, n_boot: int = 5000) -> None:
+    """Rewrite the block between the README markers with the headline table and its CIs."""
+    text = readme.read_text(encoding="utf-8")
+    if text.count(README_START) != 1 or text.count(README_END) != 1:
+        raise ValueError(f"{readme} needs exactly one {README_START} ... {README_END} block")
+    before, rest = text.split(README_START)
+    _, after = rest.split(README_END)
+    table = _readme_labels(headline_table(score_table(scored, n_boot=n_boot), include_all=False))
+    block = (
+        f"{README_START}\n"
+        f"_{PRIMARY_HORIZON}-week horizon, value [95% CI] (moving-block bootstrap over origins). "
+        f"Generated from `results/{run_name}` by "
+        f"`python -m undercurrent.backtest.evaluate --run {run_name} --readme README.md`._\n\n"
+        f"{markdown_table(table)}\n"
+        f"{README_END}"
+    )
+    readme.write_text(before + block + after, encoding="utf-8")
 
 
 def main(argv: Sequence[str] | None = None) -> Path:
@@ -351,6 +640,9 @@ def main(argv: Sequence[str] | None = None) -> Path:
     )
     parser.add_argument("--n-boot", type=int, default=5000)
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument(
+        "--readme", type=Path, default=None, help="also refresh the headline table in this file"
+    )
     args = parser.parse_args(argv)
 
     scored = pd.read_parquet(RESULTS_DIR / args.run / "forecasts.parquet")
@@ -359,6 +651,9 @@ def main(argv: Sequence[str] | None = None) -> Path:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report + "\n", encoding="utf-8")
     print(f"Wrote {out}")
+    if args.readme:
+        update_readme(args.readme, scored, args.run, args.n_boot)
+        print(f"Updated the headline table in {args.readme}")
     return out
 
 
