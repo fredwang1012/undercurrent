@@ -71,6 +71,19 @@ DEFAULT_PAIRS = [
 ]
 
 
+def block_indices(n: int, block: int = 4, n_boot: int = 5000, seed: int = SEED) -> np.ndarray:
+    """Moving-block bootstrap resample indices, shape ``(n_boot, n)``.
+
+    Each row is ``n`` positions built from overlapping blocks of ``block`` consecutive
+    positions, so neighbouring rows of a time-ordered sample stay together.
+    """
+    block = min(block, n)
+    rng = np.random.default_rng(seed)
+    n_blocks = -(-n // block)
+    starts = rng.integers(0, n - block + 1, size=(n_boot, n_blocks))
+    return (starts[:, :, None] + np.arange(block)).reshape(n_boot, -1)[:, :n]
+
+
 def block_bootstrap_ci(
     values: np.ndarray,
     block: int = 4,
@@ -88,12 +101,7 @@ def block_bootstrap_ci(
     n = len(values)
     if n == 0:
         return float("nan"), float("nan")
-    block = min(block, n)
-    rng = np.random.default_rng(seed)
-    n_blocks = -(-n // block)
-    starts = rng.integers(0, n - block + 1, size=(n_boot, n_blocks))
-    idx = (starts[:, :, None] + np.arange(block)).reshape(n_boot, -1)[:, :n]
-    means = values[idx].mean(axis=1)
+    means = values[block_indices(n, block, n_boot, seed)].mean(axis=1)
     tail = (1 - level) / 2 * 100
     lo, hi = np.percentile(means, [tail, 100 - tail])
     return float(lo), float(hi)

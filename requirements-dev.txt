@@ -12,3 +12,4 @@ requests
 beautifulsoup4
 python-dotenv
 statsmodels  # driver screening (pulls in scipy)
+matplotlib  # report figures, so CI runs tests/test_driver_study.py and tests/test_plots.py

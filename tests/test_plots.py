@@ -1,4 +1,4 @@
-"""Figures build from a scored table (skipped where matplotlib is not installed, e.g. CI)."""
+"""Figures build from a scored table (CI installs matplotlib; skipped where it is missing)."""
 
 import numpy as np
 import pandas as pd
