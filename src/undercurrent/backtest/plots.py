@@ -2,7 +2,8 @@
 
 Each model keeps one colour everywhere (by its M-number, never by rank), and every
 mark is labelled with the model name, so no figure relies on colour alone. Figures
-show scores only, never prices. matplotlib is imported lazily (CI does not install it).
+show scores only, never prices. matplotlib is imported lazily, so the rest of the package
+imports without it.
 """
 
 from __future__ import annotations
@@ -29,7 +30,8 @@ def model_color(model: str) -> str:
     return MODEL_COLORS.get(model.split("_")[0], "#8a8984")
 
 
-def _plt():
+def pyplot():
+    """``matplotlib.pyplot`` with the house style (muted axes, no top or right spine)."""
     import matplotlib.pyplot as plt
 
     plt.rcParams.update(
@@ -46,8 +48,9 @@ def _plt():
     return plt
 
 
-def _panels(n: int, ncols: int, width: float, height: float, sharey: bool = False):
-    plt = _plt()
+def panel_grid(n: int, ncols: int, width: float, height: float, sharey: bool = False):
+    """A figure with ``n`` panels on a grid of ``ncols`` columns; returns (fig, flat axes)."""
+    plt = pyplot()
     ncols = min(ncols, n)
     nrows = -(-n // ncols)
     fig, axes = plt.subplots(
@@ -71,7 +74,7 @@ def crps_skill(scored: pd.DataFrame, reference: str = "m0_random_walk"):
     kept = scored[scored["scored"]]
     table = kept.groupby(["series_id", "horizon", "model"])["crps"].mean()
     panels = sorted({(s, h) for s, h, _ in table.index})
-    fig, axes = _panels(len(panels), 2, 4.2, 2.4)
+    fig, axes = panel_grid(len(panels), 2, 4.2, 2.4)
     for ax, (series_id, horizon) in zip(axes, panels, strict=False):
         sub = table.loc[(series_id, horizon)]
         if reference not in sub:
@@ -106,7 +109,7 @@ def coverage(scored: pd.DataFrame, horizon: int):
     kept = scored[scored["scored"] & (scored["horizon"] == horizon)]
     table = kept.groupby(["series_id", "model"])[["cover80", "cover90"]].mean()
     series = sorted(table.index.get_level_values(0).unique())
-    fig, axes = _panels(len(series), 2, 4.2, 2.6)
+    fig, axes = panel_grid(len(series), 2, 4.2, 2.6)
     for ax, series_id in zip(axes, series, strict=False):
         sub = table.loc[series_id].sort_index()
         y = np.arange(len(sub))[::-1]
@@ -139,7 +142,7 @@ def pit_histograms(scored: pd.DataFrame, models: list[str], horizon: int, bins: 
     kept = scored[scored["scored"] & (scored["horizon"] == horizon)]
     series = sorted(kept["series_id"].unique())
     panels = [(s, m) for s in series for m in models]
-    fig, axes = _panels(len(panels), len(models), 2.6, 2.0, sharey=True)
+    fig, axes = panel_grid(len(panels), len(models), 2.6, 2.0, sharey=True)
     edges = np.linspace(0, 1, bins + 1)
     for ax, (series_id, model) in zip(axes, panels, strict=False):
         pit = kept[(kept["series_id"] == series_id) & (kept["model"] == model)]["pit"]
@@ -165,7 +168,7 @@ def cumulative_difference(
     scored: pd.DataFrame, baseline: str, candidate: str, horizon: int, metric: str = "crps"
 ):
     """Running sum of ``baseline - candidate`` over origins: rising = candidate winning."""
-    plt = _plt()
+    plt = pyplot()
     kept = scored[scored["scored"] & (scored["horizon"] == horizon)]
     wide = kept.pivot_table(index="origin", columns=["series_id", "model"], values=metric)
     fig, ax = plt.subplots(figsize=(7.5, 3.0), layout="constrained")

@@ -1,0 +1,723 @@
+"""Driver study report: one card per candidate driver, following H3L's checklist.
+
+For each driver the card gives the economic story, family, source, frequency, release
+lag (measured on the rows FRED's archive of first releases dates, where it has them) and
+close time, a figure of driver and target returns next to the lag 1-8 correlations, and
+per target the Granger test, the lagged correlations and the 4-week predictive beta with
+its bootstrap p-value (all from :mod:`undercurrent.analysis.driver_screening`). It also
+lists the starred lag correlations, the driver's correlation with each kept driver and its
+strongest correlation with any other driver, and the keep / drop decision read from
+``configs/driver_shortlist.yaml``.
+
+Method (stated at the top of the report): decisions use only the selection window
+(weeks before the first backtest origin), and every statistic comes from it; the returns
+panel of each figure also shows the later weeks, shaded, as context. Driver-vs-target
+statistics are on weekly changes of the values released by each Friday (log returns,
+differences for non-positive series); driver-to-driver correlations place each driver in
+the week its values describe. Correlation and beta intervals are 95% moving-block
+bootstrap intervals (4-week blocks for correlations, 8-week blocks for betas); Granger and
+h = 4 p-values are Holm-adjusted across the drivers. Figures and tables hold returns and
+statistics, never price levels.
+
+Usage
+-----
+::
+
+    python -m undercurrent.analysis.driver_study --targets palm_oil_usd soybean_oil \\
+        --drivers brent ulsd_nyh_fred diesel_gulf natural_gas usdmyr_bnm brl_usd \\
+        cad_usd cny_usd inr_usd usd_index nino34 rain_palm
+"""
+
+from __future__ import annotations
+
+import argparse
+
+import numpy as np
+import pandas as pd
+import yaml
+
+from undercurrent.analysis import driver_screening as ds
+from undercurrent.analysis.driver_screening import (
+    CORR_LAGS,
+    DEFAULT_SPLIT,
+    H4_BLOCK,
+    HORIZON,
+    MIN_WEEKS,
+    TOO_SHORT,
+)
+from undercurrent.backtest.evaluate import SEED, markdown_table
+from undercurrent.backtest.plots import GRID, INK, panel_grid, pyplot
+from undercurrent.data import fred
+from undercurrent.data.usd_index import prepare_usd_index
+from undercurrent.data.weekly import WEEK_FREQ, load_registry
+from undercurrent.paths import CONFIG_DIR, REPO_ROOT
+
+REPORT_PATH = REPO_ROOT / "reports" / "driver_study.md"
+FIG_DIR = REPO_ROOT / "reports" / "figures" / "driver_study"
+SHORTLIST_PATH = CONFIG_DIR / "driver_shortlist.yaml"
+PENDING_REASON = "awaiting the Nov 6 shortlist"
+N_BOOT = 5000
+BLOCK = 4
+#: The report shows the selection window only, so only that window is computed.
+SELECTION = ("selection",)
+
+DEFAULT_TARGETS = ["palm_oil_usd", "soybean_oil"]
+DEFAULT_DRIVERS = [
+    "brent",
+    "ulsd_nyh_fred",
+    "diesel_gulf",
+    "natural_gas",
+    "usdmyr_bnm",
+    "brl_usd",
+    "cad_usd",
+    "cny_usd",
+    "inr_usd",
+    "usd_index",
+    "nino34",
+    "rain_palm",
+]
+
+DRIVER_COLOR = "#2a78d6"
+TARGET_COLOR = "#eb6834"
+CONTEXT_COLOR = GRID  # shading of the weeks after the selection window
+
+COVERAGE_COLUMNS = [
+    "series_id",
+    "start",
+    "end",
+    "frequency_days",
+    "lag_min_days",
+    "lag_median_days",
+    "lag_p90_days",
+    "alfred_from",
+    "fallback_pct_selection",
+    "unit",
+    "source",
+]
+
+
+def _release_date_source(series_id: str) -> pd.Series | None:
+    """``"alfred"`` or ``"fallback"`` for each row of a FRED-dated series, by observation date.
+
+    None for a series that FRED's archive of first releases does not date.
+    """
+    if series_id == prepare_usd_index.SERIES_ID:
+        return prepare_usd_index.release_date_source()
+    return fred.release_date_source(series_id)
+
+
+def coverage_table(
+    series_ids: list[str], selection: tuple[pd.Timestamp, pd.Timestamp] | None = None
+) -> pd.DataFrame:
+    """Span, observation frequency and release lag of each series' clean table.
+
+    ``frequency_days`` is the median gap between observation dates. Lags are
+    ``release_date - observation_date`` in days: ``lag_min_days`` over all rows; the
+    median and 90th percentile over the rows ALFRED dates (from ``alfred_from``, its first
+    such observation) for a FRED series, else over all rows. A FRED series' earlier rows
+    are fallback-dated; ``fallback_lag_days`` is their lag when it is one number, and
+    ``fallback_pct_selection`` their share (%) of the rows observed in ``selection``
+    (start included, end excluded). Both are NaN for a series ALFRED does not date.
+    """
+    registry = load_registry()
+    rows = []
+    for series_id in series_ids:
+        spec = registry[series_id]
+        frame = ds.clean_table(series_id, registry)
+        observed = frame["observation_date"]
+        obs = observed.drop_duplicates().sort_values()
+        lag = (frame["release_date"] - observed).dt.days
+        row = {
+            "series_id": series_id,
+            "start": obs.iloc[0].date().isoformat(),
+            "end": obs.iloc[-1].date().isoformat(),
+            "frequency_days": float(obs.diff().dt.days.median()),
+            "lag_min_days": float(lag.min()),
+            "alfred_from": "",
+            "fallback_rows": 0,
+            "fallback_lag_days": np.nan,
+            "fallback_pct_selection": np.nan,
+            "unit": spec.get("unit", ""),
+            "source": spec.get("source", ""),
+        }
+        measured = lag
+        source = _release_date_source(series_id)
+        if source is not None:
+            kind = observed.map(source)
+            alfred, fallback = (kind == "alfred").to_numpy(), (kind == "fallback").to_numpy()
+            measured = lag[alfred]
+            row["alfred_from"] = observed[alfred].min().date().isoformat()
+            row["fallback_rows"] = int(fallback.sum())
+            if lag[fallback].nunique() == 1:
+                row["fallback_lag_days"] = float(lag[fallback].iloc[0])
+            if selection is not None:
+                inside = ((observed >= selection[0]) & (observed < selection[1])).to_numpy()
+                if inside.any():
+                    row["fallback_pct_selection"] = 100 * (fallback & inside).sum() / inside.sum()
+        row["lag_median_days"] = float(measured.median())
+        row["lag_p90_days"] = float(measured.quantile(0.9))
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def _frequency_label(days: float) -> str:
+    if days <= 3:
+        return "daily"
+    if days <= 8:
+        return "weekly"
+    return "monthly" if days >= 28 else f"every {days:.0f} days"
+
+
+def _excludes_zero(lo: float, hi: float) -> bool:
+    """True when a 95% interval excludes zero: such entries are starred."""
+    return lo > 0 or hi < 0
+
+
+def _interval(value: float, lo: float, hi: float, digits: int = 2) -> str:
+    """``value [lo, hi]``, starred when the interval excludes zero.
+
+    While either bound rounds to zero at ``digits`` decimals, the whole entry gets one more
+    decimal, at most two more, so a bound just off zero (-0.005) does not print as -0.00.
+    """
+    if np.isnan(value):
+        return TOO_SHORT
+    star = "*" if _excludes_zero(lo, hi) else ""
+    most = digits + 2
+    while digits < most and any(float(f"{bound:.{digits}f}") == 0 for bound in (lo, hi)):
+        digits += 1
+    return f"{value:+.{digits}f} [{lo:+.{digits}f}, {hi:+.{digits}f}]{star}"
+
+
+def _p(value: float) -> str:
+    if np.isnan(value):
+        return TOO_SHORT
+    return f"{value:.3f}" if value >= 0.001 else "< 0.001"
+
+
+def _p_floor(n_boot: int, tests: int = 1) -> float:
+    """The smallest non-zero bootstrap p, 2 / ``n_boot``, times ``tests`` for a Holm p (cap 1)."""
+    return min(1.0, 2 * tests / n_boot)
+
+
+def _boot_p(value: float, n_boot: int, tests: int = 1) -> str:
+    """A bootstrap p-value, with 0 shown as the bound it stands for.
+
+    A p of 0 means no resampled slope fell on the other side of zero, so it is shown as
+    below :func:`_p_floor`: 2 / ``n_boot``, or for a Holm-adjusted p over ``tests`` drivers
+    ``tests`` times that.
+    """
+    if value == 0:
+        return f"< {_p_floor(n_boot, tests):g}"
+    return _p(value)
+
+
+def plot_driver(
+    changes: pd.DataFrame,
+    target: str,
+    driver: str,
+    split: pd.Timestamp,
+    corr: pd.DataFrame | None = None,
+):
+    """Two panels: 4-week returns of driver and target, and lag 1-8 correlations with CIs.
+
+    The returns panel shows the pair's full history, with the weeks from ``split`` on
+    shaded and labelled as context only; the correlations are the selection window's.
+    ``corr`` is a :func:`lagged_corr_table` result containing this pair; it is computed
+    here (5000 resamples) when omitted. Only returns and correlations are drawn.
+    """
+    pyplot()
+    if corr is None:
+        corr = ds.lagged_corr_table(changes[[target, driver]], target, split, names=SELECTION)
+    corr = corr[(corr["driver"] == driver) & (corr["window"] == "selection")]
+
+    fig, (ax_ret, ax_corr) = panel_grid(2, 2, 5.0, 3.0)
+    four_week = changes[[target, driver]].dropna().rolling(HORIZON).sum().dropna()
+    ax_ret.plot(four_week.index, four_week[target], color=TARGET_COLOR, lw=0.8)
+    ax_ret.set_ylabel(f"{target} 4-week change", color=TARGET_COLOR)
+    twin = ax_ret.twinx()
+    twin.plot(four_week.index, four_week[driver], color=DRIVER_COLOR, lw=0.8)
+    twin.set_ylabel(f"{driver} 4-week change", color=DRIVER_COLOR)
+    twin.spines["right"].set_visible(True)
+    twin.spines["right"].set_color(GRID)
+    start, end = four_week.index.min(), four_week.index.max()
+    ax_ret.set_xlim(start, end)
+    if end > split:
+        context = ax_ret.axvspan(
+            max(split, start),
+            end,
+            color=CONTEXT_COLOR,
+            lw=0,
+            zorder=0,
+            label=f"from {split.year}: context only, not used for selection",
+        )
+        ax_ret.legend(
+            handles=[context],
+            loc="upper left",
+            bbox_to_anchor=(0, -0.1),
+            frameon=False,
+            fontsize=8,
+            handlelength=1.5,
+        )
+    ax_ret.set_title("4-week returns", color=INK, fontsize=9)
+
+    ax_corr.axhline(0, color=GRID, lw=1)
+    valid = corr.dropna(subset=["corr"])
+    if valid.empty:
+        ax_corr.text(0.5, 0.5, TOO_SHORT, ha="center", va="center", transform=ax_corr.transAxes)
+    else:
+        ax_corr.errorbar(
+            valid["lag"],
+            valid["corr"],
+            yerr=[valid["corr"] - valid["ci_low"], valid["ci_high"] - valid["corr"]],
+            fmt="o",
+            color=DRIVER_COLOR,
+            ecolor=DRIVER_COLOR,
+            capsize=3,
+            ms=4,
+        )
+    ax_corr.set_xticks(list(CORR_LAGS))
+    ax_corr.set_xlabel("driver leads by k weeks")
+    ax_corr.set_ylabel("correlation (95% CI)")
+    ax_corr.set_title("Selection window, weekly changes", color=INK, fontsize=9)
+    return fig
+
+
+def _load_shortlist() -> dict:
+    if not SHORTLIST_PATH.exists():
+        return {"drivers": [], "sources": []}
+    loaded = yaml.safe_load(SHORTLIST_PATH.read_text(encoding="utf-8")) or {}
+    return {"drivers": loaded.get("drivers") or [], "sources": loaded.get("sources") or []}
+
+
+def _decision(shortlist: dict, driver: str) -> tuple[str, str]:
+    for entry in shortlist["drivers"]:
+        if entry.get("id") == driver:
+            return entry.get("decision", "pending"), entry.get("reason", "")
+    return "pending", PENDING_REASON
+
+
+def _shortlist_section(shortlist: dict, drivers: list[str], registry: dict, n_targets: int) -> str:
+    """Every shortlist entry as a table row, including candidates that have no card.
+
+    Family comes from the entry when it names one, else from the series registry. Drivers
+    in the study with no entry are listed as pending after the entries. Each card has
+    ``len(CORR_LAGS)`` lag correlations per target, ``n_targets`` targets.
+    """
+    rows = []
+    for entry in shortlist["drivers"]:
+        driver = entry.get("id", "")
+        family = entry.get("family") or registry.get(driver, {}).get("family", "")
+        rows.append(
+            {
+                "id": driver,
+                "family": family,
+                "decision": entry.get("decision", "pending"),
+                "reason": entry.get("reason", ""),
+            }
+        )
+    listed = {row["id"] for row in rows}
+    for driver in drivers:
+        if driver not in listed:
+            decision, reason = _decision(shortlist, driver)
+            family = registry.get(driver, {}).get("family", "")
+            rows.append({"id": driver, "family": family, "decision": decision, "reason": reason})
+    n_lags = len(CORR_LAGS) * n_targets
+    return "\n".join(
+        [
+            "## Shortlist",
+            "",
+            "Every candidate with its decision and reason, including candidates that have no "
+            "data and so no card. The rule, and when it was set, are in "
+            "[`docs/decisions.md`](../docs/decisions.md); statistics are cited in the reasons "
+            f"but do not gate the decision. Each card has {n_lags} lag correlations "
+            f"({len(CORR_LAGS)} lags, {n_targets} target{'' if n_targets == 1 else 's'}), each "
+            "starred when its 95% interval excludes zero. With no relationship at all, chance "
+            f"alone would star about {0.05 * n_lags:.1f} of them per card ({n_lags} × 0.05), "
+            "and neighbouring lags are correlated, so stars tend to cluster. Stars are "
+            "described here, not tested.",
+            "",
+            markdown_table(pd.DataFrame(rows).astype(str)),
+        ]
+    )
+
+
+def _pair_lookup(pairs: pd.DataFrame) -> dict[tuple[str, str], pd.Series]:
+    """Each row of a :func:`driver_corr_table` result, keyed by its pair in both orders."""
+    lookup = {}
+    for _, row in pairs.iterrows():
+        lookup[(row["driver"], row["other"])] = row
+        lookup[(row["other"], row["driver"])] = row
+    return lookup
+
+
+def _corr_text(row: pd.Series) -> str:
+    return f"{_interval(row['corr'], row['ci_low'], row['ci_high'])} (n = {int(row['n'])} weeks)"
+
+
+def _overlap_lines(
+    driver: str, drivers: list[str], kept: list[str], lookup: dict[tuple[str, str], pd.Series]
+) -> list[str]:
+    """Card lines: the correlation with each kept driver, then the strongest with any driver."""
+    others = [d for d in drivers if d != driver]
+    if not others:
+        return ["- **Correlation with other drivers:** no other driver in the study"]
+    listed = [d for d in kept if d != driver]
+    label = "the other kept drivers" if driver in kept else "the kept drivers"
+    cells = "; ".join(f"{d} {_corr_text(lookup[(driver, d)])}" for d in listed)
+    lines = [
+        f"- **Correlation with {label}** (selection window, weekly changes by observation "
+        f"week): {cells or 'no other kept driver in the study'}"
+    ]
+    strength = {d: abs(lookup[(driver, d)]["corr"]) for d in others}
+    strength = {d: value for d, value in strength.items() if not np.isnan(value)}
+    if not strength:
+        strongest = TOO_SHORT
+    else:
+        top = max(strength, key=strength.__getitem__)
+        if top in listed:
+            strongest = f"{top}, listed above"
+        else:
+            strongest = f"{top}, {_corr_text(lookup[(driver, top)])}"
+    lines.append(f"- **Strongest correlation with any other studied driver:** {strongest}")
+    return lines
+
+
+def _stars_line(driver: str, targets: list[str], tables: dict) -> str:
+    """Card line: how many lag correlations are starred, with target, lag and sign of each."""
+    total, short, starred, parts = 0, 0, 0, []
+    for target in targets:
+        c = tables[target]["corr"]
+        c = c[(c["driver"] == driver) & (c["window"] == "selection")]
+        total += len(c)
+        short += int(c["corr"].isna().sum())
+        stars = [
+            f"lag {row.lag} {'positive' if row.ci_low > 0 else 'negative'}"
+            for row in c.dropna(subset=["corr"]).itertuples()
+            if _excludes_zero(row.ci_low, row.ci_high)
+        ]
+        starred += len(stars)
+        if stars:
+            parts.append(f"{target} {', '.join(stars)}")
+    if short == total:
+        return f"- **Starred lag correlations:** {TOO_SHORT}"
+    text = f"{starred} of {total}"
+    if parts:
+        text += f": {'; '.join(parts)}"
+    if short:
+        text += f" ({short} {TOO_SHORT})"
+    return f"- **Starred lag correlations:** {text}"
+
+
+def _days(value: float) -> str:
+    return f"{value:.0f} day" + ("" if round(value) == 1 else "s")
+
+
+def _release_lag_line(cov: pd.Series, selection: tuple[pd.Timestamp, pd.Timestamp]) -> str:
+    """Card line: the release lag, and how much of the selection window is fallback-dated."""
+    text = (
+        f"median {_days(cov['lag_median_days'])}, 90th percentile "
+        f"{_days(cov['lag_p90_days'])} after the observation date"
+    )
+    if not cov["alfred_from"]:
+        return f"- **Release lag:** {text}, over all rows (no ALFRED dates)"
+    text += (
+        ", over the rows dated by ALFRED, FRED's archive of first releases (observations "
+        f"from {cov['alfred_from']})"
+    )
+    if not cov["fallback_rows"]:
+        return f"- **Release lag:** {text}. No row is fallback-dated."
+    fallback = "observation date + the 90th-percentile measured lag"
+    if not np.isnan(cov["fallback_lag_days"]):
+        days = _days(cov["fallback_lag_days"])
+        fallback = f"observation date + {days}, the 90th-percentile measured lag"
+    share = ""
+    if not np.isnan(cov["fallback_pct_selection"]):
+        last = (selection[1] - pd.Timedelta(days=1)).date()
+        share = (
+            f": {cov['fallback_pct_selection']:.0f}% of the rows in the selection window "
+            f"({selection[0].date()} to {last})"
+        )
+    return f"- **Release lag:** {text}. Earlier rows are fallback-dated ({fallback}){share}."
+
+
+def _method(
+    split: pd.Timestamp,
+    n_boot: int,
+    first_weeks: dict[str, pd.Timestamp],
+    differenced: list[str],
+    min_lag: float,
+) -> str:
+    """The Method section; dates, counts and series come from the study's inputs."""
+    last = (split - pd.Timedelta(days=1)).date()
+    last_friday = pd.date_range(end=last, periods=1, freq=WEEK_FREQ)[0].date()
+    starts = ", ".join(f"{t} {week:%Y-%m}" for t, week in first_weeks.items())
+    latest = max(first_weeks, key=first_weeks.__getitem__)
+    transform = "Changes are log returns"
+    if differenced:
+        transform += (
+            " for always-positive series and plain differences for the others "
+            f"({', '.join(differenced)})"
+        )
+    lines = [
+        "## Method",
+        "",
+        f"- **Selection window:** from each target's first week ({starts}) to {last}. Every "
+        "statistic uses this window only, so no backtest data steers the choice. The returns "
+        "panel of each figure also shows the later period, shaded, for context. The coverage "
+        "table lists each series' full span to show source availability, not results.",
+        f"- **Weekly changes:** driver values are as released by each Friday. {transform}. "
+        "Lag k pairs the target change with the driver change k weeks earlier. Every "
+        "driver-vs-target statistic uses these Fridays, so it uses only what was known at "
+        "each origin.",
+    ]
+    if min_lag >= 1:
+        lines.append(
+            "- **Close times (H3L's rule 4):** every driver value enters at least one day after "
+            "the day it describes (`lag_min_days` in the coverage table), so a same-day close "
+            "from a later market cannot reach a Friday origin."
+        )
+    lines += [
+        "- **Driver-to-driver correlations:** these compare drivers only, so each driver is "
+        "placed in the week its values describe, not the week they were released: its last "
+        "observation in each Friday-ending week, by observation date. On the Fridays above, "
+        "two drivers with different release lags would show the same move in different "
+        f"weeks. Weekly changes as above, on the weeks from {first_weeks[latest].date()} "
+        f"({latest}'s first week, from which every target has data) to {last_friday}; each "
+        "pair uses the weeks where both drivers have a change, and its n is shown.",
+        f"- **Correlations:** each has a 95% moving-block bootstrap interval "
+        f"(block {BLOCK}, {n_boot} resamples, seed {SEED}).",
+        "- **h = 4 beta:** the target's next 4-week change regressed on the driver's past "
+        "4-week change, with a 95% moving-block bootstrap interval "
+        f"({H4_BLOCK}-week blocks, {n_boot} resamples, seed {SEED}) over the regression "
+        "rows. A block is twice the 4-week horizon, so most of the overlap between "
+        "consecutive 4-week returns stays inside a block. Only rows whose 4 forward weeks "
+        "also end inside the selection window are used. `h=4 p` is two-sided: twice the "
+        "smaller share of resampled slopes at or below zero and at or above zero, capped "
+        "at 1; `h=4 Holm p` adjusts it across the drivers, separately for each target. A p "
+        f"of 0 (no resampled slope on the other side of zero) is shown as < {_p_floor(n_boot):g}, "
+        f"the smallest non-zero p with {n_boot} resamples (2/{n_boot}), and a Holm p of 0 as "
+        "that bound times the number of drivers.",
+        "- **Granger test:** does the driver's past add to an AR model of the target "
+        "(lag order chosen by BIC, HC3 Wald test)? `Granger Holm p` adjusts the Granger "
+        "p-values across the drivers in this study, separately for each target.",
+        "- **Reading the tables:** `*` marks an interval that excludes zero. An interval "
+        "with a bound that would print as 0.00 gets 3 decimals, or 4 if needed. With "
+        f"fewer than {MIN_WEEKS} weeks in the window there is no statistic (`{TOO_SHORT}`).",
+        "- **Figures and tables:** returns and statistics only, never price levels.",
+    ]
+    return "\n".join(lines)
+
+
+def _coverage_section(coverage: pd.DataFrame, selection: tuple[pd.Timestamp, pd.Timestamp]) -> str:
+    last = (selection[1] - pd.Timedelta(days=1)).date()
+    return "\n".join(
+        [
+            "## Coverage",
+            "",
+            "Span of each clean table. `frequency_days` is the median gap between "
+            "observations. The lag columns are days from observation to release: "
+            "`lag_min_days` over all rows; `lag_median_days` and `lag_p90_days` over the rows "
+            "dated by ALFRED, FRED's archive of first releases, for a series it covers from "
+            "`alfred_from` on, and over all rows for the others. A FRED series' earlier rows "
+            "are fallback-dated (observation date + the 90th-percentile measured lag); "
+            "`fallback_pct_selection` is their share of the rows observed in the selection "
+            f"window ({selection[0].date()} to {last}).",
+            "",
+            markdown_table(coverage[COVERAGE_COLUMNS], digits=1),
+        ]
+    )
+
+
+def _sources_section(shortlist: dict) -> str:
+    lines = ["## Sources checked", ""]
+    if shortlist["sources"]:
+        columns = [
+            "candidate",
+            "source",
+            "frequency",
+            "history_start",
+            "release_delay",
+            "terms",
+            "verdict",
+        ]
+        table = pd.DataFrame(shortlist["sources"]).reindex(columns=columns).fillna("")
+        table = table.rename(columns={"verdict": "Source verdict"})
+        lines += ["Driver decisions are in the Shortlist above.", ""]
+        lines.append(markdown_table(table.astype(str)))
+    else:
+        lines.append("_To be filled for the Nov 6 shortlist: no source checks recorded yet._")
+    return "\n".join(lines)
+
+
+def _card(
+    driver: str,
+    targets: list[str],
+    registry: dict,
+    coverage: pd.DataFrame,
+    tables: dict[str, dict[str, pd.DataFrame]],
+    overlap: list[str],
+    shortlist: dict,
+    selection: tuple[pd.Timestamp, pd.Timestamp],
+    n_boot: int = N_BOOT,
+) -> str:
+    spec = registry[driver]
+    cov = coverage.set_index("series_id").loc[driver]
+    decision, reason = _decision(shortlist, driver)
+    terms = next((s.get("terms") for s in shortlist["sources"] if s.get("id") == driver), None)
+    transform = "log return" if spec.get("positive", True) else "difference"
+    lines = [
+        f"### {driver}",
+        "",
+        f"**Decision: {decision}.** {reason}",
+        "",
+        f"- **Story:** {spec.get('story', 'not documented')}",
+        f"- **Family:** {spec.get('family', 'not documented')}",
+        f"- **Source:** {spec.get('source', 'not documented')}; "
+        f"terms: {terms or 'see Sources checked'}",
+        f"- **Frequency:** {_frequency_label(cov['frequency_days'])}, "
+        f"{cov['start']} to {cov['end']} (weekly change: {transform})",
+        _release_lag_line(cov, selection),
+        f"- **Close time:** {spec.get('close', 'not documented')}",
+        _stars_line(driver, targets, tables),
+        *overlap,
+        "",
+    ]
+    for target in targets:
+        t = tables[target]
+        g = t["granger"]
+        g = g[(g["driver"] == driver) & (g["window"] == "selection") & (g["lag_rule"] == "bic")]
+        row = g.iloc[0]
+        h4 = t["predictive"]
+        p = h4[(h4["window"] == "selection") & (h4["driver"] == driver)].iloc[0]
+        summary = pd.DataFrame(
+            [
+                {
+                    "Granger BIC lag": "" if np.isnan(row["lags"]) else int(row["lags"]),
+                    "Granger p": _p(row["p_value"]),
+                    "Granger Holm p": _p(row["p_holm"]),
+                    "h = 4 beta [95% CI]": _interval(p["beta"], p["ci_low"], p["ci_high"]),
+                    "h=4 p": _boot_p(p["p_value"], n_boot),
+                    "h=4 Holm p": _boot_p(p["p_holm"], n_boot, int(p["holm_tests"])),
+                    "n (weeks)": int(p["n"]),
+                }
+            ]
+        )
+        c = t["corr"]
+        c = c[(c["driver"] == driver) & (c["window"] == "selection")].set_index("lag")
+        corr_row = {
+            f"lag {k}": _interval(c.loc[k, "corr"], c.loc[k, "ci_low"], c.loc[k, "ci_high"])
+            for k in CORR_LAGS
+        }
+        lines += [
+            f"![{driver} and {target}](figures/driver_study/{driver}_{target}.png)",
+            "",
+            f"**{driver} vs {target}**, statistics on the selection window",
+            "",
+            markdown_table(summary),
+            "",
+            markdown_table(pd.DataFrame([corr_row])),
+            "",
+        ]
+    return "\n".join(lines)
+
+
+def build_driver_study(
+    targets: list[str],
+    drivers: list[str],
+    split: pd.Timestamp,
+    n_boot: int = N_BOOT,
+) -> str:
+    """Build the markdown report and write one figure per (driver, target).
+
+    Figures go to ``FIG_DIR`` as ``<driver>_<target>.png``; the markdown links to them
+    relative to ``reports/``. ``n_boot`` is lowered only by tests.
+    """
+    registry = load_registry()
+    shortlist = _load_shortlist()
+    FIG_DIR.mkdir(parents=True, exist_ok=True)
+
+    tables: dict[str, dict[str, pd.DataFrame]] = {}
+    first_weeks = {}
+    for target in targets:
+        changes = ds.weekly_changes(target, drivers)
+        first_weeks[target] = changes.index[0]
+        tables[target] = {
+            "granger": ds.granger_table(changes, target, split, names=SELECTION),
+            "predictive": ds.predictive_h4_table(
+                changes, target, split, n_boot=n_boot, names=SELECTION
+            ),
+            "corr": ds.lagged_corr_table(
+                changes, target, split, n_boot=n_boot, block=BLOCK, names=SELECTION
+            ),
+        }
+        for driver in drivers:
+            fig = plot_driver(changes, target, driver, split, corr=tables[target]["corr"])
+            fig.savefig(FIG_DIR / f"{driver}_{target}.png", dpi=110)
+            pyplot().close(fig)
+
+    selection = (min(first_weeks.values()), split)
+    coverage = coverage_table([*targets, *drivers], selection)
+    pairs = ds.driver_corr_table(
+        ds.observation_week_changes(drivers),
+        drivers,
+        max(first_weeks.values()),
+        split,
+        n_boot=n_boot,
+        block=BLOCK,
+    )
+    lookup = _pair_lookup(pairs)
+    kept = [d for d in drivers if _decision(shortlist, d)[0] == "keep"]
+    differenced = [d for d in drivers if not registry[d].get("positive", True)]
+    min_lag = coverage.set_index("series_id").loc[drivers, "lag_min_days"].min()
+
+    parts = [
+        "# Driver study",
+        "",
+        f"Targets: {', '.join(targets)}. Drivers: {', '.join(drivers)}. One card per driver, "
+        "following H3L's checklist (Oct 23). Decisions and reasons come from "
+        "`configs/driver_shortlist.yaml`.",
+        "",
+        _shortlist_section(shortlist, drivers, registry, len(targets)),
+        "",
+        _method(split, n_boot, first_weeks, differenced, min_lag),
+        "",
+        _coverage_section(coverage, selection),
+        "",
+        _sources_section(shortlist),
+        "",
+        "## Cards",
+        "",
+    ]
+    for driver in drivers:
+        overlap = _overlap_lines(driver, drivers, kept, lookup)
+        parts.append(
+            _card(
+                driver, targets, registry, coverage, tables, overlap, shortlist, selection, n_boot
+            )
+        )
+    return "\n".join(parts)
+
+
+def parse_args() -> argparse.Namespace:
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(description="Write the driver study report.")
+    parser.add_argument("--targets", nargs="+", default=DEFAULT_TARGETS)
+    parser.add_argument("--drivers", nargs="+", default=DEFAULT_DRIVERS)
+    parser.add_argument("--split", default=DEFAULT_SPLIT)
+    return parser.parse_args()
+
+
+def main() -> None:
+    """Generate ``reports/driver_study.md`` and its figures."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    args = parse_args()
+    text = build_driver_study(args.targets, args.drivers, pd.Timestamp(args.split))
+    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    REPORT_PATH.write_text(text + "\n", encoding="utf-8")
+    print(f"Wrote {REPORT_PATH} and {len(args.targets) * len(args.drivers)} figures to {FIG_DIR}")
+
+
+if __name__ == "__main__":
+    main()

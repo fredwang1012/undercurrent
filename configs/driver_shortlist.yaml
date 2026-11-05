@@ -1,0 +1,337 @@
+# Driver shortlist for the Nov 6 meeting with H3L. Read by undercurrent.analysis.driver_study.
+# The rule is in docs/decisions.md (2026-11-03); the evidence is in reports/driver_study.md.
+#
+#   drivers: one entry per candidate; decision is keep | drop | pending. Candidates with no
+#            data have no card, and carry their family here.
+#   sources: the free data sources checked, one row per candidate.
+
+drivers:
+  # ---- Studied drivers (one card each) ----
+  - id: brent
+    family: energy
+    decision: keep
+    reason: "Energy member. Free daily source from 1987 (rule step 1; release dates come from ALFRED where its archive covers the series, otherwise from the fallback: observation date + 90th-percentile measured lag), and the clearest story: crude drives biodiesel blending demand for both oils. Selection-window evidence is null: h=4 beta palm +0.03 [-0.14, +0.26], soybean +0.08 [-0.07, +0.23]; Granger Holm p 1.000 for both. Kept as the energy member to carry into Task 2, not because it helps."
+  - id: ulsd_nyh_fred
+    family: energy
+    decision: drop
+    reason: "Near-duplicate of Brent: same-week correlation +0.83 [+0.79, +0.87] (0.7 or more), and +0.93 [+0.90, +0.96] with diesel_gulf. One energy member is kept. h=4 beta palm +0.00 [-0.16, +0.23], soybean +0.06 [-0.09, +0.22]. Still used inside the POGO ratio."
+  - id: diesel_gulf
+    family: energy
+    decision: drop
+    reason: "Near-duplicate of Brent (+0.83 [+0.79, +0.87]) and of NY Harbor diesel (+0.93 [+0.90, +0.96]). h=4 beta palm +0.00 [-0.16, +0.22], soybean +0.05 [-0.10, +0.20]. One lag-7 correlation with soybean oil excludes zero (+0.12 [+0.03, +0.20]), among 16 lag correlations on this card, so it is not read as a signal."
+  - id: natural_gas
+    family: energy
+    decision: drop
+    reason: "Second energy member and not a near-duplicate (+0.19 [+0.11, +0.28] with Brent), so it is dropped on the one-per-family step: Brent has the clearer story for both oils. Its story is fertilizer cost, and no free weekly fertilizer series exists (see fertilizers). h=4 beta palm +0.04 [-0.07, +0.13], soybean +0.06 [-0.02, +0.15]; no lag correlation excludes zero."
+  - id: usdmyr_bnm
+    family: producer FX
+    decision: keep
+    reason: "Only producer FX member, for palm (Malaysia is the producer). Free daily BNM source from 2003, released the next day. Caution: palm_oil_usd is built by dividing the ringgit price by this same-day rate, so its correlation with the rate is partly mechanical and is not evidence of an economic effect on palm. Not a near-duplicate of the kept dollar index (+0.61 [+0.56, +0.67], below 0.7). Palm h=4 beta -0.25 [-0.95, +0.35] (h=4 Holm p 1.000). On soybean oil, where there is no mechanical link, h=4 beta -0.59 [-1.21, -0.11]* (h=4 p 0.020, h=4 Holm p 0.235) and Granger p 0.012 (Granger Holm p 0.139): neither is significant after adjusting across the 12 drivers."
+  - id: brl_usd
+    family: producer FX
+    decision: drop
+    reason: "Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (question for Nov 6). 5 of its 16 lag correlations are starred (chance alone gives about 0.8 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.440); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000)."
+  - id: cad_usd
+    family: producer FX
+    decision: drop
+    reason: "Canada is the largest canola exporter, but no canola series is available, and producer FX keeps one member (USD/MYR). Near-duplicate of the dollar index: +0.81 [+0.75, +0.87]. h=4 beta palm -0.11 [-0.61, +0.39], soybean -0.18 [-0.57, +0.27]."
+  - id: cny_usd
+    family: buyer FX
+    decision: drop
+    reason: "Buyer FX keeps one member, and India has the clearer story for both oils (largest vegetable oil importer); China matters mainly for soybeans, and the yuan is a managed rate, so weekly moves are small. Not a near-duplicate of the dollar index (+0.29 [+0.21, +0.38]). h=4 beta palm +0.89 [-1.47, +3.48], soybean -0.75 [-2.71, +1.13]: intervals too wide to say anything."
+  - id: inr_usd
+    family: buyer FX
+    decision: keep
+    reason: "Buyer FX member. Free daily FRED H.10 source from 1973. India is the largest vegetable oil importer, so the story covers both oils. Not a near-duplicate of the dollar index (+0.58 [+0.50, +0.64]) or of USD/MYR (+0.49 [+0.41, +0.58]). h=4 beta palm -0.44 [-1.16, +0.26], soybean -0.46 [-1.04, +0.08] (h=4 Holm p 1.000 for both)."
+  - id: usd_index
+    family: dollar
+    decision: keep
+    reason: "Only dollar member. Free daily series from 1995 (goods-only index before 2019-02-04, broad index after; see decisions.md). Release dates come from ALFRED where its archive covers the rows (goods index from 2014-03) and from the fallback before that, as for Brent. Most commodities are priced in dollars. h=4 beta palm -0.58 [-1.46, +0.31]; soybean -0.750 [-1.514, -0.005]* (the upper bound is just below zero; h=4 p 0.048, h=4 Holm p 0.532: the soybean interval does not survive adjustment across the 12 drivers). It overlaps with CAD (+0.81 [+0.75, +0.87]) and BRL (+0.73 [+0.64, +0.79]), which are dropped as near-duplicates; BRL could replace it if H3L prefers commodity-specific FX. Its correlation with the kept USD/MYR is +0.61 [+0.56, +0.67], below 0.7."
+  - id: nino34
+    family: weather
+    decision: keep
+    reason: "Weather member. Free weekly NOAA series from 1981 (no vintages, conservative 7-day release lag). One official index, and the only weather member whose story covers both oils: palm yields (El Nino dries South-East Asia) and soybean yields (persistent La Nina cuts US and southeast South American soybean yields; Hamed et al. 2023, Earth System Dynamics 14:255-272, doi:10.5194/esd-14-255-2023). rain_palm is five hand-picked points and its story covers palm only (rule step 2). h=4 beta palm -0.02 [-0.05, +0.01], soybean -0.01 [-0.03, +0.01] (h=4 Holm p 1.000 for both). One lag-2 correlation with soybean oil excludes zero (+0.10 [+0.01, +0.18]), among 16 lag correlations, so it is not read as a signal."
+  - id: rain_palm
+    family: weather
+    decision: drop
+    reason: "Second weather member, dropped on the one-per-family step and not on its statistics. Its story covers palm only, so rule step 2 favours nino34. Neither driver's selection-window statistics separate them: nino34 has no palm lag correlation excluding zero and a palm h=4 beta of -0.02 [-0.05, +0.01]; rain_palm has one, at lag 2 (-0.14 [-0.23, -0.04]), among 16 lag correlations, so it is not read as a signal. Palm Granger p 0.902 (Granger Holm p 1.000). Reopen if H3L supplies a weather dataset."
+
+  # ---- Candidates from H3L's list with no data in the study ----
+  - id: soybeans
+    family: oilseed/crush
+    decision: pending
+    reason: "Rule step 1 fails: no free daily or weekly series from 2008. Only futures exist (Yahoo's terms forbid automated download), the EU weekly series starts 2021-01-04, and the monthly World Bank series is dropped by the rule. Pending H3L's answer on a futures source (question 1)."
+  - id: soybean_meal_crush_margin
+    family: oilseed/crush
+    decision: pending
+    reason: "Same as soybeans. A crush margin needs soybean, meal and oil prices, and no free daily or weekly series for beans or meal reaches back to 2008 (EU weekly from 2021-01-04; monthly otherwise). Pending H3L's futures source (question 1)."
+  - id: rapeseed_canola
+    family: oilseed/crush
+    decision: pending
+    reason: "The EU agri-food API has weekly rapeseed and crude rape oil, but only from 2021-01-04 (earlier years return no results), too short for the selection window (which ends 2015-12-31). ICE canola and Euronext rapeseed futures are licensed. Pending H3L's futures source (question 1). The EU series is usable as a Task 2 target from 2021."
+  - id: coconut_oil
+    family: oilseed/crush
+    decision: drop
+    reason: "Monthly only (World Bank Pink Sheet), and the rule drops monthly series."
+  - id: corn
+    family: grains
+    decision: pending
+    reason: "No free daily or weekly series from 2008 is verified: the Pink Sheet and IMF series are monthly (dropped by the rule), and the start date of the EU weekly maize series is not verified. Pending H3L's futures source (question 1)."
+  - id: wheat
+    family: grains
+    decision: pending
+    reason: "Same as corn: only the monthly Pink Sheet is verified, and the start date of the EU weekly wheat series is not verified. Pending H3L's futures source (question 1)."
+  - id: sugar
+    family: grains
+    decision: pending
+    reason: "Only monthly World Bank data is free (ICE #11 is licensed), and the rule drops monthly series. Pending H3L's futures source (question 1)."
+  - id: fertilizers
+    family: grains
+    decision: drop
+    reason: "No free weekly series. USDA AMS (Illinois only) is bi-weekly, with history from about 2008 unverified, and the World Bank series is monthly. Fails rule step 1, and the monthly series is dropped by the rule."
+  - id: ttf_gas
+    family: energy
+    decision: drop
+    reason: "No free daily TTF series (ICE Endex is licensed); the IMF proxy is monthly and is a Russian border price, not TTF. Henry Hub (natural_gas) is the free gas series."
+  - id: idr
+    family: producer FX
+    decision: drop
+    reason: "Bank Indonesia's JISDOR starts 2013-05-20, after the selection window begins, and no free bulk download was found; FRED has no daily IDR series. CAD and INR were added as further FX candidates; neither replaces a palm producer currency (decisions.md, 2026-11-03)."
+  - id: freight_bdi
+    family: freight
+    decision: pending
+    reason: "The Baltic Dry Index is licensed, and free sites show only the latest value. Pending whether H3L has a licence (question 3); otherwise freight is reported as a limitation. Whether the USDA AMS ocean-rate file reaches back to 2008 is not verified."
+  - id: commodity_indices
+    family: commodity indices
+    decision: drop
+    reason: "H3L's driver list puts broad commodity indices (Bloomberg Commodity Index, S&P GSCI) in Tier 3, use with care: \"They already contain vegetable oils and energy. You may be feeding the target back in as a driver.\" Dropped on that advice; no source was checked."
+  - id: gold
+    family: commodity indices
+    decision: drop
+    reason: "H3L's driver list puts gold in Tier 3, use with care: \"No direct mechanism. It mostly tracks the US dollar and risk mood. Use the dollar index directly instead.\" The dollar index is kept, so gold is dropped; no source was checked."
+
+sources:
+  # ---- Sources of the 12 studied drivers (id = driver id; shown on the driver's card) ----
+  - id: brent
+    candidate: Brent crude (FRED DCOILBRENTEU)
+    source: "https://fred.stlouisfed.org/series/DCOILBRENTEU (EIA); first-release dates from ALFRED https://alfred.stlouisfed.org"
+    frequency: daily
+    history_start: "1987-05-20"
+    release_delay: "median 6 days after the observation date (90th percentile 8), measured by ALFRED for observations from 2011-04-06 (FRED adds them weekly, mostly on Wednesdays); earlier rows use the fallback, observation date + 8 days"
+    terms: "https://www.eia.gov/about/copyrights_reuse.php : EIA data are public domain and may be used and distributed with an acknowledgment that includes the publication date. Via FRED: https://fred.stlouisfed.org/docs/api/terms_of_use.html : FRED API terms; they do not address academic use, and series with third-party copyright need the owner's permission (each series' FRED notes not verified)."
+    verdict: "Source is fine (free, daily, from 1987). Decision: keep."
+  - id: ulsd_nyh_fred
+    candidate: NY Harbor ULSD diesel (FRED DDFUELNYH)
+    source: "https://fred.stlouisfed.org/series/DDFUELNYH (EIA)"
+    frequency: daily
+    history_start: "2006-06-14"
+    release_delay: "median 6 days after the observation date (90th percentile 8), measured by ALFRED for observations from 2011-04-06 (FRED adds them weekly, mostly on Wednesdays); earlier rows use the fallback, observation date + 8 days"
+    terms: "https://www.eia.gov/about/copyrights_reuse.php : EIA data are public domain and may be used and distributed with an acknowledgment that includes the publication date. Via FRED: https://fred.stlouisfed.org/docs/api/terms_of_use.html : FRED API terms; they do not address academic use, and series with third-party copyright need the owner's permission (each series' FRED notes not verified)."
+    verdict: "Source is fine (free, daily, from 2006) and nearly duplicates Brent. Decision: drop."
+  - id: diesel_gulf
+    candidate: US Gulf Coast ULSD diesel (FRED DDFUELUSGULF)
+    source: "https://fred.stlouisfed.org/series/DDFUELUSGULF (EIA)"
+    frequency: daily
+    history_start: "2006-06-14"
+    release_delay: "median 6 days after the observation date (90th percentile 8), measured by ALFRED for observations from 2011-04-06 (FRED adds them weekly, mostly on Wednesdays); earlier rows use the fallback, observation date + 8 days"
+    terms: "https://www.eia.gov/about/copyrights_reuse.php : EIA data are public domain and may be used and distributed with an acknowledgment that includes the publication date. Via FRED: https://fred.stlouisfed.org/docs/api/terms_of_use.html : FRED API terms; they do not address academic use, and series with third-party copyright need the owner's permission (each series' FRED notes not verified)."
+    verdict: "Source is fine (free, daily, from 2006) and nearly duplicates Brent and NY Harbor diesel. Decision: drop."
+  - id: usdmyr_bnm
+    candidate: FX USD/MYR (Bank Negara Malaysia via data.gov.my)
+    source: "https://data.gov.my (BNM 17:00 middle rate)"
+    frequency: daily (business days)
+    history_start: "2003-05-02"
+    release_delay: "1 day after the observation date"
+    terms: "https://data.gov.my/data-catalogue/exchangerates_daily_1700 : CC BY 4.0: academic use and publishing allowed with attribution (data source Central Bank of Malaysia; verified 2026-11-03)"
+    verdict: "Source is fine (free, daily, from 2003). Decision: keep."
+  - id: brl_usd
+    candidate: FX BRL (FRED DEXBZUS)
+    source: "https://fred.stlouisfed.org/series/DEXBZUS (Federal Reserve H.10)"
+    frequency: daily
+    history_start: "1995-01-02"
+    release_delay: "median 5 days after the observation date (90th percentile 7), measured by ALFRED for observations from 2014-03-17 (the weekly H.10 release, mostly on Mondays); earlier rows use the fallback, observation date + 7 days"
+    terms: "https://www.federalreserve.gov/disclaimer.htm : Board information is in the public domain and may be copied and distributed with credit to the Board as source; non-Board materials need permission. Via FRED: https://fred.stlouisfed.org/docs/api/terms_of_use.html : FRED API terms; they do not address academic use, and series with third-party copyright need the owner's permission (each series' FRED notes not verified)."
+    verdict: "Source is fine (free, daily, from 1995). Decision: drop."
+  - id: cny_usd
+    candidate: FX CNY (FRED DEXCHUS)
+    source: "https://fred.stlouisfed.org/series/DEXCHUS (Federal Reserve H.10)"
+    frequency: daily
+    history_start: "1981-01-02"
+    release_delay: "median 5 days after the observation date (90th percentile 7), measured by ALFRED for observations from 2014-03-12 (the weekly H.10 release, mostly on Mondays); earlier rows use the fallback, observation date + 7 days"
+    terms: "https://www.federalreserve.gov/disclaimer.htm : Board information is in the public domain and may be copied and distributed with credit to the Board as source; non-Board materials need permission. Via FRED: https://fred.stlouisfed.org/docs/api/terms_of_use.html : FRED API terms; they do not address academic use, and series with third-party copyright need the owner's permission (each series' FRED notes not verified)."
+    verdict: "Source is fine (free, daily, from 1981). Decision: drop."
+  - id: usd_index
+    candidate: Broad US dollar index (FRED DTWEXB before 2019-02-04, DTWEXBGS after)
+    source: "https://fred.stlouisfed.org/series/DTWEXB and https://fred.stlouisfed.org/series/DTWEXBGS (Federal Reserve H.10); spliced in prepare_usd_index"
+    frequency: daily
+    history_start: "1995-01-04"
+    release_delay: "median 5 days after the observation date (90th percentile 7), measured by ALFRED for goods-index observations from 2014-03-18 and for every broad-index row, from the 2019-02-04 switch on (the weekly H.10 release, mostly on Mondays); earlier rows use the fallback, observation date + 7 days"
+    terms: "https://www.federalreserve.gov/disclaimer.htm : Board information is in the public domain and may be copied and distributed with credit to the Board as source; non-Board materials need permission. Via FRED: https://fred.stlouisfed.org/docs/api/terms_of_use.html : FRED API terms; they do not address academic use, and series with third-party copyright need the owner's permission (each series' FRED notes not verified)."
+    verdict: "Source is fine (free, daily, from 1995). Decision: keep."
+  - id: nino34
+    candidate: Nino 3.4 (NOAA CPC weekly)
+    source: "https://www.cpc.ncep.noaa.gov/data/indices/wksst9120.for"
+    frequency: weekly
+    history_start: "1981-09-02"
+    release_delay: "7 days after the week centre (conservative rule; no vintage archive)"
+    terms: "https://www.weather.gov/disclaimer (linked from the CPC footer) : NWS/NOAA information is public domain and may be used without charge for any lawful purpose, if not presented as official government material or as NOAA endorsement. This is the general NWS/NOAA policy, not a page specific to this file."
+    verdict: "Source is fine (free, weekly, from 1981); no vintages. Decision: keep."
+  - id: rain_palm
+    candidate: Palm-belt rainfall (NASA POWER, mean of 5 points)
+    source: "https://power.larc.nasa.gov (daily rainfall at Johor, Pahang, Sabah, Riau, Central Kalimantan)"
+    frequency: weekly (built from daily)
+    history_start: "2007-01-12"
+    release_delay: "7 days after the week end (conservative rule; no vintage archive)"
+    terms: "terms page not found (https://power.larc.nasa.gov/docs/acknowledgements/ loads but states no data terms; https://power.larc.nasa.gov/docs/services/data-policy/ returned HTTP 404)"
+    verdict: "Source is free, daily, from 2007 as a weekly mean of five hand-picked points. Terms not verified. Decision: drop."
+  # ---- Other candidates ----
+  - candidate: soybeans (cash/futures)
+    source: "No free official daily/weekly series with 2008+ history. USDA AMS MARS API https://mymarketnews.ams.usda.gov (needs an API key); World Bank Pink Sheet https://www.worldbank.org/en/research/commodity-markets (monthly); EU portal 'Soya beans' weekly https://api.tech.ec.europa.eu/agrifood/api/oilseeds/prices (2021+)"
+    frequency: monthly (Pink Sheet) / weekly (EU, 2021+) / daily (MARS)
+    history_start: "MARS ~2018-2019 (not verified); EU 2021-01-04 (verified); Pink Sheet 1960 (unverified)"
+    release_delay: "Pink Sheet: monthly, next update 2026-11-03 (stated on page); EU: weekly, latest week seen 2026-10-19 to 10-25 on 2026-11-03"
+    terms: "World Bank https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets (CC BY 4.0 per https://datacatalog.worldbank.org/public-licenses#cc-by): academic use and publishing allowed with attribution. EU https://agriculture.ec.europa.eu/ legal notice: CC BY 4.0, allowed. USDA AMS: terms page not verified (access refused); US federal content is normally public domain."
+    verdict: "The only free 2008-2015 option is the monthly Pink Sheet, which fails the rule (H3L's rule 3: \"Avoid monthly series.\"); pending a daily or weekly source (futures, question 1). Decision: pending."
+  - candidate: soybean meal
+    source: "World Bank Pink Sheet (monthly; also IMF via FRED PSMEAUSDM, monthly); EU portal 'Soya meal' (2021+); USDA AMS MARS (~2018+)"
+    frequency: monthly / weekly (EU 2021+)
+    history_start: "EU 2021-01-04 (verified); FRED PSMEAUSDM exists (series code seen in search, start unverified)"
+    release_delay: "monthly, about the first business days of next month"
+    terms: "IMF re-use terms https://www.imf.org/external/terms.htm: download/publish/redistribute allowed with credit 'Source: International Monetary Fund' (read from a 2015 quote; current wording not verified). FRED notes mark IMF series as copyrighted, reprinted with permission."
+    verdict: "Monthly only for 2008-2015, which fails the rule; pending a daily or weekly source (futures, question 1). Decision: pending."
+  - candidate: soybean crush margin (oil + meal - beans)
+    source: "Derived. No free published margin series found. Daily would need CBOT ZL, ZM, ZS (no free source, see Yahoo). Monthly proxy from Pink Sheet soybean oil, meal, beans."
+    frequency: monthly proxy only
+    history_start: "Pink Sheet 1960 (unverified)"
+    release_delay: "monthly"
+    terms: "inherits the components (World Bank CC BY 4.0)"
+    verdict: "Only a monthly proxy is free, which fails the rule; pending daily or weekly sources for beans and meal (futures, question 1). Decision: pending."
+  - candidate: rapeseed / canola
+    source: "EU Agri-food Data Portal, API https://api.tech.ec.europa.eu/agrifood/api/oilseeds/prices (portal page https://agridata.ec.europa.eu/extensions/DataPortal/oilseeds-protein-crops.html)"
+    frequency: weekly
+    history_start: "2021-01-04 (verified via API); earlier years returned 'No results found' for 2008, 2010, 2012, 2014, 2016, 2018, 2019, 2020"
+    release_delay: "weekly; week of 2026-10-19..25 was available on 2026-11-03 (about 1 week lag)"
+    terms: "https://agriculture.ec.europa.eu/ and the portal legal notice: EU content under CC BY 4.0 (read via a secondary quote; the legal notice https://agridata.ec.europa.eu/extensions/DataPortal/legal_notice.html not verified). Academic use and publishing allowed with attribution."
+    verdict: "use for Task 2 target (2021+). Not usable for 2008-2015 selection; ICE canola/Euronext rapeseed futures are licensed. Decision: pending."
+  - candidate: coconut oil
+    source: "World Bank Pink Sheet https://www.worldbank.org/en/research/commodity-markets (monthly xlsx)"
+    frequency: monthly
+    history_start: "1960 (unverified)"
+    release_delay: "monthly; next update 2026-11-03"
+    terms: "https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets (CC BY 4.0): academic use and publishing allowed with attribution"
+    verdict: "Monthly only, so it fails the weekly requirement. Decision: drop."
+  - candidate: corn
+    source: "World Bank Pink Sheet maize (monthly); EU portal cereals https://api.tech.ec.europa.eu/agrifood/api/cereal/prices (weekly, EU maize, start unverified); FRED/IMF PMAIZMTUSDM (monthly)"
+    frequency: monthly / weekly (EU)
+    history_start: "EU cereal API start not verified; Pink Sheet 1960 (unverified)"
+    release_delay: "monthly / weekly"
+    terms: "World Bank and EU CC BY 4.0: allowed"
+    verdict: "The Pink Sheet and IMF series are monthly, which fails the rule, and the EU weekly maize start is not verified; pending a daily or weekly source (futures, question 1). Decision: pending."
+  - candidate: wheat
+    source: "same as corn: EU cereal API (weekly, wheat) and Pink Sheet (monthly)"
+    frequency: monthly / weekly (EU)
+    history_start: "unverified"
+    release_delay: "monthly / weekly"
+    terms: "CC BY 4.0: allowed"
+    verdict: "The Pink Sheet is monthly, which fails the rule, and the EU weekly wheat start is not verified; pending a daily or weekly source (futures, question 1). Decision: pending."
+  - candidate: sugar
+    source: "World Bank Pink Sheet sugar world (monthly); no free daily/weekly source (ICE #11 is licensed)"
+    frequency: monthly
+    history_start: "1960 (unverified)"
+    release_delay: "monthly"
+    terms: "CC BY 4.0: allowed"
+    verdict: "Monthly only (ICE #11 is licensed), which fails the rule; pending a daily or weekly source (futures, question 1). Decision: pending."
+  - candidate: fertilizers (urea, DAP, potash)
+    source: "USDA AMS Illinois Production Cost Report (report 3195) https://mymarketnews.ams.usda.gov/viewReport/3195, bi-weekly, urea 46%, DAP, white potash. Fallback: World Bank Pink Sheet (monthly)."
+    frequency: bi-weekly (AMS) / monthly (WB)
+    history_start: "AMS: September 2008 per University of Illinois farmdoc (secondary, unverified; old product code gx_gr210)"
+    release_delay: "bi-weekly, Friday per farmdoc summaries (unverified)"
+    terms: "AMS website policy page not verified (access refused); US federal government data are normally public domain. WB: CC BY 4.0."
+    verdict: "Bi-weekly (AMS, Illinois-only prices, history unverified) or monthly (World Bank); no free weekly series. Decision: drop."
+  - id: natural_gas
+    candidate: natural gas Henry Hub
+    source: "FRED DHHNGSP https://fred.stlouisfed.org/series/DHHNGSP (from EIA Natural Gas Spot and Futures Prices)"
+    frequency: daily
+    history_start: "1997-01-07"
+    release_delay: "median 6 days after the observation date (90th percentile 8), measured by ALFRED for observations from 2014-12-09 (FRED adds them weekly, mostly on Wednesdays); earlier rows use the fallback, observation date + 8 days"
+    terms: "https://fred.stlouisfed.org/docs/api/terms_of_use.html : no academic exception; the series is tagged 'Public Domain: Citation Requested', but the page also says 'Data in this graph are copyrighted ... review series notes'. Academic use and publishing are allowed for public-domain series; the series notes are not verified."
+    verdict: "Source is fine (free, daily, from 1997); series notes not verified. Decision: drop."
+  - candidate: natural gas TTF
+    source: "No free daily source. ICE Endex is licensed; FRED PNGASEUUSDM (IMF) is monthly and is a Russian-border-price proxy, not TTF, for 2008."
+    frequency: monthly proxy only
+    history_start: "unverified"
+    release_delay: "monthly"
+    terms: "ICE: licensed/paid. IMF: allowed with credit."
+    verdict: "No free daily TTF. Decision: drop."
+  - candidate: FX IDR (Bank Indonesia JISDOR)
+    source: "https://www.bi.go.id/en/statistik/informasi-kurs/jisdor/default.aspx"
+    frequency: daily (business days)
+    history_start: "JISDOR from 2013-05-20 per BI https://www.bi.go.id/en/fungsi-utama/moneter/informasi-kurs (the JISDOR page itself shows only recent rows; a free full-history file was not confirmed). That fails the 2008-2015 window; FRED's H.10 has no daily IDR."
+    release_delay: "same business day; publication time not verified (stated as 08:00, 15:30 or 16:30 WIB in different places)"
+    terms: "No terms found, footer says 'Copyright 2026 Bank Indonesia'. Unclear."
+    verdict: "Source starts 2013-05-20, after the selection window begins, and no free bulk download was found. Decision: drop."
+  - id: cad_usd
+    candidate: FX CAD (FRED DEXCAUS)
+    source: "https://fred.stlouisfed.org/series/DEXCAUS (Federal Reserve H.10)"
+    frequency: daily
+    history_start: "1971-01-04"
+    release_delay: "median 5 days after the observation date (90th percentile 7), measured by ALFRED for observations from 2014-03-10 (the weekly H.10 release, mostly on Mondays); earlier rows use the fallback, observation date + 7 days"
+    terms: "https://www.federalreserve.gov/disclaimer.htm : Board information is in the public domain and may be copied and distributed with credit to the Board as source; non-Board materials need permission. Via FRED: https://fred.stlouisfed.org/docs/api/terms_of_use.html : FRED API terms; they do not address academic use, and series with third-party copyright need the owner's permission (each series' FRED notes not verified)."
+    verdict: "Source is fine (free, daily, from 1971). Decision: drop."
+  - id: inr_usd
+    candidate: FX INR (FRED DEXINUS)
+    source: "https://fred.stlouisfed.org/series/DEXINUS (Federal Reserve H.10)"
+    frequency: daily
+    history_start: "1973-01-02"
+    release_delay: "median 5 days after the observation date (90th percentile 7), measured by ALFRED for observations from 2014-03-17 (the weekly H.10 release, mostly on Mondays); earlier rows use the fallback, observation date + 7 days"
+    terms: "https://www.federalreserve.gov/disclaimer.htm : Board information is in the public domain and may be copied and distributed with credit to the Board as source; non-Board materials need permission. Via FRED: https://fred.stlouisfed.org/docs/api/terms_of_use.html : FRED API terms; they do not address academic use, and series with third-party copyright need the owner's permission (each series' FRED notes not verified)."
+    verdict: "Source is fine (free, daily, from 1973). Decision: keep."
+  - candidate: freight (Baltic Dry Index)
+    source: "Baltic Exchange https://www.balticexchange.com (licensed)"
+    frequency: daily
+    history_start: "1985"
+    release_delay: "each London business day"
+    terms: "licensed/paid; free sites (Trading Economics, OilPriceAPI) are commercial, latest values only on free tiers"
+    verdict: "Licensed, no free source. Decision: pending."
+  - candidate: freight alternative (USDA AMS Grain Transportation Report)
+    source: "https://www.ams.usda.gov/services/transportation-analysis/gtr-datasets (weekly xlsx, Gulf/PNW to Japan ocean rate; rates sourced from O'Neil Commodity Consulting)"
+    frequency: weekly (ocean rate); some tables monthly
+    history_start: "not verified (access refused); a 2020 GTR mentions Panamax data 2007-19, annual"
+    release_delay: "Thursday weekly"
+    terms: "AMS says data aggregated from non-confidential, non-copyrighted sources; policy page not verified (access refused)"
+    verdict: "A freight backup only if the weekly file reaches back to 2008, which is not verified."
+  - candidate: MPOB crude palm kernel oil (CPKO)
+    source: "MPOB BEPI https://bepi.mpob.gov.my/admin2/daily.php -> POST https://bepi.mpob.gov.my/admin2/price_local_daily_view.php"
+    frequency: daily (business days)
+    history_start: "2012-01 (verified: January 2012 returned CPKO values); 2022-2026 not verified (a cached copy of the page lists the years 2012-2021)"
+    release_delay: "unstated; daily prices are posted after the market day"
+    terms: "No MPOB terms/disclaimer page found on bepi.mpob.gov.my or in searches. Unclear."
+    verdict: "use if H3L approves (Task 2 target; Peninsular Malaysia local delivered CPKO, RM/tonne; starts 2012, fine for a target)"
+  - candidate: EU rapeseed weekly (Task 2 target)
+    source: "https://api.tech.ec.europa.eu/agrifood/api/oilseeds/prices?beginDate=DD/MM/YYYY&endDate=DD/MM/YYYY"
+    frequency: weekly (per member state, e.g. DE, FR, PL, DK, RO)
+    history_start: "2021-01-04 (verified)"
+    release_delay: "about 1 week"
+    terms: "CC BY 4.0: allowed with attribution"
+    verdict: "use (pick DE or PL as the benchmark; prices are in national currency/ton, mostly EUR)"
+  - candidate: EU sunflower seed weekly (Task 2 target)
+    source: "same API; product 'Sunflower seed' (BG, DE, ES, FR, HR, HU, IT, RO, SK)"
+    frequency: weekly
+    history_start: "2021-01-04 (verified for the oilseeds endpoint; the start of each product not verified separately)"
+    release_delay: "about 1 week"
+    terms: "CC BY 4.0: allowed"
+    verdict: "use"
+  - candidate: rapeseed oil / sunflower oil weekly (Task 2 targets)
+    source: "same API; products 'Crude rape oil' (Oct 2026: DK, PL, RO), 'Crude sunflower oil' (BG, ES, IT, RO), 'Crude soya bean oil' (DE, ES, IT)"
+    frequency: weekly
+    history_start: "2021-01-04 (rape, sunflower and soya oil all present in Jan 2021 data)"
+    release_delay: "about 1 week"
+    terms: "CC BY 4.0: allowed"
+    verdict: "use (corrects the earlier 'none found'; short history, thin member-state coverage, price definitions vary by market stage)"
+  - candidate: Yahoo Finance continuous futures (ZS=F, ZM=F, ZL=F, ZC=F, ZW=F, RS=F, SB=F)
+    source: "https://finance.yahoo.com (e.g. via yfinance)"
+    frequency: daily
+    history_start: "unverified (not downloaded, since terms forbid it)"
+    release_delay: "end of day"
+    terms: "https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html : s.2(d)(ix) forbids collecting data 'using any automated means' (robots, spiders, scrapers) without express prior permission; s.2(e) forbids commercial reuse; s.2(h) forbids distribution without written permission. The Yahoo API terms (https://legal.yahoo.com/us/en/yahoo/terms/product-atos/apiforydn/index.html) cover only the developer APIs, not the finance data endpoint, and mention no academic exception. Reading: NOT allowed for automated download without written permission."
+    verdict: "drop unless H3L or Yahoo grants written permission (only the first 100k of 127k characters of the general terms were verified)"

@@ -33,6 +33,9 @@ brent:
   positive: true
   unit: USD/barrel
   source: FRED DCOILBRENTEU (EIA), first-release values from ALFRED
+  family: "energy"
+  story: "Vegetable oils are blended into biodiesel. When crude rises, blending pays more and demand for oil rises. Brent and WTI move almost together, so only one of them is used."
+  close: "not documented (EIA daily spot price)"
 
 palm_oil_exports:
   path: data/clean/palm_oil_exports.parquet
@@ -54,7 +57,10 @@ usdmyr_bnm:
   weekly_agg: last
   positive: true
   unit: MYR per USD
-  source: BNM 17:00 middle rate via data.gov.my (CC BY 4.0); input to pogo only
+  source: BNM 17:00 middle rate via data.gov.my (CC BY 4.0); also converts palm to USD (palm_oil_usd, pogo)
+  family: "producer FX"
+  story: "Malaysia is a palm oil producer. A weak producer currency pushes exports and lowers USD prices. Caution: palm_oil_usd is built by dividing the ringgit price by this same-day rate, so its USD changes contain this rate mechanically."
+  close: "17:00 Bank Negara Malaysia middle rate; republication time not documented, so released observation date + 1 day"
 
 ulsd_nyh_fred:
   path: data/clean/ulsd_nyh_fred.parquet
@@ -62,6 +68,9 @@ ulsd_nyh_fred:
   positive: true
   unit: USD/gallon
   source: FRED DDFUELNYH (EIA), New York Harbor ULSD, first-release values from ALFRED; input to pogo
+  family: "energy"
+  story: "Biodiesel competes with diesel directly, and traders watch the palm oil vs gasoil spread closely. Diesel is very close to crude, so the question is whether it adds anything beyond Brent. It is the diesel leg of the POGO spread."
+  close: "not documented (EIA daily spot price, New York Harbor)"
 
 nino34:
   path: data/clean/nino34.parquet
@@ -69,6 +78,9 @@ nino34:
   positive: false
   unit: deg C anomaly (1991-2020 base)
   source: NOAA CPC weekly Nino 3.4; release = week centre + 7 days (no vintages)
+  family: "weather"
+  story: "El Nino dries South-East Asia and cuts palm yields months later. For soybean oil, persistent La Nina (negative anomalies) cuts soybean yields in the US and southeast South America (Hamed et al. 2023, Earth System Dynamics 14:255-272, doi:10.5194/esd-14-255-2023); that paper studies persistent events, not weekly changes. The anomaly is a slow-moving climate signal rather than a traded price."
+  close: "weekly value centred on a Wednesday, no market close; released centre + 7 days by a conservative rule (no vintage archive)"
 
 nino34_lag26:
   path: data/clean/nino34_lag26.parquet
@@ -90,6 +102,9 @@ rain_palm:
   positive: false
   unit: mm/day, weekly mean
   source: NASA POWER daily rainfall, mean of 5 palm-belt points; release = week end + 7 days (no vintages)
+  family: "weather"
+  story: "Rainfall over the main palm areas affects yields, with dry spells hitting output months later. It is the mean of five hand-picked points, unweighted."
+  close: "weekly Saturday to Friday mean, no market close; released week end + 7 days by a conservative rule (no vintage archive)"
 
 freight_ppi:
   path: data/clean/freight_ppi.parquet
@@ -120,6 +135,9 @@ brl_usd:
   positive: true
   unit: BRL per USD
   source: FRED DEXBZUS (Federal Reserve H.10), first-release values from ALFRED
+  family: "producer FX"
+  story: "Brazil is the largest soybean exporter. A weak producer currency pushes exports and lowers USD prices, so a weaker real encourages Brazilian sales, which weighs on soybean prices."
+  close: "noon buying rate in New York (Federal Reserve H.10)"
 
 cny_usd:
   path: data/clean/cny_usd.parquet
@@ -127,6 +145,9 @@ cny_usd:
   positive: true
   unit: CNY per USD
   source: FRED DEXCHUS (Federal Reserve H.10), first-release values from ALFRED
+  family: "buyer FX"
+  story: "China is the largest soybean importer, so its currency matters for oilseed demand. The yuan is a managed rate, so weekly moves are small."
+  close: "noon buying rate in New York (Federal Reserve H.10)"
 
 usd_broad:
   path: data/clean/usd_broad.parquet
@@ -135,12 +156,52 @@ usd_broad:
   unit: index, Jan 2006 = 100
   source: FRED DTWEXBGS (Federal Reserve H.10), launched 2019-02-04 and back-calculated to 2006; values before the launch are released on 2019-02-04
 
+cad_usd:
+  path: data/clean/cad_usd.parquet
+  weekly_agg: last
+  positive: true
+  unit: CAD per USD
+  source: FRED DEXCAUS (Federal Reserve H.10), first-release values from ALFRED
+  family: "producer FX"
+  story: "Canada is the largest canola exporter. A weak producer currency pushes exports and lowers USD prices, so a weaker Canadian dollar makes its oilseeds cheaper abroad."
+  close: "noon buying rate in New York (Federal Reserve H.10)"
+
+inr_usd:
+  path: data/clean/inr_usd.parquet
+  weekly_agg: last
+  positive: true
+  unit: INR per USD
+  source: FRED DEXINUS (Federal Reserve H.10), first-release values from ALFRED
+  family: "buyer FX"
+  story: "India is the largest vegetable oil importer. A weaker rupee makes imports dearer there, which can cut demand."
+  close: "noon buying rate in New York (Federal Reserve H.10)"
+
+usd_goods:
+  path: data/clean/usd_goods.parquet
+  weekly_agg: last
+  positive: true
+  unit: index, Jan 1997 = 100
+  source: FRED DTWEXB (Federal Reserve H.10), goods-only broad dollar index, discontinued 2019-12-31; published at the time, first-release values from ALFRED
+
+usd_index:
+  path: data/clean/usd_index.parquet
+  weekly_agg: last
+  positive: true
+  unit: index, Jan 1997 = 100 before 2019-02-04, rescaled usd_broad after
+  source: derived in prepare_usd_index; usd_goods before 2019-02-04, usd_broad times k (ratio on the last common day on or before the switch) from then, each row with its own source's release date
+  family: "dollar"
+  story: "Most commodities are priced in US dollars, so a stronger dollar tends to lower their USD prices. This series chains the goods-only index (before 2019-02-04) to the broad index, so it has a series for the whole history. Rows are dated by ALFRED where its archive covers them (goods index from 2014-03, broad index from the 2019-02-04 switch) and by the fallback (observation date + 90th-percentile measured lag) before that (see docs/decisions.md)."
+  close: "not documented (Federal Reserve H.10 index; each row keeps its source's release date)"
+
 diesel_gulf:
   path: data/clean/diesel_gulf.parquet
   weekly_agg: last
   positive: true
   unit: USD/gallon
   source: FRED DDFUELUSGULF (EIA), U.S. Gulf Coast ultra-low-sulfur diesel spot, first-release values from ALFRED
+  family: "energy"
+  story: "Biodiesel made from soybean oil competes with petroleum diesel directly. Diesel is very close to crude, so the question is whether it adds anything beyond Brent. It is the same product as NY Harbor diesel at another US hub, a near duplicate."
+  close: "not documented (EIA daily spot price, U.S. Gulf Coast)"
 
 natural_gas:
   path: data/clean/natural_gas.parquet
@@ -148,3 +209,6 @@ natural_gas:
   positive: true
   unit: USD/million BTU
   source: FRED DHHNGSP (EIA), Henry Hub spot, first-release values from ALFRED
+  family: "energy"
+  story: "Natural gas is the main cost input for nitrogen fertilizer and is part of the energy complex. US and European gas can diverge a lot, and Henry Hub is the US price."
+  close: "not documented (EIA daily Henry Hub spot price)"

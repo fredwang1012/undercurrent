@@ -9,7 +9,8 @@ from undercurrent.models import build_model
 
 CONFIG_DIR = Path(__file__).resolve().parents[1] / "configs"
 CONFIGS = sorted(CONFIG_DIR.glob("*.yaml"))
-EXPERIMENTS = [p for p in CONFIGS if p.name != "series.yaml"]
+NOT_EXPERIMENTS = {"series.yaml", "driver_shortlist.yaml"}
+EXPERIMENTS = [p for p in CONFIGS if p.name not in NOT_EXPERIMENTS]
 
 
 @pytest.mark.parametrize("path", CONFIGS, ids=lambda p: p.name)

@@ -9,13 +9,14 @@ CSC2701 project with Unilever Horizon3 AI Labs (H3L). Team: The Unsupervised.
 
 Primary comparison: **M4 vs M2 at 4 weeks**, scored by CRPS and calibration on the same out-of-sample origins.
 
-## Status (Oct 30)
+## Status (Nov 3)
 
 | Milestone | Status |
 |---|---|
 | Data pipeline with release dates, baselines M0–M2 (Oct 15) | done |
 | Driver screening on palm oil, 9 drivers (Oct 17) | done, no driver helps |
 | **Task 1:** M0–M5 on palm and soybean oil, USD, 4 horizons, bootstrap CIs (Oct 30) | **done** |
+| **Driver study (Nov 6):** one card per driver for 12 candidates, a shortlist with reasons, free-source check | **done**, shortlist for H3L to confirm: [`reports/driver_study.md`](reports/driver_study.md) |
 | Task 2: 5–6 commodities, driver screening, calm vs shock periods (Nov 27) | not started |
 | Final notebook and report (Dec 7) | not started |
 
@@ -41,7 +42,8 @@ _4-week horizon, value [95% CI] (moving-block bootstrap over origins). Generated
 1. **No informative driver yet, so Path A vs Path B is not decided.** Brent adds nothing detectable by either route: as a covariate (M2 vs M1) or in the driver model (M3 never beats the random walk). With a driver that carries no signal, neither path can add value, so the comparison says little about which path is better. That test needs a driver that helps (Task 2).
 2. **Head to head with Brent (primary, M4 vs M2 at 4 weeks):** palm, M2 is 5.1% better than M4 [1.0%, 8.5%]; soybean, M4 is 1.5% better [−2.3%, +6.0%] and pooled M2 is 1.8% better [−1.8%, +4.8%], both no detectable difference.
 3. **BPS fixes Chronos-2's overconfidence.** Chronos-2's 90% intervals cover 84% [76%, 91%] of outcomes on palm and 80% [71%, 87%] on soybean, below nominal; M4's cover 91% [83%, 97%] and 87% [79%, 93%], consistent with 90%. Paired on the same dates, M4 covers 7 points more often than M1 on both oils (palm +7.0 [+2.6, +12.2], soybean +7.0 [+2.6, +12.2]). This comes from recalibrating Chronos-2, not from Brent. The wider intervals cost CRPS on palm, where M4 also loses to M1 (4.2% worse [1.1%, 7.0%]) and M5 (3.4% worse [0.9%, 5.9%]).
-4. **Chronos-2 beats the random walk only on palm at 4 weeks** (3.3% better [0.2%, 6.1%]). Nothing differs at 1, 8 or 13 weeks except M3 losing to M0 on palm at 8 weeks (2.4% worse [0.1%, 4.6%]). Of the 72 CRPS comparisons in the report (6 pairs × 4 horizons × palm, soybean, pooled), 6 exclude 0; about 4 would by chance, so only the pre-specified primary comparison carries weight on its own.5. Earlier work agrees: the Oct 15 baselines ([`reports/2026-10-15_baselines.md`](reports/2026-10-15_baselines.md)) and the driver screening below found no driver that helps.
+4. **Chronos-2 beats the random walk only on palm at 4 weeks** (3.3% better [0.2%, 6.1%]). Nothing differs at 1, 8 or 13 weeks except M3 losing to M0 on palm at 8 weeks (2.4% worse [0.1%, 4.6%]). Of the 72 CRPS comparisons in the report (6 pairs × 4 horizons × palm, soybean, pooled), 6 exclude 0; about 4 would by chance, so only the pre-specified primary comparison carries weight on its own.
+5. Earlier work agrees: the Oct 15 baselines ([`reports/2026-10-15_baselines.md`](reports/2026-10-15_baselines.md)) and the driver screening below found no driver that helps.
 
 ## Drivers tested so far
 
@@ -63,16 +65,20 @@ Targets: palm oil (main focus) and soybean oil. Every driver enters at its relea
 
 With about ten drivers tested, one landing near the edge of its interval is what chance alone would produce, so rainfall is a hypothesis to retest in Task 2 (on new data, chosen before looking at results), not evidence. The palm screening used 114 scored origins (2018–2026) with MYR prices; shuffled and shifted versions of POGO (negative controls) scored the same as the real one, as expected. Full tables are on the `data/drivers` branch (`reports/drivers_results.md`).
 
-**Not tested yet:** exchange rates as a driver. USD/MYR was in the original plan but was dropped after the first scored run (Oct 17) and is only used to convert palm prices to USD. FX is one of the three driver groups H3L named, so it is the first gap to close.
+**Driver study (Nov 6).** Brent, two diesel prices, Henry Hub gas, exchange rates (BRL, CAD, CNY, INR, USD/MYR), a dollar index, Niño 3.4 and rainfall were screened on the selection window only (from each target's first week, soybean oil 2007-04 and palm oil 2008-01, to 2015-12-31), before any backtest data: lagged correlations and 4-week betas, each with a 95% CI, and Granger tests with Holm-adjusted p-values, one card per driver. The shortlist keeps Brent, USD/MYR (palm), INR, the dollar index and Niño 3.4, and records why each other candidate was dropped or is pending. None is a finding that the driver helps; none is scored in a backtest yet. Report: [`reports/driver_study.md`](reports/driver_study.md). Rule and dated decisions: [`docs/decisions.md`](docs/decisions.md). USD/MYR, dropped as a covariate after the first scored run (Oct 17), is back on the shortlist for palm; it also converts palm prices to USD, so part of its link to palm in USD is mechanical.
 
 ## Questions for H3L
 
-1. **Drivers:** which drivers does H3L see moving palm and soybean prices? None we tried has a detectable effect (table above), so the Path A vs Path B test needs a driver that carries signal. Their list sets the Task 2 screening.
-2. **Horizons:** is 4 weeks the right primary horizon, and are 1, 8 and 13 weeks the right extras? They were our proposal.
-3. **Freight:** weekly freight indices (Baltic, Freightos) need a licence. Does H3L have one, or is the monthly US freight PPI acceptable?
-4. **Terms of use:** are MPOB (palm) and CARD (soybean oil) acceptable for academic use and publishing results? Until confirmed, data stays in this private repo. Fallback for palm: CME palm oil futures.
-5. **Weather:** at the Oct 16 meeting weather data was mentioned. Is H3L sending a dataset, or is NASA rainfall plus Niño 3.4 enough?
-6. **Task 2 commodities:** which 5–6 commodities after the two oils?
+Which drivers: answered by H3L's Oct 23 list. Our shortlist from it is in the driver study, for confirmation on Nov 6.
+
+1. **Futures source.** Free daily soybeans, meal, corn, wheat, canola and sugar with history from 2008 exist only as exchange futures. Is Yahoo Finance continuous futures (`ZS=F`, `ZM=F`, `ZC=F`, `ZW=F`, `RS=F`, `SB=F`) acceptable for academic use, with roll weeks dropped? Yahoo's terms forbid automated download without written permission, so we have not downloaded it; using it needs written permission. USDA AMS cash prices appear to start around 2018–2019 (not verified), and EIA stopped publishing NYMEX futures after Apr 2024.
+2. **Targets.** Confirm the vegetable oil complex we can source weekly: palm, soybean oil, palm kernel oil (MPOB), and from the EU agri-food portal rapeseed and sunflower seed and crude rapeseed and sunflower oil. Every EU seed and oil series we found has no data before 2021-01-04: for the years we tried between 2008 and 2020, the portal returned "No results found". That is too short for the 2016+ backtest. Are Task 2 targets with this shorter history acceptable? Coconut oil is monthly only.
+3. **Freight.** The Baltic Dry Index is licensed. Does H3L have access, or do we drop freight and report it as a limitation?
+4. **Weather.** Is H3L sending a dataset, or are NASA POWER rain and Niño 3.4 enough?
+5. **Terms.** Are MPOB and CARD/USDA acceptable for academic use and publishing?
+6. **Horizons.** 4 weeks primary, with 1, 8 and 13?
+7. **M2 covariates.** Switch from log levels to log returns, per H3L's rule 5 ("Use log returns, not levels.")?
+8. **Dollar index or BRL.** We keep the dollar index and drop USD/BRL as a near-duplicate (+0.73 [+0.64, +0.79]). Would H3L rather have BRL, the soybean producer currency, in its place?
 
 ## Limitations
 

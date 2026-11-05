@@ -6,9 +6,13 @@ from undercurrent.analysis import driver_screening
 from undercurrent.analysis.driver_screening import (
     HORIZON,
     ccf_table,
+    driver_corr_table,
     granger_table,
+    lagged_corr_table,
     predictive_h4_table,
 )
+from undercurrent.backtest.evaluate import block_bootstrap_ci, block_indices
+from undercurrent.data.weekly import to_weekly_asof
 
 SPLIT = pd.Timestamp("2016-01-01")
 
@@ -22,6 +26,24 @@ def synthetic_returns(seed: int = 0) -> pd.DataFrame:
     target = 0.8 * np.roll(lead, 1) + rng.normal(0, 0.01, len(weeks))
     frame = pd.DataFrame({"target": target, "lead": lead, "noise": noise}, index=weeks)
     return frame.iloc[1:]  # np.roll wraps the last lead value to the front
+
+
+def h4_returns(seed: int = 1) -> pd.DataFrame:
+    """Weekly returns where ``lead4`` moves the target four weeks later and ``noise`` does not.
+
+    So the target's next 4-week change is 0.5 x ``lead4``'s past 4-week change, plus noise.
+    """
+    rng = np.random.default_rng(seed)
+    weeks = pd.date_range("2008-01-04", "2019-12-27", freq="W-FRI")
+    lead4 = rng.normal(0, 0.02, len(weeks))
+    noise = rng.normal(0, 0.02, len(weeks))
+    target = 0.5 * np.roll(lead4, 4) + rng.normal(0, 0.01, len(weeks))
+    frame = pd.DataFrame({"target": target, "lead4": lead4, "noise": noise}, index=weeks)
+    return frame.iloc[4:]  # np.roll wraps the last four lead4 values to the front
+
+
+def _selection_row(table: pd.DataFrame, driver: str) -> pd.Series:
+    return table.set_index(["window", "driver"]).loc[("selection", driver)]
 
 
 def test_granger_detects_a_one_week_lead_and_not_noise():
@@ -49,24 +71,196 @@ def test_predictive_selection_rows_end_before_the_split():
     assert table.loc[("selection", "lead"), "n"] == len(rows)
 
 
-def test_weekly_returns_rejects_non_positive_levels(monkeypatch):
-    weeks = pd.date_range("2020-01-03", periods=5, freq="W-FRI")
-    frames = {
-        "target": pd.DataFrame({"value": [1.0, 2.0, 3.0, 4.0, 5.0]}, index=weeks),
-        "anomaly": pd.DataFrame({"value": [0.5, -0.2, 0.1, 0.3, 0.2]}, index=weeks),
-    }
-    monkeypatch.setattr(driver_screening, "load_weekly", lambda sid, weeks=None: frames[sid])
-    with pytest.raises(ValueError, match="anomaly"):
-        driver_screening.weekly_returns("target", ["anomaly"])
+def test_predictive_h4_ci_excludes_zero_for_a_4_week_lead():
+    table = predictive_h4_table(h4_returns(), "target", SPLIT, n_boot=1000)
+    row = _selection_row(table, "lead4")
+    assert row["beta"] == pytest.approx(0.5, abs=0.15)  # true slope 0.5
+    assert 0 < row["ci_low"] < row["beta"] < row["ci_high"]
+    assert row["p_value"] < 0.01
 
 
-def test_weekly_returns_rejects_a_driver_that_starts_after_the_split(monkeypatch):
-    # Like usd_broad: first published in 2019, so nothing to screen before a 2016 split.
-    weeks = pd.date_range("2015-11-06", periods=12, freq="W-FRI")  # to 2016-01-22
-    frames = {
-        "target": pd.DataFrame({"value": np.arange(1.0, 13.0)}, index=weeks),
-        "late": pd.DataFrame({"value": [np.nan] * 9 + [1.0, 1.1, 1.2]}, index=weeks),
+def test_predictive_h4_ci_includes_zero_for_noise():
+    table = predictive_h4_table(h4_returns(), "target", SPLIT, n_boot=1000)
+    row = _selection_row(table, "noise")
+    assert row["ci_low"] < 0 < row["ci_high"]
+    assert row["p_value"] > 0.05
+
+
+def test_predictive_h4_same_seed_same_output():
+    returns = h4_returns()
+    first = predictive_h4_table(returns, "target", SPLIT, n_boot=500, seed=7)
+    again = predictive_h4_table(returns, "target", SPLIT, n_boot=500, seed=7)
+    pd.testing.assert_frame_equal(first, again)
+    other = predictive_h4_table(returns, "target", SPLIT, n_boot=500, seed=8)
+    assert (first["ci_low"] != other["ci_low"]).any()  # the seed drives the resampling
+
+
+def test_predictive_h4_is_an_8_week_block_bootstrap_of_the_slope():
+    returns = h4_returns()
+    table = predictive_h4_table(returns, "target", SPLIT)
+    # selection rows by hand: a full past 4 weeks, and next 4 weeks that end before the split
+    index = returns.index
+    rows = index[(index >= index[HORIZON - 1]) & (index + pd.Timedelta(weeks=HORIZON) < SPLIT)]
+    y = returns["target"].rolling(HORIZON).sum().shift(-HORIZON)[rows].to_numpy()
+    x = returns["noise"].rolling(HORIZON).sum()[rows].to_numpy()
+    # blocks of 8 weekly rows, 5000 resamples, the project seed; one fitted slope per resample
+    resamples = block_indices(len(rows), 8, 5000, 20261016)
+    slopes = np.array([np.polyfit(x[i], y[i], 1)[0] for i in resamples])
+    row = _selection_row(table, "noise")
+    assert row["beta"] == pytest.approx(np.polyfit(x, y, 1)[0])
+    assert row["ci_low"] == pytest.approx(np.percentile(slopes, 2.5))
+    assert row["ci_high"] == pytest.approx(np.percentile(slopes, 97.5))
+    share = min((slopes <= 0).mean(), (slopes >= 0).mean())
+    assert row["p_value"] == pytest.approx(min(1.0, 2 * share))
+
+
+def test_lagged_corr_ci_excludes_zero_for_lead():
+    table = lagged_corr_table(synthetic_returns(), "target", SPLIT, lags=[1], n_boot=500)
+    row = table[(table["window"] == "selection") & (table["driver"] == "lead")].iloc[0]
+    assert row["ci_low"] > 0
+    assert row["ci_low"] < row["corr"] < row["ci_high"]
+
+
+def test_lagged_corr_ci_includes_zero_for_noise():
+    table = lagged_corr_table(synthetic_returns(), "target", SPLIT, lags=[1], n_boot=500)
+    row = table[(table["window"] == "selection") & (table["driver"] == "noise")].iloc[0]
+    assert row["ci_low"] < 0 < row["ci_high"]
+
+
+def test_driver_corr_flags_near_duplicate():
+    returns = synthetic_returns()
+    returns["twin"] = returns["noise"] + 0.1 * np.random.default_rng(5).normal(
+        0, 0.02, len(returns)
+    )
+    table = driver_corr_table(
+        returns, ["noise", "twin", "lead"], returns.index[0], SPLIT, n_boot=200
+    )
+    pairs = table.set_index(["driver", "other"])
+    assert list(pairs.index) == [("noise", "twin"), ("noise", "lead"), ("twin", "lead")]
+    assert pairs.loc[("noise", "twin"), "corr"] > 0.9
+    assert pairs.loc[("noise", "twin"), "ci_low"] > 0.9
+    assert abs(pairs.loc[("noise", "lead"), "corr"]) < 0.3
+    selection = returns.index[returns.index < SPLIT]
+    assert (pairs["n"] == len(selection)).all()
+
+
+def test_driver_corr_aligns_drivers_by_observation_week_not_release(monkeypatch):
+    """Two drivers that move together on the same days, one released 1 day later, one 7.
+
+    On as-of Fridays the slow one shows last week's move, so the weekly changes barely
+    overlap; placed by observation week they are the same move.
+    """
+    days = pd.bdate_range("2007-12-03", "2016-06-30")
+    rng = np.random.default_rng(11)
+    walk = np.cumsum(rng.normal(0, 0.01, len(days)))
+    levels = {
+        "fast": 100 * np.exp(walk),
+        "slow": 50 * np.exp(walk + rng.normal(0, 0.001, len(days))),
     }
-    monkeypatch.setattr(driver_screening, "load_weekly", lambda sid, weeks=None: frames[sid])
-    with pytest.raises(ValueError, match="late"):
-        driver_screening.weekly_returns("target", ["late"], SPLIT)
+    lags = {"fast": 1, "slow": 7}
+    tables = {
+        sid: pd.DataFrame(
+            {
+                "series_id": sid,
+                "observation_date": days,
+                "value": levels[sid],
+                "release_date": days + pd.Timedelta(days=lags[sid]),
+            }
+        )
+        for sid in levels
+    }
+    registry = {sid: {"path": f"{sid}.parquet", "positive": True} for sid in tables}
+    monkeypatch.setattr(driver_screening, "load_registry", lambda *a, **k: registry)
+    monkeypatch.setattr(
+        driver_screening, "read_clean", lambda path, positive=True: tables[path.stem]
+    )
+
+    weeks = pd.date_range("2008-01-04", "2015-12-25", freq="W-FRI")
+    as_of = pd.DataFrame({sid: to_weekly_asof(tables[sid], weeks)["value"] for sid in tables})
+    as_of_corr = np.log(as_of).diff().corr().loc["fast", "slow"]
+    assert as_of_corr < 0.5  # the release lags shift the slow driver by a week
+
+    by_observation = driver_screening.observation_week_changes(["fast", "slow"])
+    row = driver_corr_table(by_observation, ["fast", "slow"], weeks[0], SPLIT, n_boot=200).iloc[0]
+    assert row["corr"] > 0.99 and row["ci_low"] > 0.99
+    assert row["n"] == len(weeks)  # from the start week to the last Friday before the split
+
+
+def test_short_driver_does_not_shrink_others():
+    returns = synthetic_returns()
+    full = granger_table(returns, "target", SPLIT)
+    returns["short"] = returns["noise"].where(returns.index >= "2014-06-01")
+    tables = {
+        "granger": granger_table(returns, "target", SPLIT),
+        "ccf": ccf_table(returns, "target", SPLIT),
+        "predictive": predictive_h4_table(returns, "target", SPLIT),
+        "lagged": lagged_corr_table(returns, "target", SPLIT, lags=[1], n_boot=50),
+    }
+    key = (full["window"] == "selection") & (full["driver"] == "lead")
+    lead = tables["granger"][
+        (tables["granger"]["window"] == "selection") & (tables["granger"]["driver"] == "lead")
+    ]
+    assert list(lead["n"]) == list(full.loc[key, "n"])
+    for name, table in tables.items():
+        short = table[(table["window"] == "selection") & (table["driver"] == "short")]
+        assert (short["note"] == "too short").all(), name
+        stat = {"granger": "p_value", "ccf": "corr_raw", "predictive": "beta", "lagged": "corr"}[
+            name
+        ]
+        assert short[stat].isna().all(), name
+    short_pred = tables["predictive"].set_index(["window", "driver"]).loc[("selection", "short")]
+    assert np.isnan(short_pred["beta"]) and np.isnan(short_pred["p_holm"])
+    # the other drivers are still adjusted among themselves, and the family size says so
+    predictive = tables["predictive"].set_index(["window", "driver"])
+    lead_pred = predictive.loc[("selection", "lead")]
+    assert lead_pred["p_holm"] == lead_pred["p_holm"]
+    assert lead_pred["holm_tests"] == 2  # lead and noise; short is left out
+    assert predictive.loc[("evaluation", "lead"), "holm_tests"] == 3
+    assert (
+        tables["predictive"].set_index(["window", "driver"]).loc[("evaluation", "short"), "note"]
+        == ""
+    )
+
+
+def test_non_positive_series_uses_differences(monkeypatch):
+    weeks = pd.date_range("2020-01-03", periods=200, freq="W-FRI")
+    rng = np.random.default_rng(3)
+    frames = {
+        "target": pd.DataFrame({"value": 100 + np.cumsum(rng.normal(0, 1, 200)) + 50}, index=weeks),
+        "anomaly": pd.DataFrame({"value": rng.normal(0, 1, 200)}, index=weeks),
+    }
+    registry = {"target": {"positive": True}, "anomaly": {"positive": False}}
+    monkeypatch.setattr(driver_screening, "load_registry", lambda: registry)
+    monkeypatch.setattr(
+        driver_screening, "load_weekly", lambda sid, registry=None, weeks=None: frames[sid]
+    )
+    changes = driver_screening.weekly_changes("target", ["anomaly"])
+    expected = frames["anomaly"]["value"].diff()
+    pd.testing.assert_series_equal(changes["anomaly"], expected, check_names=False)
+    table = lagged_corr_table(changes, "target", pd.Timestamp("2023-01-01"), lags=[1], n_boot=50)
+    assert np.isfinite(table.loc[table["window"] != "evaluation", "corr"]).all()  # 44 weeks
+
+
+def test_block_bootstrap_ci_unchanged():
+    values = np.sin(np.arange(40) * 0.7) + np.arange(40) * 0.05
+    assert block_bootstrap_ci(values) == pytest.approx(
+        (0.5725512237516611, 1.4472582696683036), abs=1e-12
+    )
+    assert block_bootstrap_ci(values, block=3, n_boot=1000, level=0.9, seed=7) == pytest.approx(
+        (0.6687522847070253, 1.330004491030504), abs=1e-12
+    )
+
+
+def test_names_limit_the_windows_computed():
+    returns = synthetic_returns()
+    full = lagged_corr_table(returns, "target", SPLIT, lags=[1], n_boot=50)
+    only = lagged_corr_table(returns, "target", SPLIT, lags=[1], n_boot=50, names=("selection",))
+    assert set(only["window"]) == {"selection"}
+    pd.testing.assert_frame_equal(
+        only.reset_index(drop=True), full[full["window"] == "selection"].reset_index(drop=True)
+    )
+    h4 = predictive_h4_table(returns, "target", SPLIT, n_boot=50, names=("selection",))
+    assert set(h4["window"]) == {"selection"}
+    assert set(granger_table(returns, "target", SPLIT, names=("selection",))["window"]) == {
+        "selection"
+    }
