@@ -86,6 +86,19 @@ def test_predictive_h4_ci_includes_zero_for_noise():
     assert row["p_value"] > 0.05
 
 
+def test_predictive_h4_r2_is_the_squared_correlation_with_an_interval_around_it():
+    returns = h4_returns()
+    table = predictive_h4_table(returns, "target", SPLIT, n_boot=1000)
+    lead, noise = _selection_row(table, "lead4"), _selection_row(table, "noise")
+    index = returns.index
+    rows = index[(index >= index[HORIZON - 1]) & (index + pd.Timedelta(weeks=HORIZON) < SPLIT)]
+    y = returns["target"].rolling(HORIZON).sum().shift(-HORIZON)[rows]
+    x = returns["lead4"].rolling(HORIZON).sum()[rows]
+    assert lead["r2"] == pytest.approx(x.corr(y) ** 2)
+    assert 0 <= lead["r2_low"] < lead["r2"] < lead["r2_high"] <= 1
+    assert lead["r2_low"] > noise["r2_high"]  # a real 4-week lead explains more than noise
+
+
 def test_predictive_h4_same_seed_same_output():
     returns = h4_returns()
     first = predictive_h4_table(returns, "target", SPLIT, n_boot=500, seed=7)

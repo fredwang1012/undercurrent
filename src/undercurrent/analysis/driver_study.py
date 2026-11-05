@@ -191,6 +191,13 @@ def _interval(value: float, lo: float, hi: float, digits: int = 2) -> str:
     return f"{value:+.{digits}f} [{lo:+.{digits}f}, {hi:+.{digits}f}]{star}"
 
 
+def _r2_text(value: float, lo: float, hi: float) -> str:
+    """R squared in percent with its interval, e.g. ``0.4% [0.0%, 2.1%]``."""
+    if np.isnan(value):
+        return TOO_SHORT
+    return f"{100 * value:.1f}% [{100 * lo:.1f}%, {100 * hi:.1f}%]"
+
+
 def _p(value: float) -> str:
     if np.isnan(value):
         return TOO_SHORT
@@ -499,7 +506,11 @@ def _method(
         "at 1; `h=4 Holm p` adjusts it across the drivers, separately for each target. A p "
         f"of 0 (no resampled slope on the other side of zero) is shown as < {_p_floor(n_boot):g}, "
         f"the smallest non-zero p with {n_boot} resamples (2/{n_boot}), and a Holm p of 0 as "
-        "that bound times the number of drivers.",
+        "that bound times the number of drivers. `h = 4 R²` is the share of the variance of "
+        "the target's next 4-week change that the line explains (the squared correlation of "
+        "the regression rows), in percent, with a 95% interval from the same resamples. An "
+        "R² cannot be negative and resampling pushes it up a little, so an interval that "
+        "starts near 0% means the driver explains about nothing.",
         "- **Granger test:** does the driver's past add to an AR model of the target "
         "(lag order chosen by BIC, HC3 Wald test)? `Granger Holm p` adjusts the Granger "
         "p-values across the drivers in this study, separately for each target.",
@@ -601,6 +612,7 @@ def _card(
                     "h = 4 beta [95% CI]": _interval(p["beta"], p["ci_low"], p["ci_high"]),
                     "h=4 p": _boot_p(p["p_value"], n_boot),
                     "h=4 Holm p": _boot_p(p["p_holm"], n_boot, int(p["holm_tests"])),
+                    "h = 4 R² [95% CI]": _r2_text(p["r2"], p["r2_low"], p["r2_high"]),
                     "n (weeks)": int(p["n"]),
                 }
             ]

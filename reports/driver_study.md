@@ -41,7 +41,7 @@ Every candidate with its decision and reason, including candidates that have no 
 - **Close times (H3L's rule 4):** every driver value enters at least one day after the day it describes (`lag_min_days` in the coverage table), so a same-day close from a later market cannot reach a Friday origin.
 - **Driver-to-driver correlations:** these compare drivers only, so each driver is placed in the week its values describe, not the week they were released: its last observation in each Friday-ending week, by observation date. On the Fridays above, two drivers with different release lags would show the same move in different weeks. Weekly changes as above, on the weeks from 2008-01-04 (palm_oil_usd's first week, from which every target has data) to 2015-12-25; each pair uses the weeks where both drivers have a change, and its n is shown.
 - **Correlations:** each has a 95% moving-block bootstrap interval (block 4, 5000 resamples, seed 20261016).
-- **h = 4 beta:** the target's next 4-week change regressed on the driver's past 4-week change, with a 95% moving-block bootstrap interval (8-week blocks, 5000 resamples, seed 20261016) over the regression rows. A block is twice the 4-week horizon, so most of the overlap between consecutive 4-week returns stays inside a block. Only rows whose 4 forward weeks also end inside the selection window are used. `h=4 p` is two-sided: twice the smaller share of resampled slopes at or below zero and at or above zero, capped at 1; `h=4 Holm p` adjusts it across the drivers, separately for each target. A p of 0 (no resampled slope on the other side of zero) is shown as < 0.0004, the smallest non-zero p with 5000 resamples (2/5000), and a Holm p of 0 as that bound times the number of drivers.
+- **h = 4 beta:** the target's next 4-week change regressed on the driver's past 4-week change, with a 95% moving-block bootstrap interval (8-week blocks, 5000 resamples, seed 20261016) over the regression rows. A block is twice the 4-week horizon, so most of the overlap between consecutive 4-week returns stays inside a block. Only rows whose 4 forward weeks also end inside the selection window are used. `h=4 p` is two-sided: twice the smaller share of resampled slopes at or below zero and at or above zero, capped at 1; `h=4 Holm p` adjusts it across the drivers, separately for each target. A p of 0 (no resampled slope on the other side of zero) is shown as < 0.0004, the smallest non-zero p with 5000 resamples (2/5000), and a Holm p of 0 as that bound times the number of drivers. `h = 4 R²` is the share of the variance of the target's next 4-week change that the line explains (the squared correlation of the regression rows), in percent, with a 95% interval from the same resamples. An R² cannot be negative and resampling pushes it up a little, so an interval that starts near 0% means the driver explains about nothing.
 - **Granger test:** does the driver's past add to an AR model of the target (lag order chosen by BIC, HC3 Wald test)? `Granger Holm p` adjusts the Granger p-values across the drivers in this study, separately for each target.
 - **Reading the tables:** `*` marks an interval that excludes zero. An interval with a bound that would print as 0.00 gets 3 decimals, or 4 if needed. With fewer than 104 weeks in the window there is no statistic (`too short`).
 - **Figures and tables:** returns and statistics only, never price levels.
@@ -127,9 +127,9 @@ Driver decisions are in the Shortlist above.
 
 **brent vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.977 | 1.000 | +0.03 [-0.14, +0.26] | 0.678 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.977 | 1.000 | +0.03 [-0.14, +0.26] | 0.678 | 1.000 | 0.1% [0.0%, 6.9%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -139,9 +139,9 @@ Driver decisions are in the Shortlist above.
 
 **brent vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.892 | 1.000 | +0.08 [-0.07, +0.23] | 0.284 | 1.000 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.892 | 1.000 | +0.08 [-0.07, +0.23] | 0.284 | 1.000 | 1.1% [0.0%, 8.4%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -165,9 +165,9 @@ Driver decisions are in the Shortlist above.
 
 **ulsd_nyh_fred vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.844 | 1.000 | +0.00 [-0.16, +0.23] | 0.868 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.844 | 1.000 | +0.00 [-0.16, +0.23] | 0.868 | 1.000 | 0.0% [0.0%, 5.4%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -177,9 +177,9 @@ Driver decisions are in the Shortlist above.
 
 **ulsd_nyh_fred vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.918 | 1.000 | +0.06 [-0.09, +0.22] | 0.432 | 1.000 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.918 | 1.000 | +0.06 [-0.09, +0.22] | 0.432 | 1.000 | 0.5% [0.0%, 5.9%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -203,9 +203,9 @@ Driver decisions are in the Shortlist above.
 
 **diesel_gulf vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.806 | 1.000 | +0.00 [-0.16, +0.22] | 0.868 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.806 | 1.000 | +0.00 [-0.16, +0.22] | 0.868 | 1.000 | 0.0% [0.0%, 5.3%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -215,9 +215,9 @@ Driver decisions are in the Shortlist above.
 
 **diesel_gulf vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.949 | 1.000 | +0.05 [-0.10, +0.20] | 0.464 | 1.000 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.949 | 1.000 | +0.05 [-0.10, +0.20] | 0.464 | 1.000 | 0.4% [0.0%, 5.4%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -241,9 +241,9 @@ Driver decisions are in the Shortlist above.
 
 **natural_gas vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.331 | 1.000 | +0.04 [-0.07, +0.13] | 0.508 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.331 | 1.000 | +0.04 [-0.07, +0.13] | 0.508 | 1.000 | 0.3% [0.0%, 4.2%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -253,9 +253,9 @@ Driver decisions are in the Shortlist above.
 
 **natural_gas vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.755 | 1.000 | +0.06 [-0.02, +0.15] | 0.155 | 1.000 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.755 | 1.000 | +0.06 [-0.02, +0.15] | 0.155 | 1.000 | 1.0% [0.0%, 6.1%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -279,9 +279,9 @@ Driver decisions are in the Shortlist above.
 
 **usdmyr_bnm vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.326 | 1.000 | -0.25 [-0.95, +0.35] | 0.473 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.326 | 1.000 | -0.25 [-0.95, +0.35] | 0.473 | 1.000 | 0.4% [0.0%, 4.3%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -291,9 +291,9 @@ Driver decisions are in the Shortlist above.
 
 **usdmyr_bnm vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.012 | 0.174 | -0.59 [-1.21, -0.11]* | 0.020 | 0.294 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.012 | 0.174 | -0.59 [-1.21, -0.11]* | 0.020 | 0.294 | 2.7% [0.1%, 9.2%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -317,9 +317,9 @@ Driver decisions are in the Shortlist above.
 
 **brl_usd vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.697 | 1.000 | -0.24 [-0.65, +0.17] | 0.289 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.697 | 1.000 | -0.24 [-0.65, +0.17] | 0.289 | 1.000 | 1.7% [0.0%, 11.2%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -329,9 +329,9 @@ Driver decisions are in the Shortlist above.
 
 **brl_usd vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.040 | 0.520 | -0.24 [-0.54, +0.08] | 0.149 | 1.000 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.040 | 0.520 | -0.24 [-0.54, +0.08] | 0.149 | 1.000 | 2.2% [0.0%, 10.1%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -355,9 +355,9 @@ Driver decisions are in the Shortlist above.
 
 **cad_usd vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.535 | 1.000 | -0.11 [-0.61, +0.39] | 0.594 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.535 | 1.000 | -0.11 [-0.61, +0.39] | 0.594 | 1.000 | 0.1% [0.0%, 3.5%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -367,9 +367,9 @@ Driver decisions are in the Shortlist above.
 
 **cad_usd vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.282 | 1.000 | -0.18 [-0.57, +0.27] | 0.410 | 1.000 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.282 | 1.000 | -0.18 [-0.57, +0.27] | 0.410 | 1.000 | 0.4% [0.0%, 4.4%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -393,9 +393,9 @@ Driver decisions are in the Shortlist above.
 
 **cny_usd vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.176 | 1.000 | +0.89 [-1.47, +3.48] | 0.359 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.176 | 1.000 | +0.89 [-1.47, +3.48] | 0.359 | 1.000 | 0.3% [0.0%, 5.1%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -405,9 +405,9 @@ Driver decisions are in the Shortlist above.
 
 **cny_usd vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.124 | 1.000 | -0.75 [-2.71, +1.13] | 0.424 | 1.000 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.124 | 1.000 | -0.75 [-2.71, +1.13] | 0.424 | 1.000 | 0.3% [0.0%, 4.0%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -431,9 +431,9 @@ Driver decisions are in the Shortlist above.
 
 **inr_usd vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.473 | 1.000 | -0.44 [-1.16, +0.26] | 0.224 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.473 | 1.000 | -0.44 [-1.16, +0.26] | 0.224 | 1.000 | 1.6% [0.0%, 10.7%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -443,9 +443,9 @@ Driver decisions are in the Shortlist above.
 
 **inr_usd vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.713 | 1.000 | -0.46 [-1.04, +0.08] | 0.100 | 1.000 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.713 | 1.000 | -0.46 [-1.04, +0.08] | 0.100 | 1.000 | 2.3% [0.0%, 10.8%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -469,9 +469,9 @@ Driver decisions are in the Shortlist above.
 
 **usd_index vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.294 | 1.000 | -0.58 [-1.46, +0.31] | 0.200 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.294 | 1.000 | -0.58 [-1.46, +0.31] | 0.200 | 1.000 | 1.3% [0.0%, 7.1%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -481,9 +481,9 @@ Driver decisions are in the Shortlist above.
 
 **usd_index vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.181 | 1.000 | -0.750 [-1.514, -0.005]* | 0.048 | 0.678 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.181 | 1.000 | -0.750 [-1.514, -0.005]* | 0.048 | 0.678 | 2.7% [0.1%, 9.9%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -507,9 +507,9 @@ Driver decisions are in the Shortlist above.
 
 **nino34 vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.883 | 1.000 | -0.02 [-0.05, +0.01] | 0.277 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.883 | 1.000 | -0.02 [-0.05, +0.01] | 0.277 | 1.000 | 0.5% [0.0%, 4.6%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -519,9 +519,9 @@ Driver decisions are in the Shortlist above.
 
 **nino34 vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.404 | 1.000 | -0.01 [-0.03, +0.01] | 0.320 | 1.000 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.404 | 1.000 | -0.01 [-0.03, +0.01] | 0.320 | 1.000 | 0.2% [0.0%, 2.7%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -545,9 +545,9 @@ Driver decisions are in the Shortlist above.
 
 **rain_palm vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.902 | 1.000 | -0.000 [-0.002, +0.001] | 0.547 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.902 | 1.000 | -0.000 [-0.002, +0.001] | 0.547 | 1.000 | 0.1% [0.0%, 1.6%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -557,9 +557,9 @@ Driver decisions are in the Shortlist above.
 
 **rain_palm vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.416 | 1.000 | -0.001 [-0.003, +0.001] | 0.236 | 1.000 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.416 | 1.000 | -0.001 [-0.003, +0.001] | 0.236 | 1.000 | 0.2% [0.0%, 2.6%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -583,9 +583,9 @@ Driver decisions are in the Shortlist above.
 
 **corn vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.238 | 1.000 | +0.01 [-0.17, +0.16] | 0.984 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.238 | 1.000 | +0.01 [-0.17, +0.16] | 0.984 | 1.000 | 0.0% [0.0%, 4.5%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -595,9 +595,9 @@ Driver decisions are in the Shortlist above.
 
 **corn vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.313 | 1.000 | +0.109 [-0.005, +0.215] | 0.057 | 0.744 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.313 | 1.000 | +0.109 [-0.005, +0.215] | 0.057 | 0.744 | 1.9% [0.0%, 7.7%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -621,9 +621,9 @@ Driver decisions are in the Shortlist above.
 
 **soybeans vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.293 | 1.000 | -0.01 [-0.23, +0.20] | 0.871 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.293 | 1.000 | -0.01 [-0.23, +0.20] | 0.871 | 1.000 | 0.0% [0.0%, 5.9%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -633,9 +633,9 @@ Driver decisions are in the Shortlist above.
 
 **soybeans vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.147 | 1.000 | -0.00 [-0.17, +0.16] | 0.983 | 1.000 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.147 | 1.000 | -0.00 [-0.17, +0.16] | 0.983 | 1.000 | 0.0% [0.0%, 4.3%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -659,9 +659,9 @@ Driver decisions are in the Shortlist above.
 
 **wheat vs palm_oil_usd**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.026 | 0.388 | +0.05 [-0.12, +0.21] | 0.621 | 1.000 | 409 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.026 | 0.388 | +0.05 [-0.12, +0.21] | 0.621 | 1.000 | 0.3% [0.0%, 4.7%] | 409 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -671,9 +671,9 @@ Driver decisions are in the Shortlist above.
 
 **wheat vs soybean_oil**, statistics on the selection window
 
-| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
-|---|---|---|---|---|---|---|
-| 1 | 0.034 | 0.472 | +0.07 [-0.05, +0.19] | 0.293 | 1.000 | 447 |
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.034 | 0.472 | +0.07 [-0.05, +0.19] | 0.293 | 1.000 | 0.8% [0.0%, 5.7%] | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|

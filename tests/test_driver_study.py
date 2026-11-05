@@ -189,7 +189,7 @@ def test_card_shows_the_h4_p_values_after_the_beta(study, monkeypatch):
     card = text.split("### crude")[1].split("### monthly")[0]
     header = (
         "| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p "
-        "| h=4 Holm p | n (weeks) |"
+        "| h=4 Holm p | h = 4 R² [95% CI] | n (weeks) |"
     )
     assert header in card
     row = card.split(header)[1].splitlines()[2]  # the line after the header's rule
