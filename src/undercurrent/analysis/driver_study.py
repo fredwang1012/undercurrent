@@ -25,7 +25,7 @@ Usage
 
     python -m undercurrent.analysis.driver_study --targets palm_oil_usd soybean_oil \\
         --drivers brent ulsd_nyh_fred diesel_gulf natural_gas usdmyr_bnm brl_usd \\
-        cad_usd cny_usd inr_usd usd_index nino34 rain_palm corn
+        cad_usd cny_usd inr_usd usd_index nino34 rain_palm corn soybeans wheat
 """
 
 from __future__ import annotations
@@ -76,6 +76,8 @@ DEFAULT_DRIVERS = [
     "nino34",
     "rain_palm",
     "corn",
+    "soybeans",
+    "wheat",
 ]
 
 DRIVER_COLOR = "#2a78d6"
