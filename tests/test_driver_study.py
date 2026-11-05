@@ -114,6 +114,35 @@ def test_one_section_per_driver(study):
     assert "### crude" in text and "### monthly" in text
 
 
+def test_card_has_a_row_per_horizon_and_the_report_an_overview(study):
+    text = driver_study.build_driver_study(["oil"], ["crude", "monthly"], SPLIT, n_boot=50)
+    assert "## Results by horizon" in text
+    card = text.split("### crude")[1].split("### monthly")[0]
+    table = card.split("By horizon: oil's next h-week change on crude's past h-week change")[1]
+    rows = [
+        line for line in table.splitlines() if line.startswith("| ") and "h (weeks)" not in line
+    ]
+    assert [row.split("|")[1].strip() for row in rows[:4]] == ["1", "4", "8", "13"]
+
+
+def test_a_result_that_survives_adjustment_gets_four_robustness_rows(study, monkeypatch):
+    predictive_table = driver_screening.predictive_table
+
+    def crude_survives_at_h1(*args, **kwargs):
+        table = predictive_table(*args, **kwargs)
+        if table["horizon"].iloc[0] == 1:
+            table.loc[table["driver"] == "crude", "p_holm"] = 0.0
+        return table
+
+    monkeypatch.setattr(driver_screening, "predictive_table", crude_survives_at_h1)
+    text = driver_study.build_driver_study(["oil"], ["crude", "monthly"], SPLIT, n_boot=50)
+    section = text.split("## Robustness of the results that survive adjustment")[1]
+    section = section.split("## ")[0]
+    rows = [row for row in section.splitlines() if row.startswith("| 1 | oil | crude |")]
+    samples = [row.split("|")[4].strip() for row in rows]
+    assert samples == ["whole window", "to 2011", "from 2012", "without 2008-07 to 2009-06"]
+
+
 def test_decision_text_comes_from_the_shortlist(study):
     text = driver_study.build_driver_study(["oil"], ["crude", "monthly"], SPLIT, n_boot=50)
     assert "keep" in text and "clean energy channel" in text

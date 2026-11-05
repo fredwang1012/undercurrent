@@ -18,11 +18,11 @@ Every candidate with its decision and reason, including candidates that have no 
 | cny_usd | buyer FX | drop | Buyer FX keeps one member, and India has the clearer story for both oils (largest vegetable oil importer); China matters mainly for soybeans, and the yuan is a managed rate, so weekly moves are small. Not a near-duplicate of the dollar index (+0.29 [+0.21, +0.38]). h=4 beta palm +0.89 [-1.47, +3.48], soybean -0.75 [-2.71, +1.13]: intervals too wide to say anything. |
 | inr_usd | buyer FX | keep | Buyer FX member. Free daily FRED H.10 source from 1973. India is the largest vegetable oil importer, so the story covers both oils. Not a near-duplicate of the dollar index (+0.58 [+0.50, +0.64]) or of USD/MYR (+0.49 [+0.41, +0.58]). h=4 beta palm -0.44 [-1.16, +0.26], soybean -0.46 [-1.04, +0.08] (h=4 Holm p 1.000 for both). |
 | usd_index | dollar | keep | Only dollar member. Free daily series from 1995 (goods-only index before 2019-02-04, broad index after; see decisions.md). Release dates come from ALFRED where its archive covers the rows (goods index from 2014-03) and from the fallback before that, as for Brent. Most commodities are priced in dollars. h=4 beta palm -0.58 [-1.46, +0.31]; soybean -0.750 [-1.514, -0.005]* (the upper bound is just below zero; h=4 p 0.048, h=4 Holm p 0.678: the soybean interval does not survive adjustment across the 15 drivers). It overlaps with CAD (+0.81 [+0.75, +0.87]) and BRL (+0.73 [+0.64, +0.79]), which are dropped as near-duplicates; BRL could replace it if H3L prefers commodity-specific FX. Its correlation with the kept USD/MYR is +0.61 [+0.56, +0.67], below 0.7. |
-| nino34 | weather | keep | Weather member. Free weekly NOAA series from 1981 (no vintages, conservative 7-day release lag). One official index, and the only weather member whose story covers both oils: palm yields (El Nino dries South-East Asia) and soybean yields (persistent La Nina cuts US and southeast South American soybean yields; Hamed et al. 2023, Earth System Dynamics 14:255-272, doi:10.5194/esd-14-255-2023). rain_palm is five hand-picked points and its story covers palm only (rule step 2). h=4 beta palm -0.02 [-0.05, +0.01], soybean -0.01 [-0.03, +0.01] (h=4 Holm p 1.000 for both). One lag-2 correlation with soybean oil excludes zero (+0.10 [+0.01, +0.18]), among 16 lag correlations, so it is not read as a signal. |
-| rain_palm | weather | drop | Second weather member, dropped on the one-per-family step and not on its statistics. Its story covers palm only, so rule step 2 favours nino34. Neither driver's selection-window statistics separate them: nino34 has no palm lag correlation excluding zero and a palm h=4 beta of -0.02 [-0.05, +0.01]; rain_palm has one, at lag 2 (-0.14 [-0.23, -0.04]), among 16 lag correlations, so it is not read as a signal. Palm Granger p 0.902 (Granger Holm p 1.000). Reopen if H3L supplies a weather dataset. |
+| nino34 | weather | keep | Weather member. Free weekly NOAA series from 1981 (no vintages, conservative 7-day release lag). One official index, and the only weather member whose story covers both oils: palm yields (El Nino dries South-East Asia) and soybean yields (persistent La Nina cuts US and southeast South American soybean yields; Hamed et al. 2023, Earth System Dynamics 14:255-272, doi:10.5194/esd-14-255-2023). rain_palm is five hand-picked points and its story covers palm only (rule step 2). h=4 beta palm -0.02 [-0.05, +0.01], soybean -0.01 [-0.03, +0.01] (h=4 Holm p 1.000 for both). One lag-2 correlation with soybean oil excludes zero (+0.10 [+0.01, +0.18]), among 16 lag correlations, so it is not read as a signal. At 13 weeks it is the one result in the study that survives adjustment for both oils (slope palm -0.12 [-0.19, -0.06], R² 19.8%; soybean -0.10 [-0.15, -0.05], R² 18.9%; Holm p below 0.024 even across all 4 horizons) and holds in both halves of the window and without 2008-09: a move toward La Nina goes with higher prices over the next quarter. The window holds only a few ENSO episodes, so this is a hypothesis for Task 2, not a finding. |
+| rain_palm | weather | drop | Second weather member, dropped on the one-per-family step and not on its statistics. Its story covers palm only, so rule step 2 favours nino34. Neither driver's selection-window statistics separate them: nino34 has no palm lag correlation excluding zero and a palm h=4 beta of -0.02 [-0.05, +0.01]; rain_palm has one, at lag 2 (-0.14 [-0.23, -0.04]), among 16 lag correlations, so it is not read as a signal. Palm Granger p 0.902 (Granger Holm p 1.000). At 13 weeks its palm slope survives adjustment within that horizon (+0.006 [+0.002, +0.009]) and has the same sign as nino34's (wetter goes with higher prices), but not across all horizons (Holm p 0.116) and not from 2012 on. Reopen if H3L supplies a weather dataset. |
 | corn | grains | keep | Grains member, kept over wheat at rule step 2: corn competes with soybeans for US acres and is tied to biofuel policy through ethanol, the same channel as vegetable oil demand for biodiesel, while wheat's story (grain sentiment, Black Sea shocks) is mainly a shock signal. Free daily Iowa corn price from 2007-01-05 in CARD's ethanol operating margins sheet, the site the soybean oil target comes from (rule step 1). CARD does not name the price's source and keeps no vintages, so values are released by a conservative rule, observation date + 7 days, as for nino34; its download terms are the same open question as the target's (question 5). A cash price, so there are no futures rolls. Not a near-duplicate of any kept driver (strongest: soybeans, +0.54 [+0.44, +0.63]; the dollar index -0.35 [-0.47, -0.23]). Selection-window evidence is null: h=4 beta palm +0.01 [-0.17, +0.16]; soybean +0.109 [-0.005, +0.215], positive as the story expects but the interval includes zero (h=4 p 0.057, h=4 Holm p 0.744); Granger Holm p 1.000 for both; no lag correlation excludes zero. Kept as the grains member to carry into Task 2, not because it helps. |
 | soybeans | oilseed/crush | keep | Oilseed/crush member, the only one with a usable source (meal and rapeseed have none before 2018). Free weekly Iowa soybean cash price from 2004-02-06 in USDA's Grain Transportation Report, Table 2 (rule step 1); released observation date + 7 days (the report comes out the next Thursday; no vintages), and one week (2008-06-06) is dropped as a one-week basis spike against Chicago futures. A cash price, so there are no futures rolls. Story: soybean oil comes from crushing beans, so beans set the cost of oil supply; for palm, beans are the main competing oilseed. H3L's list warns that beans and soybean oil move together in the same week: with the 7-day release lag no same-week bean price reaches a forecast, and even at lag 0 (last week's beans) the correlation with soybean oil is only +0.13 [+0.01, +0.24]. Not a near-duplicate of any kept driver (strongest: corn, +0.54 [+0.44, +0.63]; Brent +0.43 [+0.31, +0.53]). Selection-window evidence is null: h=4 beta palm -0.01 [-0.23, +0.20], soybean -0.00 [-0.17, +0.16] (h=4 Holm p 1.000 for both); Granger Holm p 1.000 for both. One lag-1 correlation with palm excludes zero (+0.14 [+0.01, +0.27]), among 16 lag correlations, so it is not read as a signal. Kept as the oilseed member to carry into Task 2, not because it helps. |
-| wheat | grains | drop | Second grains member, dropped on the one-per-family step at rule step 2, not on its statistics: corn has the clearer story for the two oils (acreage and biofuel), while H3L's list calls wheat mostly a shock signal (grain sentiment, Black Sea shocks that also hit sunflower oil). Free weekly Kansas hard red winter wheat cash price from 2004-02-06 in USDA's Grain Transportation Report, Table 2; released observation date + 7 days, and three weeks (2009-06-19, 2013-09-20, 2022-03-04) are dropped as one-week basis spikes against Kansas City futures. Not a near-duplicate (strongest: soybeans, +0.51 [+0.41, +0.60]; corn +0.50 [+0.39, +0.61]). Its statistics are the most suggestive of the 15 drivers: the lag-1 correlation excludes zero for both oils (palm +0.19 [+0.08, +0.29], soybean +0.11 [+0.01, +0.21]) and Granger p is 0.026 (palm) and 0.034 (soybean), but Granger Holm p 0.388 and 0.472, and h=4 beta palm +0.05 [-0.12, +0.21], soybean +0.07 [-0.05, +0.19] (h=4 Holm p 1.000 for both). Rule step 3 is reached only when steps 1 and 2 tie, so this does not change the decision; it could replace corn if H3L prefers (question for Nov 6). |
+| wheat | grains | drop | Second grains member, dropped on the one-per-family step at rule step 2, not on its statistics: corn has the clearer story for the two oils (acreage and biofuel), while H3L's list calls wheat mostly a shock signal (grain sentiment, Black Sea shocks that also hit sunflower oil). Free weekly Kansas hard red winter wheat cash price from 2004-02-06 in USDA's Grain Transportation Report, Table 2; released observation date + 7 days, and three weeks (2009-06-19, 2013-09-20, 2022-03-04) are dropped as one-week basis spikes against Kansas City futures. Not a near-duplicate (strongest: soybeans, +0.51 [+0.41, +0.60]; corn +0.50 [+0.39, +0.61]). Its statistics are the most suggestive of the 15 drivers: the lag-1 correlation excludes zero for both oils (palm +0.19 [+0.08, +0.29], soybean +0.11 [+0.01, +0.21]) and Granger p is 0.026 (palm) and 0.034 (soybean), but Granger Holm p 0.388 and 0.472, and h=4 beta palm +0.05 [-0.12, +0.21], soybean +0.07 [-0.05, +0.19] (h=4 Holm p 1.000 for both). At 1 week, wheat on palm survives adjustment even across all 4 horizons (slope +0.15 [+0.06, +0.23], R² 3.7%, Holm p 0.024) and holds without 2008-09, but is weaker from 2012 on (p 0.073). Rule step 3 is reached only when steps 1 and 2 tie, so this does not change the decision; it could replace corn if H3L prefers (question for Nov 6). |
 | soybean_meal_crush_margin | oilseed/crush | pending | Soybeans now have a weekly series (USDA Grain Transportation Report, from 2004), but a crush margin also needs soybean meal, and no free daily or weekly meal series reaches back to 2008: USDA's Iowa Soybean Processor Report is archived only from 2018-11-27 (ESMIS) and the MARS feedstuff report (AMS_3511) from 2022-02-07 (both verified 2026-11-05); EU weekly from 2021-01-04; monthly otherwise. Pending H3L's futures source (question 1). |
 | rapeseed_canola | oilseed/crush | pending | The EU agri-food API has weekly rapeseed and crude rape oil, but only from 2021-01-04 (earlier years return no results), too short for the selection window (which ends 2015-12-31). ICE canola and Euronext rapeseed futures are licensed. USDA's daily canola report (MARS AMS_2887) starts 2020-02-26 (verified 2026-11-05). Pending H3L's futures source (question 1). The EU series is usable as a Task 2 target from 2021. |
 | coconut_oil | oilseed/crush | drop | Monthly only (World Bank Pink Sheet), and the rule drops monthly series. |
@@ -42,9 +42,48 @@ Every candidate with its decision and reason, including candidates that have no 
 - **Driver-to-driver correlations:** these compare drivers only, so each driver is placed in the week its values describe, not the week they were released: its last observation in each Friday-ending week, by observation date. On the Fridays above, two drivers with different release lags would show the same move in different weeks. Weekly changes as above, on the weeks from 2008-01-04 (palm_oil_usd's first week, from which every target has data) to 2015-12-25; each pair uses the weeks where both drivers have a change, and its n is shown.
 - **Correlations:** each has a 95% moving-block bootstrap interval (block 4, 5000 resamples, seed 20261016).
 - **h = 4 beta:** the target's next 4-week change regressed on the driver's past 4-week change, with a 95% moving-block bootstrap interval (8-week blocks, 5000 resamples, seed 20261016) over the regression rows. A block is twice the 4-week horizon, so most of the overlap between consecutive 4-week returns stays inside a block. Only rows whose 4 forward weeks also end inside the selection window are used. `h=4 p` is two-sided: twice the smaller share of resampled slopes at or below zero and at or above zero, capped at 1; `h=4 Holm p` adjusts it across the drivers, separately for each target. A p of 0 (no resampled slope on the other side of zero) is shown as < 0.0004, the smallest non-zero p with 5000 resamples (2/5000), and a Holm p of 0 as that bound times the number of drivers. `h = 4 R²` is the share of the variance of the target's next 4-week change that the line explains (the squared correlation of the regression rows), in percent, with a 95% interval from the same resamples. An R² cannot be negative and resampling pushes it up a little, so an interval that starts near 0% means the driver explains about nothing.
+- **Other horizons:** the same regression for h = 1, 4, 8, 13 weeks: the target's next h-week change on the driver's past h-week change, on the rows whose h forward weeks end inside the selection window. Its bootstrap blocks are twice the horizon and at least 4 weeks (4 for h = 1, 8 for h = 4, 16 for h = 8, 26 for h = 13). The Holm adjustment is across the drivers within each horizon and target, not across horizons. Neighbouring rows share h - 1 of their h weeks, so a 13-week regression has only about 30 non-overlapping periods in the window and wide intervals.
 - **Granger test:** does the driver's past add to an AR model of the target (lag order chosen by BIC, HC3 Wald test)? `Granger Holm p` adjusts the Granger p-values across the drivers in this study, separately for each target.
 - **Reading the tables:** `*` marks an interval that excludes zero. An interval with a bound that would print as 0.00 gets 3 decimals, or 4 if needed. With fewer than 104 weeks in the window there is no statistic (`too short`).
 - **Figures and tables:** returns and statistics only, never price levels.
+
+## Results by horizon
+
+The predictive regression at each horizon, across all drivers, on the selection window. Each driver's numbers are on its card. Holm p adjusts across the drivers within one horizon and target.
+
+| h (weeks) | target | slopes excluding zero | smallest Holm p | largest R² [95% CI] |
+|---|---|---|---|---|
+| 1 | palm_oil_usd | soybeans +0.13 [+0.01, +0.26]*; wheat +0.15 [+0.06, +0.23]* | wheat 0.006 | wheat 3.7% [0.7%, 8.3%] |
+| 1 | soybean_oil | usdmyr_bnm -0.43 [-0.76, -0.09]*; wheat +0.08 [+0.01, +0.16]* | usdmyr_bnm 0.204 | brl_usd 1.4% [0.0%, 5.7%] |
+| 4 | palm_oil_usd | none | brent 1.000 | brl_usd 1.7% [0.0%, 11.2%] |
+| 4 | soybean_oil | usdmyr_bnm -0.59 [-1.21, -0.11]*; usd_index -0.750 [-1.514, -0.005]* | usdmyr_bnm 0.294 | usd_index 2.7% [0.1%, 9.9%] |
+| 8 | palm_oil_usd | nino34 -0.05 [-0.09, -0.01]* | nino34 0.072 | nino34 3.4% [0.3%, 9.6%] |
+| 8 | soybean_oil | nino34 -0.0375 [-0.0771, -0.0002]*; corn +0.18 [+0.01, +0.34]* | corn 0.624 | corn 4.4% [0.1%, 14.9%] |
+| 13 | palm_oil_usd | nino34 -0.12 [-0.19, -0.06]*; rain_palm +0.006 [+0.002, +0.009]*; soybeans -0.29 [-0.50, -0.04]* | nino34 < 0.006 | nino34 19.8% [7.9%, 38.0%] |
+| 13 | soybean_oil | nino34 -0.10 [-0.15, -0.05]* | nino34 < 0.006 | nino34 18.9% [6.7%, 32.6%] |
+
+## Robustness of the results that survive adjustment
+
+Every regression above with a Holm p below 0.05, refitted on parts of the selection window: before and from 2012 (rows whose forward weeks cross 2012 are left out of the first half), and without the 2008-09 commodity crash (2008-07-01 to 2009-06-30). Same bootstrap as the full fit; p is not adjusted. A result that keeps its sign and stays away from zero in each part does not rest on one period, but a 13-week regression still has only about 15 non-overlapping periods in each half.
+
+| h (weeks) | target | driver | sample | beta [95% CI] | R² [95% CI] | p | n (weeks) |
+|---|---|---|---|---|---|---|---|
+| 1 | palm_oil_usd | wheat | whole window | +0.15 [+0.06, +0.23]* | 3.7% [0.7%, 8.3%] | < 0.001 | 415 |
+| 1 | palm_oil_usd | wheat | to 2011 | +0.18 [+0.06, +0.28]* | 4.9% [0.5%, 12.1%] | 0.004 | 207 |
+| 1 | palm_oil_usd | wheat | from 2012 | +0.09 [-0.01, +0.19] | 1.4% [0.0%, 6.2%] | 0.073 | 207 |
+| 1 | palm_oil_usd | wheat | without 2008-07 to 2009-06 | +0.13 [+0.04, +0.20]* | 3.3% [0.3%, 7.9%] | 0.002 | 363 |
+| 13 | palm_oil_usd | nino34 | whole window | -0.12 [-0.19, -0.06]* | 19.8% [7.9%, 38.0%] | < 0.0004 | 391 |
+| 13 | palm_oil_usd | nino34 | to 2011 | -0.15 [-0.32, -0.05]* | 22.3% [4.8%, 46.6%] | 0.002 | 183 |
+| 13 | palm_oil_usd | nino34 | from 2012 | -0.07 [-0.12, -0.03]* | 15.0% [5.0%, 35.9%] | < 0.0004 | 195 |
+| 13 | palm_oil_usd | nino34 | without 2008-07 to 2009-06 | -0.09 [-0.13, -0.04]* | 20.2% [4.2%, 43.6%] | 0.001 | 339 |
+| 13 | palm_oil_usd | rain_palm | whole window | +0.006 [+0.002, +0.009]* | 3.3% [0.5%, 9.3%] | 0.002 | 391 |
+| 13 | palm_oil_usd | rain_palm | to 2011 | +0.0090 [+0.0003, +0.0129]* | 3.6% [0.0%, 10.7%] | 0.040 | 183 |
+| 13 | palm_oil_usd | rain_palm | from 2012 | +0.003 [-0.001, +0.008] | 2.4% [0.0%, 11.5%] | 0.193 | 195 |
+| 13 | palm_oil_usd | rain_palm | without 2008-07 to 2009-06 | +0.006 [+0.001, +0.010]* | 6.4% [0.5%, 15.7%] | 0.002 | 339 |
+| 13 | soybean_oil | nino34 | whole window | -0.10 [-0.15, -0.05]* | 18.9% [6.7%, 32.6%] | < 0.0004 | 429 |
+| 13 | soybean_oil | nino34 | to 2011 | -0.13 [-0.23, -0.06]* | 22.6% [6.9%, 42.6%] | < 0.0004 | 221 |
+| 13 | soybean_oil | nino34 | from 2012 | -0.05 [-0.09, -0.03]* | 11.2% [2.9%, 31.4%] | 0.002 | 195 |
+| 13 | soybean_oil | nino34 | without 2008-07 to 2009-06 | -0.08 [-0.12, -0.03]* | 19.6% [3.7%, 36.0%] | < 0.0004 | 377 |
 
 ## Coverage
 
@@ -135,6 +174,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | +0.05 [-0.06, +0.17] | -0.06 [-0.15, +0.05] | +0.01 [-0.10, +0.12] | +0.10 [-0.03, +0.21] | -0.04 [-0.17, +0.10] | -0.05 [-0.16, +0.07] | +0.02 [-0.10, +0.14] | -0.01 [-0.12, +0.09] |
 
+By horizon: palm_oil_usd's next h-week change on brent's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.04 [-0.05, +0.14] | 0.371 | 1.000 | 0.3% [0.0%, 2.8%] | 415 |
+| 4 | +0.03 [-0.14, +0.26] | 0.678 | 1.000 | 0.1% [0.0%, 6.9%] | 409 |
+| 8 | -0.05 [-0.20, +0.15] | 0.612 | 1.000 | 0.3% [0.0%, 6.7%] | 401 |
+| 13 | -0.23 [-0.32, +0.04] | 0.134 | 1.000 | 8.0% [0.0%, 19.2%] | 391 |
+
 ![brent and soybean_oil](figures/driver_study/brent_soybean_oil.png)
 
 **brent vs soybean_oil**, statistics on the selection window
@@ -146,6 +194,15 @@ Driver decisions are in the Shortlist above.
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
 | +0.01 [-0.09, +0.11] | -0.05 [-0.13, +0.03] | +0.02 [-0.08, +0.11] | +0.08 [-0.04, +0.19] | -0.02 [-0.12, +0.10] | +0.07 [-0.04, +0.19] | +0.08 [-0.02, +0.19] | +0.02 [-0.08, +0.13] |
+
+By horizon: soybean_oil's next h-week change on brent's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.01 [-0.07, +0.09] | 0.836 | 1.000 | 0.0% [0.0%, 1.4%] | 453 |
+| 4 | +0.08 [-0.07, +0.23] | 0.284 | 1.000 | 1.1% [0.0%, 8.4%] | 447 |
+| 8 | +0.13 [-0.01, +0.28] | 0.074 | 0.893 | 3.1% [0.0%, 10.0%] | 439 |
+| 13 | +0.02 [-0.14, +0.14] | 0.954 | 1.000 | 0.1% [0.0%, 4.7%] | 429 |
 
 ### ulsd_nyh_fred
 
@@ -173,6 +230,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | +0.04 [-0.07, +0.15] | -0.06 [-0.16, +0.04] | -0.03 [-0.12, +0.07] | +0.06 [-0.08, +0.19] | -0.01 [-0.11, +0.11] | -0.07 [-0.17, +0.03] | +0.0836 [-0.0001, +0.1687] | -0.04 [-0.15, +0.06] |
 
+By horizon: palm_oil_usd's next h-week change on ulsd_nyh_fred's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.03 [-0.06, +0.13] | 0.468 | 1.000 | 0.2% [0.0%, 2.3%] | 415 |
+| 4 | +0.00 [-0.16, +0.23] | 0.868 | 1.000 | 0.0% [0.0%, 5.4%] | 409 |
+| 8 | -0.07 [-0.26, +0.24] | 0.593 | 1.000 | 0.5% [0.0%, 8.7%] | 401 |
+| 13 | -0.26 [-0.39, +0.11] | 0.206 | 1.000 | 7.1% [0.0%, 23.2%] | 391 |
+
 ![ulsd_nyh_fred and soybean_oil](figures/driver_study/ulsd_nyh_fred_soybean_oil.png)
 
 **ulsd_nyh_fred vs soybean_oil**, statistics on the selection window
@@ -184,6 +250,15 @@ Driver decisions are in the Shortlist above.
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
 | +0.01 [-0.10, +0.11] | -0.04 [-0.13, +0.05] | -0.01 [-0.11, +0.09] | +0.03 [-0.08, +0.13] | +0.04 [-0.07, +0.15] | +0.03 [-0.06, +0.12] | +0.12 [+0.03, +0.20]* | -0.05 [-0.15, +0.05] |
+
+By horizon: soybean_oil's next h-week change on ulsd_nyh_fred's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.01 [-0.09, +0.10] | 0.905 | 1.000 | 0.0% [0.0%, 1.5%] | 453 |
+| 4 | +0.06 [-0.09, +0.22] | 0.432 | 1.000 | 0.5% [0.0%, 5.9%] | 447 |
+| 8 | +0.154 [-0.004, +0.362] | 0.056 | 0.723 | 3.2% [0.0%, 11.4%] | 439 |
+| 13 | +0.05 [-0.12, +0.24] | 0.666 | 1.000 | 0.4% [0.0%, 6.8%] | 429 |
 
 ### diesel_gulf
 
@@ -211,6 +286,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | +0.03 [-0.08, +0.15] | -0.03 [-0.13, +0.08] | -0.04 [-0.14, +0.06] | +0.06 [-0.07, +0.19] | -0.00 [-0.10, +0.12] | -0.09 [-0.19, +0.03] | +0.07 [-0.01, +0.15] | -0.05 [-0.17, +0.06] |
 
+By horizon: palm_oil_usd's next h-week change on diesel_gulf's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.03 [-0.06, +0.13] | 0.524 | 1.000 | 0.1% [0.0%, 2.2%] | 415 |
+| 4 | +0.00 [-0.16, +0.22] | 0.868 | 1.000 | 0.0% [0.0%, 5.3%] | 409 |
+| 8 | -0.09 [-0.27, +0.18] | 0.475 | 1.000 | 0.8% [0.0%, 9.4%] | 401 |
+| 13 | -0.27 [-0.40, +0.05] | 0.135 | 1.000 | 8.3% [0.0%, 24.2%] | 391 |
+
 ![diesel_gulf and soybean_oil](figures/driver_study/diesel_gulf_soybean_oil.png)
 
 **diesel_gulf vs soybean_oil**, statistics on the selection window
@@ -222,6 +306,15 @@ Driver decisions are in the Shortlist above.
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
 | -0.00 [-0.12, +0.11] | -0.02 [-0.11, +0.06] | -0.02 [-0.13, +0.09] | +0.02 [-0.08, +0.13] | +0.03 [-0.08, +0.13] | +0.04 [-0.06, +0.14] | +0.12 [+0.03, +0.20]* | -0.04 [-0.14, +0.06] |
+
+By horizon: soybean_oil's next h-week change on diesel_gulf's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -0.00 [-0.10, +0.10] | 0.967 | 1.000 | 0.0% [0.0%, 1.7%] | 453 |
+| 4 | +0.05 [-0.10, +0.20] | 0.464 | 1.000 | 0.4% [0.0%, 5.4%] | 447 |
+| 8 | +0.13 [-0.02, +0.32] | 0.082 | 0.898 | 2.6% [0.0%, 9.6%] | 439 |
+| 13 | +0.02 [-0.15, +0.18] | 0.881 | 1.000 | 0.1% [0.0%, 5.2%] | 429 |
 
 ### natural_gas
 
@@ -249,6 +342,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | -0.03 [-0.13, +0.07] | -0.05 [-0.14, +0.04] | -0.00 [-0.10, +0.08] | +0.08 [-0.02, +0.15] | -0.01 [-0.08, +0.06] | +0.05 [-0.04, +0.12] | +0.02 [-0.07, +0.11] | -0.04 [-0.14, +0.05] |
 
+By horizon: palm_oil_usd's next h-week change on natural_gas's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -0.01 [-0.06, +0.04] | 0.599 | 1.000 | 0.1% [0.0%, 1.7%] | 415 |
+| 4 | +0.04 [-0.07, +0.13] | 0.508 | 1.000 | 0.3% [0.0%, 4.2%] | 409 |
+| 8 | +0.04 [-0.19, +0.23] | 0.721 | 1.000 | 0.2% [0.0%, 9.9%] | 401 |
+| 13 | -0.11 [-0.24, +0.05] | 0.282 | 1.000 | 2.1% [0.0%, 9.7%] | 391 |
+
 ![natural_gas and soybean_oil](figures/driver_study/natural_gas_soybean_oil.png)
 
 **natural_gas vs soybean_oil**, statistics on the selection window
@@ -260,6 +362,15 @@ Driver decisions are in the Shortlist above.
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
 | -0.02 [-0.11, +0.07] | -0.04 [-0.14, +0.07] | +0.06 [-0.03, +0.16] | +0.02 [-0.07, +0.10] | +0.06 [-0.02, +0.15] | -0.01 [-0.10, +0.08] | +0.06 [-0.02, +0.13] | -0.02 [-0.11, +0.07] |
+
+By horizon: soybean_oil's next h-week change on natural_gas's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -0.01 [-0.05, +0.03] | 0.676 | 1.000 | 0.0% [0.0%, 1.2%] | 453 |
+| 4 | +0.06 [-0.02, +0.15] | 0.155 | 1.000 | 1.0% [0.0%, 6.1%] | 447 |
+| 8 | +0.08 [-0.06, +0.24] | 0.280 | 1.000 | 1.8% [0.0%, 12.6%] | 439 |
+| 13 | +0.00 [-0.11, +0.14] | 0.898 | 1.000 | 0.0% [0.0%, 4.9%] | 429 |
 
 ### usdmyr_bnm
 
@@ -287,6 +398,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | -0.101 [-0.195, +0.003] | +0.03 [-0.06, +0.12] | -0.02 [-0.13, +0.08] | -0.03 [-0.11, +0.06] | -0.03 [-0.13, +0.07] | -0.03 [-0.13, +0.07] | +0.05 [-0.04, +0.15] | +0.00 [-0.09, +0.11] |
 
+By horizon: palm_oil_usd's next h-week change on usdmyr_bnm's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -0.38 [-0.77, +0.01] | 0.054 | 0.707 | 1.0% [0.0%, 3.8%] | 415 |
+| 4 | -0.25 [-0.95, +0.35] | 0.473 | 1.000 | 0.4% [0.0%, 4.3%] | 409 |
+| 8 | -0.08 [-1.35, +0.97] | 0.782 | 1.000 | 0.0% [0.0%, 7.8%] | 401 |
+| 13 | -0.14 [-1.48, +1.08] | 0.865 | 1.000 | 0.1% [0.0%, 8.3%] | 391 |
+
 ![usdmyr_bnm and soybean_oil](figures/driver_study/usdmyr_bnm_soybean_oil.png)
 
 **usdmyr_bnm vs soybean_oil**, statistics on the selection window
@@ -298,6 +418,15 @@ Driver decisions are in the Shortlist above.
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
 | -0.12 [-0.20, -0.03]* | -0.01 [-0.09, +0.07] | -0.06 [-0.15, +0.03] | -0.01 [-0.09, +0.08] | -0.10 [-0.21, -0.01]* | -0.04 [-0.13, +0.05] | -0.01 [-0.11, +0.09] | -0.06 [-0.15, +0.04] |
+
+By horizon: soybean_oil's next h-week change on usdmyr_bnm's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -0.43 [-0.76, -0.09]* | 0.014 | 0.204 | 1.3% [0.1%, 4.1%] | 453 |
+| 4 | -0.59 [-1.21, -0.11]* | 0.020 | 0.294 | 2.7% [0.1%, 9.2%] | 447 |
+| 8 | -0.58 [-1.66, +0.24] | 0.134 | 1.000 | 2.6% [0.0%, 13.6%] | 439 |
+| 13 | -0.65 [-2.11, +0.33] | 0.171 | 1.000 | 2.8% [0.0%, 16.5%] | 429 |
 
 ### brl_usd
 
@@ -325,6 +454,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | -0.05 [-0.20, +0.10] | -0.07 [-0.17, +0.05] | -0.04 [-0.14, +0.07] | -0.00 [-0.17, +0.16] | -0.19 [-0.32, -0.05]* | +0.17 [+0.03, +0.29]* | -0.03 [-0.11, +0.08] | -0.02 [-0.10, +0.08] |
 
+By horizon: palm_oil_usd's next h-week change on brl_usd's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -0.08 [-0.33, +0.15] | 0.489 | 1.000 | 0.3% [0.0%, 4.0%] | 415 |
+| 4 | -0.24 [-0.65, +0.17] | 0.289 | 1.000 | 1.7% [0.0%, 11.2%] | 409 |
+| 8 | +0.07 [-0.27, +0.38] | 0.755 | 1.000 | 0.1% [0.0%, 3.8%] | 401 |
+| 13 | +0.38 [-0.27, +0.72] | 0.271 | 1.000 | 3.9% [0.0%, 13.5%] | 391 |
+
 ![brl_usd and soybean_oil](figures/driver_study/brl_usd_soybean_oil.png)
 
 **brl_usd vs soybean_oil**, statistics on the selection window
@@ -336,6 +474,15 @@ Driver decisions are in the Shortlist above.
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
 | -0.12 [-0.24, +0.02] | +0.01 [-0.07, +0.09] | -0.100 [-0.194, -0.002]* | +0.06 [-0.07, +0.20] | -0.1471 [-0.2944, -0.0003]* | +0.05 [-0.09, +0.18] | -0.113 [-0.219, -0.003]* | -0.02 [-0.11, +0.07] |
+
+By horizon: soybean_oil's next h-week change on brl_usd's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -0.18 [-0.35, +0.03] | 0.087 | 1.000 | 1.4% [0.0%, 5.7%] | 453 |
+| 4 | -0.24 [-0.54, +0.08] | 0.149 | 1.000 | 2.2% [0.0%, 10.1%] | 447 |
+| 8 | -0.21 [-0.50, +0.08] | 0.134 | 1.000 | 1.7% [0.0%, 7.7%] | 439 |
+| 13 | -0.12 [-0.44, +0.26] | 0.586 | 1.000 | 0.5% [0.0%, 7.1%] | 429 |
 
 ### cad_usd
 
@@ -363,6 +510,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | -0.08 [-0.20, +0.05] | -0.03 [-0.16, +0.11] | +0.03 [-0.08, +0.12] | -0.02 [-0.15, +0.10] | -0.128 [-0.241, +0.001] | +0.21 [+0.05, +0.34]* | -0.00 [-0.09, +0.08] | +0.03 [-0.09, +0.15] |
 
+By horizon: palm_oil_usd's next h-week change on cad_usd's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -0.20 [-0.53, +0.13] | 0.224 | 1.000 | 0.6% [0.0%, 4.0%] | 415 |
+| 4 | -0.11 [-0.61, +0.39] | 0.594 | 1.000 | 0.1% [0.0%, 3.5%] | 409 |
+| 8 | +0.44 [-0.42, +1.12] | 0.268 | 1.000 | 1.4% [0.0%, 10.7%] | 401 |
+| 13 | +0.56 [-0.17, +1.16] | 0.122 | 1.000 | 2.2% [0.0%, 12.9%] | 391 |
+
 ![cad_usd and soybean_oil](figures/driver_study/cad_usd_soybean_oil.png)
 
 **cad_usd vs soybean_oil**, statistics on the selection window
@@ -374,6 +530,15 @@ Driver decisions are in the Shortlist above.
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
 | -0.07 [-0.19, +0.06] | +0.06 [-0.03, +0.16] | -0.03 [-0.12, +0.06] | -0.02 [-0.14, +0.08] | -0.07 [-0.21, +0.10] | +0.08 [-0.04, +0.19] | -0.109 [-0.210, -0.003]* | +0.01 [-0.10, +0.11] |
+
+By horizon: soybean_oil's next h-week change on cad_usd's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -0.18 [-0.45, +0.16] | 0.287 | 1.000 | 0.5% [0.0%, 3.6%] | 453 |
+| 4 | -0.18 [-0.57, +0.27] | 0.410 | 1.000 | 0.4% [0.0%, 4.4%] | 447 |
+| 8 | -0.14 [-0.75, +0.60] | 0.740 | 1.000 | 0.2% [0.0%, 5.9%] | 439 |
+| 13 | -0.33 [-0.88, +0.50] | 0.610 | 1.000 | 1.2% [0.0%, 6.8%] | 429 |
 
 ### cny_usd
 
@@ -401,6 +566,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | -0.09 [-0.20, +0.04] | +0.04 [-0.09, +0.14] | -0.02 [-0.12, +0.08] | +0.04 [-0.07, +0.15] | -0.01 [-0.10, +0.06] | +0.10 [-0.02, +0.22] | +0.00 [-0.09, +0.11] | +0.07 [-0.03, +0.17] |
 
+By horizon: palm_oil_usd's next h-week change on cny_usd's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -1.20 [-2.63, +0.70] | 0.191 | 1.000 | 0.8% [0.0%, 4.1%] | 415 |
+| 4 | +0.89 [-1.47, +3.48] | 0.359 | 1.000 | 0.3% [0.0%, 5.1%] | 409 |
+| 8 | +1.45 [-2.35, +6.29] | 0.514 | 1.000 | 0.9% [0.0%, 8.6%] | 401 |
+| 13 | +2.57 [-4.68, +10.46] | 0.932 | 1.000 | 2.6% [0.0%, 20.2%] | 391 |
+
 ![cny_usd and soybean_oil](figures/driver_study/cny_usd_soybean_oil.png)
 
 **cny_usd vs soybean_oil**, statistics on the selection window
@@ -412,6 +586,15 @@ Driver decisions are in the Shortlist above.
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
 | -0.09 [-0.19, +0.04] | +0.04 [-0.05, +0.13] | -0.01 [-0.10, +0.07] | -0.04 [-0.12, +0.05] | -0.01 [-0.10, +0.09] | -0.04 [-0.13, +0.05] | +0.06 [-0.06, +0.17] | -0.04 [-0.13, +0.04] |
+
+By horizon: soybean_oil's next h-week change on cny_usd's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -1.16 [-2.67, +0.57] | 0.175 | 1.000 | 0.8% [0.0%, 3.8%] | 453 |
+| 4 | -0.75 [-2.71, +1.13] | 0.424 | 1.000 | 0.3% [0.0%, 4.0%] | 447 |
+| 8 | -0.79 [-3.23, +1.88] | 0.457 | 1.000 | 0.4% [0.0%, 6.7%] | 439 |
+| 13 | -0.04 [-3.21, +5.49] | 0.955 | 1.000 | 0.0% [0.0%, 12.8%] | 429 |
 
 ### inr_usd
 
@@ -439,6 +622,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | +0.03 [-0.09, +0.14] | -0.04 [-0.16, +0.08] | -0.09 [-0.20, +0.02] | -0.10 [-0.20, +0.01] | -0.03 [-0.12, +0.07] | +0.08 [-0.03, +0.20] | +0.00 [-0.10, +0.11] | -0.03 [-0.15, +0.09] |
 
+By horizon: palm_oil_usd's next h-week change on inr_usd's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.08 [-0.29, +0.42] | 0.645 | 1.000 | 0.1% [0.0%, 2.0%] | 415 |
+| 4 | -0.44 [-1.16, +0.26] | 0.224 | 1.000 | 1.6% [0.0%, 10.7%] | 409 |
+| 8 | -0.08 [-0.87, +0.81] | 0.852 | 1.000 | 0.0% [0.0%, 6.7%] | 401 |
+| 13 | -0.07 [-0.88, +0.82] | 0.716 | 1.000 | 0.0% [0.0%, 8.7%] | 391 |
+
 ![inr_usd and soybean_oil](figures/driver_study/inr_usd_soybean_oil.png)
 
 **inr_usd vs soybean_oil**, statistics on the selection window
@@ -450,6 +642,15 @@ Driver decisions are in the Shortlist above.
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
 | +0.01 [-0.10, +0.13] | -0.03 [-0.13, +0.07] | -0.07 [-0.18, +0.05] | -0.10 [-0.17, -0.02]* | -0.01 [-0.11, +0.09] | +0.03 [-0.07, +0.13] | -0.06 [-0.16, +0.03] | -0.03 [-0.14, +0.08] |
+
+By horizon: soybean_oil's next h-week change on inr_usd's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.04 [-0.31, +0.39] | 0.813 | 1.000 | 0.0% [0.0%, 1.8%] | 453 |
+| 4 | -0.46 [-1.04, +0.08] | 0.100 | 1.000 | 2.3% [0.0%, 10.8%] | 447 |
+| 8 | -0.38 [-0.96, +0.36] | 0.321 | 1.000 | 1.4% [0.0%, 8.1%] | 439 |
+| 13 | -0.63 [-1.43, +0.26] | 0.185 | 1.000 | 3.5% [0.0%, 12.3%] | 429 |
 
 ### usd_index
 
@@ -477,6 +678,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | -0.09 [-0.21, +0.03] | -0.06 [-0.19, +0.08] | -0.03 [-0.12, +0.06] | -0.05 [-0.18, +0.08] | -0.13 [-0.23, -0.01]* | +0.16 [+0.02, +0.30]* | +0.02 [-0.07, +0.11] | +0.05 [-0.06, +0.16] |
 
+By horizon: palm_oil_usd's next h-week change on usd_index's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -0.45 [-1.03, +0.14] | 0.139 | 1.000 | 0.9% [0.0%, 4.5%] | 415 |
+| 4 | -0.58 [-1.46, +0.31] | 0.200 | 1.000 | 1.3% [0.0%, 7.1%] | 409 |
+| 8 | +0.40 [-1.02, +1.73] | 0.557 | 1.000 | 0.5% [0.0%, 11.1%] | 401 |
+| 13 | +0.65 [-0.88, +1.67] | 0.420 | 1.000 | 1.4% [0.0%, 10.5%] | 391 |
+
 ![usd_index and soybean_oil](figures/driver_study/usd_index_soybean_oil.png)
 
 **usd_index vs soybean_oil**, statistics on the selection window
@@ -489,9 +699,18 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | -0.09 [-0.20, +0.04] | -0.01 [-0.10, +0.09] | -0.08 [-0.17, +0.01] | -0.03 [-0.14, +0.08] | -0.11 [-0.24, +0.02] | +0.05 [-0.07, +0.16] | -0.07 [-0.17, +0.04] | +0.03 [-0.08, +0.14] |
 
+By horizon: soybean_oil's next h-week change on usd_index's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -0.41 [-0.92, +0.22] | 0.200 | 1.000 | 0.8% [0.0%, 4.2%] | 453 |
+| 4 | -0.750 [-1.514, -0.005]* | 0.048 | 0.678 | 2.7% [0.1%, 9.9%] | 447 |
+| 8 | -0.54 [-1.64, +0.70] | 0.400 | 1.000 | 1.4% [0.0%, 9.7%] | 439 |
+| 13 | -0.72 [-1.71, +0.40] | 0.274 | 1.000 | 2.4% [0.0%, 10.5%] | 429 |
+
 ### nino34
 
-**Decision: keep.** Weather member. Free weekly NOAA series from 1981 (no vintages, conservative 7-day release lag). One official index, and the only weather member whose story covers both oils: palm yields (El Nino dries South-East Asia) and soybean yields (persistent La Nina cuts US and southeast South American soybean yields; Hamed et al. 2023, Earth System Dynamics 14:255-272, doi:10.5194/esd-14-255-2023). rain_palm is five hand-picked points and its story covers palm only (rule step 2). h=4 beta palm -0.02 [-0.05, +0.01], soybean -0.01 [-0.03, +0.01] (h=4 Holm p 1.000 for both). One lag-2 correlation with soybean oil excludes zero (+0.10 [+0.01, +0.18]), among 16 lag correlations, so it is not read as a signal.
+**Decision: keep.** Weather member. Free weekly NOAA series from 1981 (no vintages, conservative 7-day release lag). One official index, and the only weather member whose story covers both oils: palm yields (El Nino dries South-East Asia) and soybean yields (persistent La Nina cuts US and southeast South American soybean yields; Hamed et al. 2023, Earth System Dynamics 14:255-272, doi:10.5194/esd-14-255-2023). rain_palm is five hand-picked points and its story covers palm only (rule step 2). h=4 beta palm -0.02 [-0.05, +0.01], soybean -0.01 [-0.03, +0.01] (h=4 Holm p 1.000 for both). One lag-2 correlation with soybean oil excludes zero (+0.10 [+0.01, +0.18]), among 16 lag correlations, so it is not read as a signal. At 13 weeks it is the one result in the study that survives adjustment for both oils (slope palm -0.12 [-0.19, -0.06], R² 19.8%; soybean -0.10 [-0.15, -0.05], R² 18.9%; Holm p below 0.024 even across all 4 horizons) and holds in both halves of the window and without 2008-09: a move toward La Nina goes with higher prices over the next quarter. The window holds only a few ENSO episodes, so this is a hypothesis for Task 2, not a finding.
 
 - **Story:** El Nino dries South-East Asia and cuts palm yields months later. For soybean oil, persistent La Nina (negative anomalies) cuts soybean yields in the US and southeast South America (Hamed et al. 2023, Earth System Dynamics 14:255-272, doi:10.5194/esd-14-255-2023); that paper studies persistent events, not weekly changes. The anomaly is a slow-moving climate signal rather than a traded price.
 - **Family:** weather
@@ -515,6 +734,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | -0.02 [-0.11, +0.09] | +0.05 [-0.04, +0.14] | -0.05 [-0.14, +0.06] | -0.05 [-0.15, +0.05] | -0.04 [-0.13, +0.04] | +0.02 [-0.06, +0.12] | +0.02 [-0.06, +0.11] | -0.05 [-0.13, +0.03] |
 
+By horizon: palm_oil_usd's next h-week change on nino34's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | -0.00 [-0.02, +0.02] | 0.754 | 1.000 | 0.0% [0.0%, 1.4%] | 415 |
+| 4 | -0.02 [-0.05, +0.01] | 0.277 | 1.000 | 0.5% [0.0%, 4.6%] | 409 |
+| 8 | -0.05 [-0.09, -0.01]* | 0.005 | 0.072 | 3.4% [0.3%, 9.6%] | 401 |
+| 13 | -0.12 [-0.19, -0.06]* | < 0.0004 | < 0.006 | 19.8% [7.9%, 38.0%] | 391 |
+
 ![nino34 and soybean_oil](figures/driver_study/nino34_soybean_oil.png)
 
 **nino34 vs soybean_oil**, statistics on the selection window
@@ -527,9 +755,18 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | +0.03 [-0.07, +0.12] | +0.10 [+0.01, +0.18]* | -0.06 [-0.15, +0.03] | -0.04 [-0.13, +0.05] | -0.02 [-0.11, +0.07] | +0.03 [-0.06, +0.12] | -0.04 [-0.12, +0.03] | -0.06 [-0.14, +0.02] |
 
+By horizon: soybean_oil's next h-week change on nino34's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.01 [-0.01, +0.02] | 0.500 | 1.000 | 0.1% [0.0%, 1.5%] | 453 |
+| 4 | -0.01 [-0.03, +0.01] | 0.320 | 1.000 | 0.2% [0.0%, 2.7%] | 447 |
+| 8 | -0.0375 [-0.0771, -0.0002]* | 0.048 | 0.678 | 3.0% [0.0%, 10.3%] | 439 |
+| 13 | -0.10 [-0.15, -0.05]* | < 0.0004 | < 0.006 | 18.9% [6.7%, 32.6%] | 429 |
+
 ### rain_palm
 
-**Decision: drop.** Second weather member, dropped on the one-per-family step and not on its statistics. Its story covers palm only, so rule step 2 favours nino34. Neither driver's selection-window statistics separate them: nino34 has no palm lag correlation excluding zero and a palm h=4 beta of -0.02 [-0.05, +0.01]; rain_palm has one, at lag 2 (-0.14 [-0.23, -0.04]), among 16 lag correlations, so it is not read as a signal. Palm Granger p 0.902 (Granger Holm p 1.000). Reopen if H3L supplies a weather dataset.
+**Decision: drop.** Second weather member, dropped on the one-per-family step and not on its statistics. Its story covers palm only, so rule step 2 favours nino34. Neither driver's selection-window statistics separate them: nino34 has no palm lag correlation excluding zero and a palm h=4 beta of -0.02 [-0.05, +0.01]; rain_palm has one, at lag 2 (-0.14 [-0.23, -0.04]), among 16 lag correlations, so it is not read as a signal. Palm Granger p 0.902 (Granger Holm p 1.000). At 13 weeks its palm slope survives adjustment within that horizon (+0.006 [+0.002, +0.009]) and has the same sign as nino34's (wetter goes with higher prices), but not across all horizons (Holm p 0.116) and not from 2012 on. Reopen if H3L supplies a weather dataset.
 
 - **Story:** Rainfall over the main palm areas affects yields, with dry spells hitting output months later. It is the mean of five hand-picked points, unweighted.
 - **Family:** weather
@@ -553,6 +790,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | +0.01 [-0.09, +0.10] | -0.14 [-0.23, -0.04]* | +0.05 [-0.04, +0.14] | +0.02 [-0.09, +0.12] | -0.01 [-0.08, +0.07] | -0.03 [-0.12, +0.06] | +0.04 [-0.06, +0.12] | +0.04 [-0.05, +0.11] |
 
+By horizon: palm_oil_usd's next h-week change on rain_palm's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.000 [-0.001, +0.001] | 0.890 | 1.000 | 0.0% [0.0%, 1.1%] | 415 |
+| 4 | -0.000 [-0.002, +0.001] | 0.547 | 1.000 | 0.1% [0.0%, 1.6%] | 409 |
+| 8 | +0.001 [-0.001, +0.004] | 0.280 | 1.000 | 0.3% [0.0%, 2.8%] | 401 |
+| 13 | +0.006 [+0.002, +0.009]* | 0.002 | 0.028 | 3.3% [0.5%, 9.3%] | 391 |
+
 ![rain_palm and soybean_oil](figures/driver_study/rain_palm_soybean_oil.png)
 
 **rain_palm vs soybean_oil**, statistics on the selection window
@@ -564,6 +810,15 @@ Driver decisions are in the Shortlist above.
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
 | +0.03 [-0.06, +0.13] | -0.09 [-0.20, +0.01] | +0.06 [-0.03, +0.14] | +0.02 [-0.09, +0.13] | -0.08 [-0.17, +0.01] | -0.02 [-0.11, +0.07] | +0.03 [-0.07, +0.12] | +0.02 [-0.07, +0.10] |
+
+By horizon: soybean_oil's next h-week change on rain_palm's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.000 [-0.001, +0.001] | 0.467 | 1.000 | 0.1% [0.0%, 1.7%] | 453 |
+| 4 | -0.001 [-0.003, +0.001] | 0.236 | 1.000 | 0.2% [0.0%, 2.6%] | 447 |
+| 8 | -0.001 [-0.003, +0.002] | 0.481 | 1.000 | 0.2% [0.0%, 1.8%] | 439 |
+| 13 | +0.002 [-0.001, +0.005] | 0.277 | 1.000 | 0.4% [0.0%, 3.1%] | 429 |
 
 ### corn
 
@@ -591,6 +846,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | +0.09 [-0.01, +0.18] | +0.02 [-0.09, +0.13] | +0.02 [-0.10, +0.14] | +0.02 [-0.14, +0.18] | -0.01 [-0.11, +0.08] | -0.11 [-0.26, +0.03] | +0.05 [-0.07, +0.18] | -0.05 [-0.17, +0.06] |
 
+By horizon: palm_oil_usd's next h-week change on corn's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.07 [-0.01, +0.15] | 0.070 | 0.835 | 0.8% [0.0%, 3.2%] | 415 |
+| 4 | +0.01 [-0.17, +0.16] | 0.984 | 1.000 | 0.0% [0.0%, 4.5%] | 409 |
+| 8 | -0.03 [-0.27, +0.24] | 0.852 | 1.000 | 0.1% [0.0%, 8.9%] | 401 |
+| 13 | -0.16 [-0.37, +0.10] | 0.272 | 1.000 | 2.5% [0.0%, 14.1%] | 391 |
+
 ![corn and soybean_oil](figures/driver_study/corn_soybean_oil.png)
 
 **corn vs soybean_oil**, statistics on the selection window
@@ -602,6 +866,15 @@ Driver decisions are in the Shortlist above.
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
 | +0.05 [-0.06, +0.16] | +0.02 [-0.08, +0.12] | +0.085 [-0.001, +0.175] | -0.02 [-0.15, +0.11] | +0.02 [-0.09, +0.14] | +0.07 [-0.03, +0.18] | +0.08 [-0.04, +0.20] | -0.08 [-0.17, +0.01] |
+
+By horizon: soybean_oil's next h-week change on corn's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.04 [-0.04, +0.13] | 0.337 | 1.000 | 0.3% [0.0%, 2.6%] | 453 |
+| 4 | +0.109 [-0.005, +0.215] | 0.057 | 0.744 | 1.9% [0.0%, 7.7%] | 447 |
+| 8 | +0.18 [+0.01, +0.34]* | 0.042 | 0.624 | 4.4% [0.1%, 14.9%] | 439 |
+| 13 | +0.10 [-0.10, +0.25] | 0.299 | 1.000 | 1.3% [0.0%, 10.7%] | 429 |
 
 ### soybeans
 
@@ -629,6 +902,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | +0.14 [+0.01, +0.27]* | -0.05 [-0.17, +0.07] | +0.01 [-0.10, +0.10] | +0.01 [-0.13, +0.15] | -0.00 [-0.14, +0.14] | -0.09 [-0.21, +0.02] | +0.02 [-0.09, +0.12] | -0.02 [-0.14, +0.08] |
 
+By horizon: palm_oil_usd's next h-week change on soybeans's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.13 [+0.01, +0.26]* | 0.038 | 0.526 | 2.0% [0.0%, 7.3%] | 415 |
+| 4 | -0.01 [-0.23, +0.20] | 0.871 | 1.000 | 0.0% [0.0%, 5.9%] | 409 |
+| 8 | -0.10 [-0.40, +0.15] | 0.437 | 1.000 | 0.8% [0.0%, 12.4%] | 401 |
+| 13 | -0.29 [-0.50, -0.04]* | 0.025 | 0.322 | 6.0% [0.3%, 23.3%] | 391 |
+
 ![soybeans and soybean_oil](figures/driver_study/soybeans_soybean_oil.png)
 
 **soybeans vs soybean_oil**, statistics on the selection window
@@ -641,9 +923,18 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | +0.09 [-0.04, +0.23] | -0.05 [-0.18, +0.07] | +0.00 [-0.10, +0.10] | -0.06 [-0.17, +0.06] | +0.03 [-0.08, +0.13] | +0.02 [-0.09, +0.14] | +0.10 [-0.02, +0.20] | +0.01 [-0.10, +0.11] |
 
+By horizon: soybean_oil's next h-week change on soybeans's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.08 [-0.03, +0.21] | 0.157 | 1.000 | 0.9% [0.0%, 5.2%] | 453 |
+| 4 | -0.00 [-0.17, +0.16] | 0.983 | 1.000 | 0.0% [0.0%, 4.3%] | 447 |
+| 8 | +0.12 [-0.14, +0.34] | 0.366 | 1.000 | 1.6% [0.0%, 11.8%] | 439 |
+| 13 | +0.12 [-0.15, +0.29] | 0.482 | 1.000 | 1.5% [0.0%, 10.9%] | 429 |
+
 ### wheat
 
-**Decision: drop.** Second grains member, dropped on the one-per-family step at rule step 2, not on its statistics: corn has the clearer story for the two oils (acreage and biofuel), while H3L's list calls wheat mostly a shock signal (grain sentiment, Black Sea shocks that also hit sunflower oil). Free weekly Kansas hard red winter wheat cash price from 2004-02-06 in USDA's Grain Transportation Report, Table 2; released observation date + 7 days, and three weeks (2009-06-19, 2013-09-20, 2022-03-04) are dropped as one-week basis spikes against Kansas City futures. Not a near-duplicate (strongest: soybeans, +0.51 [+0.41, +0.60]; corn +0.50 [+0.39, +0.61]). Its statistics are the most suggestive of the 15 drivers: the lag-1 correlation excludes zero for both oils (palm +0.19 [+0.08, +0.29], soybean +0.11 [+0.01, +0.21]) and Granger p is 0.026 (palm) and 0.034 (soybean), but Granger Holm p 0.388 and 0.472, and h=4 beta palm +0.05 [-0.12, +0.21], soybean +0.07 [-0.05, +0.19] (h=4 Holm p 1.000 for both). Rule step 3 is reached only when steps 1 and 2 tie, so this does not change the decision; it could replace corn if H3L prefers (question for Nov 6).
+**Decision: drop.** Second grains member, dropped on the one-per-family step at rule step 2, not on its statistics: corn has the clearer story for the two oils (acreage and biofuel), while H3L's list calls wheat mostly a shock signal (grain sentiment, Black Sea shocks that also hit sunflower oil). Free weekly Kansas hard red winter wheat cash price from 2004-02-06 in USDA's Grain Transportation Report, Table 2; released observation date + 7 days, and three weeks (2009-06-19, 2013-09-20, 2022-03-04) are dropped as one-week basis spikes against Kansas City futures. Not a near-duplicate (strongest: soybeans, +0.51 [+0.41, +0.60]; corn +0.50 [+0.39, +0.61]). Its statistics are the most suggestive of the 15 drivers: the lag-1 correlation excludes zero for both oils (palm +0.19 [+0.08, +0.29], soybean +0.11 [+0.01, +0.21]) and Granger p is 0.026 (palm) and 0.034 (soybean), but Granger Holm p 0.388 and 0.472, and h=4 beta palm +0.05 [-0.12, +0.21], soybean +0.07 [-0.05, +0.19] (h=4 Holm p 1.000 for both). At 1 week, wheat on palm survives adjustment even across all 4 horizons (slope +0.15 [+0.06, +0.23], R² 3.7%, Holm p 0.024) and holds without 2008-09, but is weaker from 2012 on (p 0.073). Rule step 3 is reached only when steps 1 and 2 tie, so this does not change the decision; it could replace corn if H3L prefers (question for Nov 6).
 
 - **Story:** Wheat captures broad grain sentiment, and Black Sea supply shocks hit wheat and sunflower oil together, so it is mostly useful as a shock signal. Hard red winter is the US wheat class most exposed to world export markets.
 - **Family:** grains
@@ -667,6 +958,15 @@ Driver decisions are in the Shortlist above.
 |---|---|---|---|---|---|---|---|
 | +0.19 [+0.08, +0.29]* | -0.04 [-0.15, +0.06] | +0.01 [-0.08, +0.10] | +0.08 [-0.06, +0.19] | -0.01 [-0.16, +0.14] | -0.05 [-0.17, +0.05] | -0.05 [-0.14, +0.04] | -0.06 [-0.14, +0.03] |
 
+By horizon: palm_oil_usd's next h-week change on wheat's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.15 [+0.06, +0.23]* | < 0.001 | 0.006 | 3.7% [0.7%, 8.3%] | 415 |
+| 4 | +0.05 [-0.12, +0.21] | 0.621 | 1.000 | 0.3% [0.0%, 4.7%] | 409 |
+| 8 | -0.07 [-0.26, +0.11] | 0.469 | 1.000 | 0.5% [0.0%, 6.9%] | 401 |
+| 13 | -0.01 [-0.37, +0.27] | 0.665 | 1.000 | 0.0% [0.0%, 17.4%] | 391 |
+
 ![wheat and soybean_oil](figures/driver_study/wheat_soybean_oil.png)
 
 **wheat vs soybean_oil**, statistics on the selection window
@@ -678,4 +978,13 @@ Driver decisions are in the Shortlist above.
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
 | +0.11 [+0.01, +0.21]* | -0.06 [-0.17, +0.05] | +0.04 [-0.05, +0.12] | +0.04 [-0.06, +0.13] | +0.03 [-0.09, +0.15] | -0.02 [-0.14, +0.09] | +0.06 [-0.03, +0.15] | -0.06 [-0.16, +0.04] |
+
+By horizon: soybean_oil's next h-week change on wheat's past h-week change
+
+| h (weeks) | beta [95% CI] | p | Holm p | R² [95% CI] | n (weeks) |
+|---|---|---|---|---|---|
+| 1 | +0.08 [+0.01, +0.16]* | 0.036 | 0.498 | 1.3% [0.0%, 4.3%] | 453 |
+| 4 | +0.07 [-0.05, +0.19] | 0.293 | 1.000 | 0.8% [0.0%, 5.7%] | 447 |
+| 8 | +0.10 [-0.10, +0.27] | 0.308 | 1.000 | 1.7% [0.0%, 10.4%] | 439 |
+| 13 | +0.22 [-0.12, +0.41] | 0.235 | 1.000 | 6.7% [0.0%, 21.4%] | 429 |
 
