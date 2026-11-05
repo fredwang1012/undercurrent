@@ -212,3 +212,13 @@ natural_gas:
   family: "energy"
   story: "Natural gas is the main cost input for nitrogen fertilizer and is part of the energy complex. US and European gas can diverge a lot, and Henry Hub is the US price."
   close: "not documented (EIA daily Henry Hub spot price)"
+
+corn:
+  path: data/clean/corn.parquet
+  weekly_agg: last
+  positive: true
+  unit: USD/bushel
+  source: CARD (Iowa State) ethanol operating margins sheet, daily Iowa corn price (CARD does not name its source); release = observation date + 7 days (no vintages)
+  family: "grains"
+  story: "Corn competes with soybeans for US farmland, so a high corn price pulls acres away from soybeans and tightens future soybean oil supply. Corn ethanol also ties corn to energy and biofuel policy, the same channel that drives vegetable oil demand for biodiesel. The link to oil prices is indirect and works mainly over seasons."
+  close: "daily Iowa cash price, close time not documented; released observation date + 7 days by a conservative rule (no vintage archive)"

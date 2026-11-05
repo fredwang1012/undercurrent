@@ -1,6 +1,6 @@
 # Driver study
 
-Targets: palm_oil_usd, soybean_oil. Drivers: brent, ulsd_nyh_fred, diesel_gulf, natural_gas, usdmyr_bnm, brl_usd, cad_usd, cny_usd, inr_usd, usd_index, nino34, rain_palm. One card per driver, following H3L's checklist (Oct 23). Decisions and reasons come from `configs/driver_shortlist.yaml`.
+Targets: palm_oil_usd, soybean_oil. Drivers: brent, ulsd_nyh_fred, diesel_gulf, natural_gas, usdmyr_bnm, brl_usd, cad_usd, cny_usd, inr_usd, usd_index, nino34, rain_palm, corn. One card per driver, following H3L's checklist (Oct 23). Decisions and reasons come from `configs/driver_shortlist.yaml`.
 
 ## Shortlist
 
@@ -12,20 +12,20 @@ Every candidate with its decision and reason, including candidates that have no 
 | ulsd_nyh_fred | energy | drop | Near-duplicate of Brent: same-week correlation +0.83 [+0.79, +0.87] (0.7 or more), and +0.93 [+0.90, +0.96] with diesel_gulf. One energy member is kept. h=4 beta palm +0.00 [-0.16, +0.23], soybean +0.06 [-0.09, +0.22]. Still used inside the POGO ratio. |
 | diesel_gulf | energy | drop | Near-duplicate of Brent (+0.83 [+0.79, +0.87]) and of NY Harbor diesel (+0.93 [+0.90, +0.96]). h=4 beta palm +0.00 [-0.16, +0.22], soybean +0.05 [-0.10, +0.20]. One lag-7 correlation with soybean oil excludes zero (+0.12 [+0.03, +0.20]), among 16 lag correlations on this card, so it is not read as a signal. |
 | natural_gas | energy | drop | Second energy member and not a near-duplicate (+0.19 [+0.11, +0.28] with Brent), so it is dropped on the one-per-family step: Brent has the clearer story for both oils. Its story is fertilizer cost, and no free weekly fertilizer series exists (see fertilizers). h=4 beta palm +0.04 [-0.07, +0.13], soybean +0.06 [-0.02, +0.15]; no lag correlation excludes zero. |
-| usdmyr_bnm | producer FX | keep | Only producer FX member, for palm (Malaysia is the producer). Free daily BNM source from 2003, released the next day. Caution: palm_oil_usd is built by dividing the ringgit price by this same-day rate, so its correlation with the rate is partly mechanical and is not evidence of an economic effect on palm. Not a near-duplicate of the kept dollar index (+0.61 [+0.56, +0.67], below 0.7). Palm h=4 beta -0.25 [-0.95, +0.35] (h=4 Holm p 1.000). On soybean oil, where there is no mechanical link, h=4 beta -0.59 [-1.21, -0.11]* (h=4 p 0.020, h=4 Holm p 0.235) and Granger p 0.012 (Granger Holm p 0.139): neither is significant after adjusting across the 12 drivers. |
-| brl_usd | producer FX | drop | Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (question for Nov 6). 5 of its 16 lag correlations are starred (chance alone gives about 0.8 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.440); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000). |
+| usdmyr_bnm | producer FX | keep | Only producer FX member, for palm (Malaysia is the producer). Free daily BNM source from 2003, released the next day. Caution: palm_oil_usd is built by dividing the ringgit price by this same-day rate, so its correlation with the rate is partly mechanical and is not evidence of an economic effect on palm. Not a near-duplicate of the kept dollar index (+0.61 [+0.56, +0.67], below 0.7). Palm h=4 beta -0.25 [-0.95, +0.35] (h=4 Holm p 1.000). On soybean oil, where there is no mechanical link, h=4 beta -0.59 [-1.21, -0.11]* (h=4 p 0.020, h=4 Holm p 0.255) and Granger p 0.012 (Granger Holm p 0.151): neither is significant after adjusting across the 13 drivers. |
+| brl_usd | producer FX | drop | Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (question for Nov 6). 5 of its 16 lag correlations are starred (chance alone gives about 0.8 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.480); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000). |
 | cad_usd | producer FX | drop | Canada is the largest canola exporter, but no canola series is available, and producer FX keeps one member (USD/MYR). Near-duplicate of the dollar index: +0.81 [+0.75, +0.87]. h=4 beta palm -0.11 [-0.61, +0.39], soybean -0.18 [-0.57, +0.27]. |
 | cny_usd | buyer FX | drop | Buyer FX keeps one member, and India has the clearer story for both oils (largest vegetable oil importer); China matters mainly for soybeans, and the yuan is a managed rate, so weekly moves are small. Not a near-duplicate of the dollar index (+0.29 [+0.21, +0.38]). h=4 beta palm +0.89 [-1.47, +3.48], soybean -0.75 [-2.71, +1.13]: intervals too wide to say anything. |
 | inr_usd | buyer FX | keep | Buyer FX member. Free daily FRED H.10 source from 1973. India is the largest vegetable oil importer, so the story covers both oils. Not a near-duplicate of the dollar index (+0.58 [+0.50, +0.64]) or of USD/MYR (+0.49 [+0.41, +0.58]). h=4 beta palm -0.44 [-1.16, +0.26], soybean -0.46 [-1.04, +0.08] (h=4 Holm p 1.000 for both). |
-| usd_index | dollar | keep | Only dollar member. Free daily series from 1995 (goods-only index before 2019-02-04, broad index after; see decisions.md). Release dates come from ALFRED where its archive covers the rows (goods index from 2014-03) and from the fallback before that, as for Brent. Most commodities are priced in dollars. h=4 beta palm -0.58 [-1.46, +0.31]; soybean -0.750 [-1.514, -0.005]* (the upper bound is just below zero; h=4 p 0.048, h=4 Holm p 0.532: the soybean interval does not survive adjustment across the 12 drivers). It overlaps with CAD (+0.81 [+0.75, +0.87]) and BRL (+0.73 [+0.64, +0.79]), which are dropped as near-duplicates; BRL could replace it if H3L prefers commodity-specific FX. Its correlation with the kept USD/MYR is +0.61 [+0.56, +0.67], below 0.7. |
+| usd_index | dollar | keep | Only dollar member. Free daily series from 1995 (goods-only index before 2019-02-04, broad index after; see decisions.md). Release dates come from ALFRED where its archive covers the rows (goods index from 2014-03) and from the fallback before that, as for Brent. Most commodities are priced in dollars. h=4 beta palm -0.58 [-1.46, +0.31]; soybean -0.750 [-1.514, -0.005]* (the upper bound is just below zero; h=4 p 0.048, h=4 Holm p 0.581: the soybean interval does not survive adjustment across the 13 drivers). It overlaps with CAD (+0.81 [+0.75, +0.87]) and BRL (+0.73 [+0.64, +0.79]), which are dropped as near-duplicates; BRL could replace it if H3L prefers commodity-specific FX. Its correlation with the kept USD/MYR is +0.61 [+0.56, +0.67], below 0.7. |
 | nino34 | weather | keep | Weather member. Free weekly NOAA series from 1981 (no vintages, conservative 7-day release lag). One official index, and the only weather member whose story covers both oils: palm yields (El Nino dries South-East Asia) and soybean yields (persistent La Nina cuts US and southeast South American soybean yields; Hamed et al. 2023, Earth System Dynamics 14:255-272, doi:10.5194/esd-14-255-2023). rain_palm is five hand-picked points and its story covers palm only (rule step 2). h=4 beta palm -0.02 [-0.05, +0.01], soybean -0.01 [-0.03, +0.01] (h=4 Holm p 1.000 for both). One lag-2 correlation with soybean oil excludes zero (+0.10 [+0.01, +0.18]), among 16 lag correlations, so it is not read as a signal. |
 | rain_palm | weather | drop | Second weather member, dropped on the one-per-family step and not on its statistics. Its story covers palm only, so rule step 2 favours nino34. Neither driver's selection-window statistics separate them: nino34 has no palm lag correlation excluding zero and a palm h=4 beta of -0.02 [-0.05, +0.01]; rain_palm has one, at lag 2 (-0.14 [-0.23, -0.04]), among 16 lag correlations, so it is not read as a signal. Palm Granger p 0.902 (Granger Holm p 1.000). Reopen if H3L supplies a weather dataset. |
+| corn | grains | keep | Grains member, the only one with a usable source. Free daily Iowa corn price from 2007-01-05 in CARD's ethanol operating margins sheet, the site the soybean oil target comes from (rule step 1). CARD does not name the price's source and keeps no vintages, so values are released by a conservative rule, observation date + 7 days, as for nino34; its download terms are the same open question as the target's (question 5). A cash price, so there are no futures rolls. Story: corn competes with soybeans for US acres and is tied to biofuel policy through ethanol; the link to oil prices is indirect. Not a near-duplicate of any kept driver (strongest: the dollar index, -0.35 [-0.47, -0.23]; Brent +0.31 [+0.17, +0.44]). Selection-window evidence is null: h=4 beta palm +0.01 [-0.17, +0.16]; soybean +0.109 [-0.005, +0.215], positive as the story expects but the interval includes zero (h=4 p 0.057, h=4 Holm p 0.629); Granger Holm p 1.000 for both; no lag correlation excludes zero. Kept as the grains member to carry into Task 2, not because it helps. |
 | soybeans | oilseed/crush | pending | Rule step 1 fails: no free daily or weekly series from 2008. Only futures exist (Yahoo's terms forbid automated download), the EU weekly series starts 2021-01-04, and the monthly World Bank series is dropped by the rule. Pending H3L's answer on a futures source (question 1). |
 | soybean_meal_crush_margin | oilseed/crush | pending | Same as soybeans. A crush margin needs soybean, meal and oil prices, and no free daily or weekly series for beans or meal reaches back to 2008 (EU weekly from 2021-01-04; monthly otherwise). Pending H3L's futures source (question 1). |
 | rapeseed_canola | oilseed/crush | pending | The EU agri-food API has weekly rapeseed and crude rape oil, but only from 2021-01-04 (earlier years return no results), too short for the selection window (which ends 2015-12-31). ICE canola and Euronext rapeseed futures are licensed. Pending H3L's futures source (question 1). The EU series is usable as a Task 2 target from 2021. |
 | coconut_oil | oilseed/crush | drop | Monthly only (World Bank Pink Sheet), and the rule drops monthly series. |
-| corn | grains | pending | No free daily or weekly series from 2008 is verified: the Pink Sheet and IMF series are monthly (dropped by the rule), and the start date of the EU weekly maize series is not verified. Pending H3L's futures source (question 1). |
-| wheat | grains | pending | Same as corn: only the monthly Pink Sheet is verified, and the start date of the EU weekly wheat series is not verified. Pending H3L's futures source (question 1). |
+| wheat | grains | pending | Only the monthly Pink Sheet is verified, the start date of the EU weekly wheat series is not verified, and CARD's sheets have no wheat price. Corn is the grains member kept, so wheat would be a second member; it stays useful only as a shock signal (Black Sea). Pending H3L's futures source (question 1). |
 | sugar | grains | pending | Only monthly World Bank data is free (ICE #11 is licensed), and the rule drops monthly series. Pending H3L's futures source (question 1). |
 | fertilizers | grains | drop | No free weekly series. USDA AMS (Illinois only) is bi-weekly, with history from about 2008 unverified, and the World Bank series is monthly. Fails rule step 1, and the monthly series is dropped by the rule. |
 | ttf_gas | energy | drop | No free daily TTF series (ICE Endex is licensed); the IMF proxy is monthly and is a Russian border price, not TTF. Henry Hub (natural_gas) is the free gas series. |
@@ -52,20 +52,21 @@ Span of each clean table. `frequency_days` is the median gap between observation
 
 | series_id | start | end | frequency_days | lag_min_days | lag_median_days | lag_p90_days | alfred_from | fallback_pct_selection | unit | source |
 |---|---|---|---|---|---|---|---|---|---|---|
-| palm_oil_usd | 2008-01-02 | 2026-10-27 | 1.0 | 1.0 | 1.0 | 3.0 |  |  | USD/tonne | derived by data/palm_oil_usd/prepare_palm_oil_usd.py from palm_oil / usdmyr_bnm (same-day rate) |
-| soybean_oil | 2007-04-13 | 2026-10-23 | 7.0 | 0.0 | 0.0 | 0.0 |  |  | US cents/lb | USDA AMS Iowa crude soybean oil, midpoint (via CARD, Iowa State) |
-| brent | 1987-05-20 | 2026-10-27 | 1.0 | 1.0 | 6.0 | 8.0 | 2011-04-06 | 45.8 | USD/barrel | FRED DCOILBRENTEU (EIA), first-release values from ALFRED |
-| ulsd_nyh_fred | 2006-06-14 | 2026-10-14 | 1.0 | 1.0 | 6.0 | 8.0 | 2011-04-06 | 45.7 | USD/gallon | FRED DDFUELNYH (EIA), New York Harbor ULSD, first-release values from ALFRED; input to pogo |
-| diesel_gulf | 2006-06-14 | 2026-10-27 | 1.0 | 1.0 | 6.0 | 8.0 | 2011-04-06 | 45.8 | USD/gallon | FRED DDFUELUSGULF (EIA), U.S. Gulf Coast ultra-low-sulfur diesel spot, first-release values from ALFRED |
-| natural_gas | 1997-01-07 | 2026-10-27 | 1.0 | 1.0 | 6.0 | 8.0 | 2014-12-09 | 87.6 | USD/million BTU | FRED DHHNGSP (EIA), Henry Hub spot, first-release values from ALFRED |
-| usdmyr_bnm | 2003-05-02 | 2026-10-28 | 1.0 | 1.0 | 1.0 | 1.0 |  |  | MYR per USD | BNM 17:00 middle rate via data.gov.my (CC BY 4.0); also converts palm to USD (palm_oil_usd, pogo) |
+| palm_oil_usd | 2008-01-02 | 2026-11-04 | 1.0 | 1.0 | 1.0 | 3.0 |  |  | USD/tonne | derived by data/palm_oil_usd/prepare_palm_oil_usd.py from palm_oil / usdmyr_bnm (same-day rate) |
+| soybean_oil | 2007-04-13 | 2026-10-30 | 7.0 | 0.0 | 0.0 | 0.0 |  |  | US cents/lb | USDA AMS Iowa crude soybean oil, midpoint (via CARD, Iowa State) |
+| brent | 1987-05-20 | 2026-11-03 | 1.0 | 1.0 | 6.0 | 8.0 | 2011-04-06 | 45.8 | USD/barrel | FRED DCOILBRENTEU (EIA), first-release values from ALFRED |
+| ulsd_nyh_fred | 2006-06-14 | 2026-11-03 | 1.0 | 1.0 | 6.0 | 8.0 | 2011-04-06 | 45.7 | USD/gallon | FRED DDFUELNYH (EIA), New York Harbor ULSD, first-release values from ALFRED; input to pogo |
+| diesel_gulf | 2006-06-14 | 2026-11-03 | 1.0 | 1.0 | 6.0 | 8.0 | 2011-04-06 | 45.8 | USD/gallon | FRED DDFUELUSGULF (EIA), U.S. Gulf Coast ultra-low-sulfur diesel spot, first-release values from ALFRED |
+| natural_gas | 1997-01-07 | 2026-11-03 | 1.0 | 1.0 | 6.0 | 8.0 | 2014-12-09 | 87.6 | USD/million BTU | FRED DHHNGSP (EIA), Henry Hub spot, first-release values from ALFRED |
+| usdmyr_bnm | 2003-05-02 | 2026-11-05 | 1.0 | 1.0 | 1.0 | 1.0 |  |  | MYR per USD | BNM 17:00 middle rate via data.gov.my (CC BY 4.0); also converts palm to USD (palm_oil_usd, pogo) |
 | brl_usd | 1995-01-02 | 2026-10-30 | 1.0 | 1.0 | 5.0 | 7.0 | 2014-03-17 | 79.4 | BRL per USD | FRED DEXBZUS (Federal Reserve H.10), first-release values from ALFRED |
 | cad_usd | 1971-01-04 | 2026-10-30 | 1.0 | 1.0 | 5.0 | 7.0 | 2014-03-10 | 79.2 | CAD per USD | FRED DEXCAUS (Federal Reserve H.10), first-release values from ALFRED |
 | cny_usd | 1981-01-02 | 2026-10-30 | 1.0 | 1.0 | 5.0 | 7.0 | 2014-03-12 | 79.3 | CNY per USD | FRED DEXCHUS (Federal Reserve H.10), first-release values from ALFRED |
 | inr_usd | 1973-01-02 | 2026-10-30 | 1.0 | 1.0 | 5.0 | 7.0 | 2014-03-17 | 79.4 | INR per USD | FRED DEXINUS (Federal Reserve H.10), first-release values from ALFRED |
 | usd_index | 1995-01-04 | 2026-10-30 | 1.0 | 1.0 | 5.0 | 7.0 | 2014-03-18 | 79.5 | index, Jan 1997 = 100 before 2019-02-04, rescaled usd_broad after | derived in prepare_usd_index; usd_goods before 2019-02-04, usd_broad times k (ratio on the last common day on or before the switch) from then, each row with its own source's release date |
-| nino34 | 1981-09-02 | 2026-10-07 | 7.0 | 7.0 | 7.0 | 7.0 |  |  | deg C anomaly (1991-2020 base) | NOAA CPC weekly Nino 3.4; release = week centre + 7 days (no vintages) |
-| rain_palm | 2007-01-12 | 2026-10-09 | 7.0 | 7.0 | 7.0 | 7.0 |  |  | mm/day, weekly mean | NASA POWER daily rainfall, mean of 5 palm-belt points; release = week end + 7 days (no vintages) |
+| nino34 | 1981-09-02 | 2026-10-14 | 7.0 | 7.0 | 7.0 | 7.0 |  |  | deg C anomaly (1991-2020 base) | NOAA CPC weekly Nino 3.4; release = week centre + 7 days (no vintages) |
+| rain_palm | 2007-01-12 | 2026-10-16 | 7.0 | 7.0 | 7.0 | 7.0 |  |  | mm/day, weekly mean | NASA POWER daily rainfall, mean of 5 palm-belt points; release = week end + 7 days (no vintages) |
+| corn | 2007-01-05 | 2026-10-30 | 1.0 | 7.0 | 7.0 | 7.0 |  |  | USD/bushel | CARD (Iowa State) ethanol operating margins sheet, daily Iowa corn price (CARD does not name its source); release = observation date + 7 days (no vintages) |
 
 ## Sources checked
 
@@ -87,8 +88,8 @@ Driver decisions are in the Shortlist above.
 | soybean crush margin (oil + meal - beans) | Derived. No free published margin series found. Daily would need CBOT ZL, ZM, ZS (no free source, see Yahoo). Monthly proxy from Pink Sheet soybean oil, meal, beans. | monthly proxy only | Pink Sheet 1960 (unverified) | monthly | inherits the components (World Bank CC BY 4.0) | Only a monthly proxy is free, which fails the rule; pending daily or weekly sources for beans and meal (futures, question 1). Decision: pending. |
 | rapeseed / canola | EU Agri-food Data Portal, API https://api.tech.ec.europa.eu/agrifood/api/oilseeds/prices (portal page https://agridata.ec.europa.eu/extensions/DataPortal/oilseeds-protein-crops.html) | weekly | 2021-01-04 (verified via API); earlier years returned 'No results found' for 2008, 2010, 2012, 2014, 2016, 2018, 2019, 2020 | weekly; week of 2026-10-19..25 was available on 2026-11-03 (about 1 week lag) | https://agriculture.ec.europa.eu/ and the portal legal notice: EU content under CC BY 4.0 (read via a secondary quote; the legal notice https://agridata.ec.europa.eu/extensions/DataPortal/legal_notice.html not verified). Academic use and publishing allowed with attribution. | use for Task 2 target (2021+). Not usable for 2008-2015 selection; ICE canola/Euronext rapeseed futures are licensed. Decision: pending. |
 | coconut oil | World Bank Pink Sheet https://www.worldbank.org/en/research/commodity-markets (monthly xlsx) | monthly | 1960 (unverified) | monthly; next update 2026-11-03 | https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets (CC BY 4.0): academic use and publishing allowed with attribution | Monthly only, so it fails the weekly requirement. Decision: drop. |
-| corn | World Bank Pink Sheet maize (monthly); EU portal cereals https://api.tech.ec.europa.eu/agrifood/api/cereal/prices (weekly, EU maize, start unverified); FRED/IMF PMAIZMTUSDM (monthly) | monthly / weekly (EU) | EU cereal API start not verified; Pink Sheet 1960 (unverified) | monthly / weekly | World Bank and EU CC BY 4.0: allowed | The Pink Sheet and IMF series are monthly, which fails the rule, and the EU weekly maize start is not verified; pending a daily or weekly source (futures, question 1). Decision: pending. |
-| wheat | same as corn: EU cereal API (weekly, wheat) and Pink Sheet (monthly) | monthly / weekly (EU) | unverified | monthly / weekly | CC BY 4.0: allowed | The Pink Sheet is monthly, which fails the rule, and the EU weekly wheat start is not verified; pending a daily or weekly source (futures, question 1). Decision: pending. |
+| corn (CARD ethanol sheet, daily Iowa corn price) | https://www.card.iastate.edu/tools/operating-margins/ethanol/ (CSV https://www.card.iastate.edu/tools/operating-margins/ethanol/data/hist_eth_gm.csv, column corn_price, USD/bushel). Also checked: World Bank Pink Sheet maize and FRED/IMF PMAIZMTUSDM (monthly); EU portal cereals https://api.tech.ec.europa.eu/agrifood/api/cereal/prices (weekly, EU maize, start unverified) | daily (business days) | 2007-01-05 (verified 2026-11-05: 4971 business days to 2026-10-30, no missing values, longest gap 11 days) | not stated; CARD posts about weekly (on 2026-11-05 the newest row was 2026-10-30). Conservative rule: observation date + 7 days; no vintage archive | CARD states no data terms on the page; the same open question as the soybean oil target (README question 5). The underlying source of the price is not named. | Source is free, daily, from 2007; no vintages and terms not confirmed. Decision: keep. |
+| wheat | EU portal cereals https://api.tech.ec.europa.eu/agrifood/api/cereal/prices (weekly, wheat, start unverified) and World Bank Pink Sheet (monthly); CARD has no wheat price | monthly / weekly (EU) | unverified | monthly / weekly | CC BY 4.0: allowed | The Pink Sheet is monthly, which fails the rule, and the EU weekly wheat start is not verified; pending a daily or weekly source (futures, question 1). Decision: pending. |
 | sugar | World Bank Pink Sheet sugar world (monthly); no free daily/weekly source (ICE #11 is licensed) | monthly | 1960 (unverified) | monthly | CC BY 4.0: allowed | Monthly only (ICE #11 is licensed), which fails the rule; pending a daily or weekly source (futures, question 1). Decision: pending. |
 | fertilizers (urea, DAP, potash) | USDA AMS Illinois Production Cost Report (report 3195) https://mymarketnews.ams.usda.gov/viewReport/3195, bi-weekly, urea 46%, DAP, white potash. Fallback: World Bank Pink Sheet (monthly). | bi-weekly (AMS) / monthly (WB) | AMS: September 2008 per University of Illinois farmdoc (secondary, unverified; old product code gx_gr210) | bi-weekly, Friday per farmdoc summaries (unverified) | AMS website policy page not verified (access refused); US federal government data are normally public domain. WB: CC BY 4.0. | Bi-weekly (AMS, Illinois-only prices, history unverified) or monthly (World Bank); no free weekly series. Decision: drop. |
 | natural gas Henry Hub | FRED DHHNGSP https://fred.stlouisfed.org/series/DHHNGSP (from EIA Natural Gas Spot and Futures Prices) | daily | 1997-01-07 | median 6 days after the observation date (90th percentile 8), measured by ALFRED for observations from 2014-12-09 (FRED adds them weekly, mostly on Wednesdays); earlier rows use the fallback, observation date + 8 days | https://fred.stlouisfed.org/docs/api/terms_of_use.html : no academic exception; the series is tagged 'Public Domain: Citation Requested', but the page also says 'Data in this graph are copyrighted ... review series notes'. Academic use and publishing are allowed for public-domain series; the series notes are not verified. | Source is fine (free, daily, from 1997); series notes not verified. Decision: drop. |
@@ -113,11 +114,11 @@ Driver decisions are in the Shortlist above.
 - **Story:** Vegetable oils are blended into biodiesel. When crude rises, blending pays more and demand for oil rises. Brent and WTI move almost together, so only one of them is used.
 - **Family:** energy
 - **Source:** FRED DCOILBRENTEU (EIA), first-release values from ALFRED; terms: https://www.eia.gov/about/copyrights_reuse.php : EIA data are public domain and may be used and distributed with an acknowledgment that includes the publication date. Via FRED: https://fred.stlouisfed.org/docs/api/terms_of_use.html : FRED API terms; they do not address academic use, and series with third-party copyright need the owner's permission (each series' FRED notes not verified).
-- **Frequency:** daily, 1987-05-20 to 2026-10-27 (weekly change: log return)
+- **Frequency:** daily, 1987-05-20 to 2026-11-03 (weekly change: log return)
 - **Release lag:** median 6 days, 90th percentile 8 days after the observation date, over the rows dated by ALFRED, FRED's archive of first releases (observations from 2011-04-06). Earlier rows are fallback-dated (observation date + 8 days, the 90th-percentile measured lag): 46% of the rows in the selection window (2007-04-13 to 2015-12-31).
 - **Close time:** not documented (EIA daily spot price)
 - **Starred lag correlations:** 0 of 16
-- **Correlation with the other kept drivers** (selection window, weekly changes by observation week): usdmyr_bnm -0.35 [-0.44, -0.26]* (n = 417 weeks); inr_usd -0.25 [-0.35, -0.15]* (n = 417 weeks); usd_index -0.48 [-0.58, -0.37]* (n = 417 weeks); nino34 -0.02 [-0.10, +0.05] (n = 417 weeks)
+- **Correlation with the other kept drivers** (selection window, weekly changes by observation week): usdmyr_bnm -0.35 [-0.44, -0.26]* (n = 417 weeks); inr_usd -0.25 [-0.35, -0.15]* (n = 417 weeks); usd_index -0.48 [-0.58, -0.37]* (n = 417 weeks); nino34 -0.02 [-0.10, +0.05] (n = 417 weeks); corn +0.31 [+0.17, +0.44]* (n = 417 weeks)
 - **Strongest correlation with any other studied driver:** ulsd_nyh_fred, +0.83 [+0.79, +0.87]* (n = 417 weeks)
 
 ![brent and palm_oil_usd](figures/driver_study/brent_palm_oil_usd.png)
@@ -151,11 +152,11 @@ Driver decisions are in the Shortlist above.
 - **Story:** Biodiesel competes with diesel directly, and traders watch the palm oil vs gasoil spread closely. Diesel is very close to crude, so the question is whether it adds anything beyond Brent. It is the diesel leg of the POGO spread.
 - **Family:** energy
 - **Source:** FRED DDFUELNYH (EIA), New York Harbor ULSD, first-release values from ALFRED; input to pogo; terms: https://www.eia.gov/about/copyrights_reuse.php : EIA data are public domain and may be used and distributed with an acknowledgment that includes the publication date. Via FRED: https://fred.stlouisfed.org/docs/api/terms_of_use.html : FRED API terms; they do not address academic use, and series with third-party copyright need the owner's permission (each series' FRED notes not verified).
-- **Frequency:** daily, 2006-06-14 to 2026-10-14 (weekly change: log return)
+- **Frequency:** daily, 2006-06-14 to 2026-11-03 (weekly change: log return)
 - **Release lag:** median 6 days, 90th percentile 8 days after the observation date, over the rows dated by ALFRED, FRED's archive of first releases (observations from 2011-04-06). Earlier rows are fallback-dated (observation date + 8 days, the 90th-percentile measured lag): 46% of the rows in the selection window (2007-04-13 to 2015-12-31).
 - **Close time:** not documented (EIA daily spot price, New York Harbor)
 - **Starred lag correlations:** 1 of 16: soybean_oil lag 7 positive
-- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent +0.83 [+0.79, +0.87]* (n = 417 weeks); usdmyr_bnm -0.29 [-0.38, -0.21]* (n = 417 weeks); inr_usd -0.23 [-0.34, -0.13]* (n = 417 weeks); usd_index -0.45 [-0.55, -0.35]* (n = 417 weeks); nino34 +0.00 [-0.08, +0.09] (n = 417 weeks)
+- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent +0.83 [+0.79, +0.87]* (n = 417 weeks); usdmyr_bnm -0.29 [-0.38, -0.21]* (n = 417 weeks); inr_usd -0.23 [-0.34, -0.13]* (n = 417 weeks); usd_index -0.45 [-0.55, -0.35]* (n = 417 weeks); nino34 +0.00 [-0.08, +0.09] (n = 417 weeks); corn +0.31 [+0.20, +0.42]* (n = 417 weeks)
 - **Strongest correlation with any other studied driver:** diesel_gulf, +0.93 [+0.90, +0.96]* (n = 417 weeks)
 
 ![ulsd_nyh_fred and palm_oil_usd](figures/driver_study/ulsd_nyh_fred_palm_oil_usd.png)
@@ -189,11 +190,11 @@ Driver decisions are in the Shortlist above.
 - **Story:** Biodiesel made from soybean oil competes with petroleum diesel directly. Diesel is very close to crude, so the question is whether it adds anything beyond Brent. It is the same product as NY Harbor diesel at another US hub, a near duplicate.
 - **Family:** energy
 - **Source:** FRED DDFUELUSGULF (EIA), U.S. Gulf Coast ultra-low-sulfur diesel spot, first-release values from ALFRED; terms: https://www.eia.gov/about/copyrights_reuse.php : EIA data are public domain and may be used and distributed with an acknowledgment that includes the publication date. Via FRED: https://fred.stlouisfed.org/docs/api/terms_of_use.html : FRED API terms; they do not address academic use, and series with third-party copyright need the owner's permission (each series' FRED notes not verified).
-- **Frequency:** daily, 2006-06-14 to 2026-10-27 (weekly change: log return)
+- **Frequency:** daily, 2006-06-14 to 2026-11-03 (weekly change: log return)
 - **Release lag:** median 6 days, 90th percentile 8 days after the observation date, over the rows dated by ALFRED, FRED's archive of first releases (observations from 2011-04-06). Earlier rows are fallback-dated (observation date + 8 days, the 90th-percentile measured lag): 46% of the rows in the selection window (2007-04-13 to 2015-12-31).
 - **Close time:** not documented (EIA daily spot price, U.S. Gulf Coast)
 - **Starred lag correlations:** 1 of 16: soybean_oil lag 7 positive
-- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent +0.83 [+0.79, +0.87]* (n = 417 weeks); usdmyr_bnm -0.30 [-0.39, -0.22]* (n = 417 weeks); inr_usd -0.25 [-0.35, -0.14]* (n = 417 weeks); usd_index -0.47 [-0.57, -0.36]* (n = 417 weeks); nino34 -0.00 [-0.08, +0.07] (n = 417 weeks)
+- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent +0.83 [+0.79, +0.87]* (n = 417 weeks); usdmyr_bnm -0.30 [-0.39, -0.22]* (n = 417 weeks); inr_usd -0.25 [-0.35, -0.14]* (n = 417 weeks); usd_index -0.47 [-0.57, -0.36]* (n = 417 weeks); nino34 -0.00 [-0.08, +0.07] (n = 417 weeks); corn +0.31 [+0.20, +0.43]* (n = 417 weeks)
 - **Strongest correlation with any other studied driver:** ulsd_nyh_fred, +0.93 [+0.90, +0.96]* (n = 417 weeks)
 
 ![diesel_gulf and palm_oil_usd](figures/driver_study/diesel_gulf_palm_oil_usd.png)
@@ -227,11 +228,11 @@ Driver decisions are in the Shortlist above.
 - **Story:** Natural gas is the main cost input for nitrogen fertilizer and is part of the energy complex. US and European gas can diverge a lot, and Henry Hub is the US price.
 - **Family:** energy
 - **Source:** FRED DHHNGSP (EIA), Henry Hub spot, first-release values from ALFRED; terms: https://fred.stlouisfed.org/docs/api/terms_of_use.html : no academic exception; the series is tagged 'Public Domain: Citation Requested', but the page also says 'Data in this graph are copyrighted ... review series notes'. Academic use and publishing are allowed for public-domain series; the series notes are not verified.
-- **Frequency:** daily, 1997-01-07 to 2026-10-27 (weekly change: log return)
+- **Frequency:** daily, 1997-01-07 to 2026-11-03 (weekly change: log return)
 - **Release lag:** median 6 days, 90th percentile 8 days after the observation date, over the rows dated by ALFRED, FRED's archive of first releases (observations from 2014-12-09). Earlier rows are fallback-dated (observation date + 8 days, the 90th-percentile measured lag): 88% of the rows in the selection window (2007-04-13 to 2015-12-31).
 - **Close time:** not documented (EIA daily Henry Hub spot price)
 - **Starred lag correlations:** 0 of 16
-- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent +0.19 [+0.11, +0.28]* (n = 417 weeks); usdmyr_bnm -0.16 [-0.25, -0.07]* (n = 417 weeks); inr_usd -0.06 [-0.16, +0.05] (n = 417 weeks); usd_index -0.17 [-0.26, -0.07]* (n = 417 weeks); nino34 +0.04 [-0.04, +0.13] (n = 417 weeks)
+- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent +0.19 [+0.11, +0.28]* (n = 417 weeks); usdmyr_bnm -0.16 [-0.25, -0.07]* (n = 417 weeks); inr_usd -0.06 [-0.16, +0.05] (n = 417 weeks); usd_index -0.17 [-0.26, -0.07]* (n = 417 weeks); nino34 +0.04 [-0.04, +0.13] (n = 417 weeks); corn +0.20 [+0.12, +0.29]* (n = 417 weeks)
 - **Strongest correlation with any other studied driver:** ulsd_nyh_fred, +0.20 [+0.11, +0.30]* (n = 417 weeks)
 
 ![natural_gas and palm_oil_usd](figures/driver_study/natural_gas_palm_oil_usd.png)
@@ -260,16 +261,16 @@ Driver decisions are in the Shortlist above.
 
 ### usdmyr_bnm
 
-**Decision: keep.** Only producer FX member, for palm (Malaysia is the producer). Free daily BNM source from 2003, released the next day. Caution: palm_oil_usd is built by dividing the ringgit price by this same-day rate, so its correlation with the rate is partly mechanical and is not evidence of an economic effect on palm. Not a near-duplicate of the kept dollar index (+0.61 [+0.56, +0.67], below 0.7). Palm h=4 beta -0.25 [-0.95, +0.35] (h=4 Holm p 1.000). On soybean oil, where there is no mechanical link, h=4 beta -0.59 [-1.21, -0.11]* (h=4 p 0.020, h=4 Holm p 0.235) and Granger p 0.012 (Granger Holm p 0.139): neither is significant after adjusting across the 12 drivers.
+**Decision: keep.** Only producer FX member, for palm (Malaysia is the producer). Free daily BNM source from 2003, released the next day. Caution: palm_oil_usd is built by dividing the ringgit price by this same-day rate, so its correlation with the rate is partly mechanical and is not evidence of an economic effect on palm. Not a near-duplicate of the kept dollar index (+0.61 [+0.56, +0.67], below 0.7). Palm h=4 beta -0.25 [-0.95, +0.35] (h=4 Holm p 1.000). On soybean oil, where there is no mechanical link, h=4 beta -0.59 [-1.21, -0.11]* (h=4 p 0.020, h=4 Holm p 0.255) and Granger p 0.012 (Granger Holm p 0.151): neither is significant after adjusting across the 13 drivers.
 
 - **Story:** Malaysia is a palm oil producer. A weak producer currency pushes exports and lowers USD prices. Caution: palm_oil_usd is built by dividing the ringgit price by this same-day rate, so its USD changes contain this rate mechanically.
 - **Family:** producer FX
 - **Source:** BNM 17:00 middle rate via data.gov.my (CC BY 4.0); also converts palm to USD (palm_oil_usd, pogo); terms: https://data.gov.my/data-catalogue/exchangerates_daily_1700 : CC BY 4.0: academic use and publishing allowed with attribution (data source Central Bank of Malaysia; verified 2026-11-03)
-- **Frequency:** daily, 2003-05-02 to 2026-10-28 (weekly change: log return)
+- **Frequency:** daily, 2003-05-02 to 2026-11-05 (weekly change: log return)
 - **Release lag:** median 1 day, 90th percentile 1 day after the observation date, over all rows (no ALFRED dates)
 - **Close time:** 17:00 Bank Negara Malaysia middle rate; republication time not documented, so released observation date + 1 day
 - **Starred lag correlations:** 2 of 16: soybean_oil lag 1 negative, lag 5 negative
-- **Correlation with the other kept drivers** (selection window, weekly changes by observation week): brent -0.35 [-0.44, -0.26]* (n = 417 weeks); inr_usd +0.49 [+0.41, +0.58]* (n = 417 weeks); usd_index +0.61 [+0.56, +0.67]* (n = 417 weeks); nino34 +0.06 [-0.04, +0.15] (n = 417 weeks)
+- **Correlation with the other kept drivers** (selection window, weekly changes by observation week): brent -0.35 [-0.44, -0.26]* (n = 417 weeks); inr_usd +0.49 [+0.41, +0.58]* (n = 417 weeks); usd_index +0.61 [+0.56, +0.67]* (n = 417 weeks); nino34 +0.06 [-0.04, +0.15] (n = 417 weeks); corn -0.17 [-0.27, -0.07]* (n = 417 weeks)
 - **Strongest correlation with any other studied driver:** usd_index, listed above
 
 ![usdmyr_bnm and palm_oil_usd](figures/driver_study/usdmyr_bnm_palm_oil_usd.png)
@@ -290,7 +291,7 @@ Driver decisions are in the Shortlist above.
 
 | Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
 |---|---|---|---|---|---|---|
-| 1 | 0.012 | 0.139 | -0.59 [-1.21, -0.11]* | 0.020 | 0.235 | 447 |
+| 1 | 0.012 | 0.151 | -0.59 [-1.21, -0.11]* | 0.020 | 0.255 | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -298,7 +299,7 @@ Driver decisions are in the Shortlist above.
 
 ### brl_usd
 
-**Decision: drop.** Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (question for Nov 6). 5 of its 16 lag correlations are starred (chance alone gives about 0.8 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.440); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000).
+**Decision: drop.** Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (question for Nov 6). 5 of its 16 lag correlations are starred (chance alone gives about 0.8 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.480); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000).
 
 - **Story:** Brazil is the largest soybean exporter. A weak producer currency pushes exports and lowers USD prices, so a weaker real encourages Brazilian sales, which weighs on soybean prices.
 - **Family:** producer FX
@@ -307,7 +308,7 @@ Driver decisions are in the Shortlist above.
 - **Release lag:** median 5 days, 90th percentile 7 days after the observation date, over the rows dated by ALFRED, FRED's archive of first releases (observations from 2014-03-17). Earlier rows are fallback-dated (observation date + 7 days, the 90th-percentile measured lag): 79% of the rows in the selection window (2007-04-13 to 2015-12-31).
 - **Close time:** noon buying rate in New York (Federal Reserve H.10)
 - **Starred lag correlations:** 5 of 16: palm_oil_usd lag 5 negative, lag 6 positive; soybean_oil lag 3 negative, lag 5 negative, lag 7 negative
-- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent -0.46 [-0.60, -0.31]* (n = 417 weeks); usdmyr_bnm +0.47 [+0.39, +0.55]* (n = 417 weeks); inr_usd +0.46 [+0.39, +0.54]* (n = 417 weeks); usd_index +0.73 [+0.64, +0.79]* (n = 417 weeks); nino34 -0.05 [-0.14, +0.03] (n = 417 weeks)
+- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent -0.46 [-0.60, -0.31]* (n = 417 weeks); usdmyr_bnm +0.47 [+0.39, +0.55]* (n = 417 weeks); inr_usd +0.46 [+0.39, +0.54]* (n = 417 weeks); usd_index +0.73 [+0.64, +0.79]* (n = 417 weeks); nino34 -0.05 [-0.14, +0.03] (n = 417 weeks); corn -0.31 [-0.43, -0.19]* (n = 417 weeks)
 - **Strongest correlation with any other studied driver:** usd_index, listed above
 
 ![brl_usd and palm_oil_usd](figures/driver_study/brl_usd_palm_oil_usd.png)
@@ -328,7 +329,7 @@ Driver decisions are in the Shortlist above.
 
 | Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
 |---|---|---|---|---|---|---|
-| 1 | 0.040 | 0.440 | -0.24 [-0.54, +0.08] | 0.149 | 1.000 | 447 |
+| 1 | 0.040 | 0.480 | -0.24 [-0.54, +0.08] | 0.149 | 1.000 | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -345,7 +346,7 @@ Driver decisions are in the Shortlist above.
 - **Release lag:** median 5 days, 90th percentile 7 days after the observation date, over the rows dated by ALFRED, FRED's archive of first releases (observations from 2014-03-10). Earlier rows are fallback-dated (observation date + 7 days, the 90th-percentile measured lag): 79% of the rows in the selection window (2007-04-13 to 2015-12-31).
 - **Close time:** noon buying rate in New York (Federal Reserve H.10)
 - **Starred lag correlations:** 2 of 16: palm_oil_usd lag 6 positive; soybean_oil lag 7 negative
-- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent -0.52 [-0.62, -0.41]* (n = 417 weeks); usdmyr_bnm +0.43 [+0.38, +0.51]* (n = 417 weeks); inr_usd +0.41 [+0.31, +0.51]* (n = 417 weeks); usd_index +0.81 [+0.75, +0.87]* (n = 417 weeks); nino34 +0.01 [-0.06, +0.10] (n = 417 weeks)
+- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent -0.52 [-0.62, -0.41]* (n = 417 weeks); usdmyr_bnm +0.43 [+0.38, +0.51]* (n = 417 weeks); inr_usd +0.41 [+0.31, +0.51]* (n = 417 weeks); usd_index +0.81 [+0.75, +0.87]* (n = 417 weeks); nino34 +0.01 [-0.06, +0.10] (n = 417 weeks); corn -0.32 [-0.45, -0.19]* (n = 417 weeks)
 - **Strongest correlation with any other studied driver:** usd_index, listed above
 
 ![cad_usd and palm_oil_usd](figures/driver_study/cad_usd_palm_oil_usd.png)
@@ -383,7 +384,7 @@ Driver decisions are in the Shortlist above.
 - **Release lag:** median 5 days, 90th percentile 7 days after the observation date, over the rows dated by ALFRED, FRED's archive of first releases (observations from 2014-03-12). Earlier rows are fallback-dated (observation date + 7 days, the 90th-percentile measured lag): 79% of the rows in the selection window (2007-04-13 to 2015-12-31).
 - **Close time:** noon buying rate in New York (Federal Reserve H.10)
 - **Starred lag correlations:** 0 of 16
-- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent -0.16 [-0.29, -0.05]* (n = 417 weeks); usdmyr_bnm +0.28 [+0.17, +0.38]* (n = 417 weeks); inr_usd +0.14 [+0.05, +0.22]* (n = 417 weeks); usd_index +0.29 [+0.21, +0.38]* (n = 417 weeks); nino34 +0.09 [+0.01, +0.16]* (n = 417 weeks)
+- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent -0.16 [-0.29, -0.05]* (n = 417 weeks); usdmyr_bnm +0.28 [+0.17, +0.38]* (n = 417 weeks); inr_usd +0.14 [+0.05, +0.22]* (n = 417 weeks); usd_index +0.29 [+0.21, +0.38]* (n = 417 weeks); nino34 +0.09 [+0.01, +0.16]* (n = 417 weeks); corn -0.14 [-0.23, -0.04]* (n = 417 weeks)
 - **Strongest correlation with any other studied driver:** usd_index, listed above
 
 ![cny_usd and palm_oil_usd](figures/driver_study/cny_usd_palm_oil_usd.png)
@@ -421,7 +422,7 @@ Driver decisions are in the Shortlist above.
 - **Release lag:** median 5 days, 90th percentile 7 days after the observation date, over the rows dated by ALFRED, FRED's archive of first releases (observations from 2014-03-17). Earlier rows are fallback-dated (observation date + 7 days, the 90th-percentile measured lag): 79% of the rows in the selection window (2007-04-13 to 2015-12-31).
 - **Close time:** noon buying rate in New York (Federal Reserve H.10)
 - **Starred lag correlations:** 1 of 16: soybean_oil lag 4 negative
-- **Correlation with the other kept drivers** (selection window, weekly changes by observation week): brent -0.25 [-0.35, -0.15]* (n = 417 weeks); usdmyr_bnm +0.49 [+0.41, +0.58]* (n = 417 weeks); usd_index +0.58 [+0.50, +0.64]* (n = 417 weeks); nino34 +0.10 [-0.01, +0.19] (n = 417 weeks)
+- **Correlation with the other kept drivers** (selection window, weekly changes by observation week): brent -0.25 [-0.35, -0.15]* (n = 417 weeks); usdmyr_bnm +0.49 [+0.41, +0.58]* (n = 417 weeks); usd_index +0.58 [+0.50, +0.64]* (n = 417 weeks); nino34 +0.10 [-0.01, +0.19] (n = 417 weeks); corn -0.14 [-0.27, -0.01]* (n = 417 weeks)
 - **Strongest correlation with any other studied driver:** usd_index, listed above
 
 ![inr_usd and palm_oil_usd](figures/driver_study/inr_usd_palm_oil_usd.png)
@@ -450,7 +451,7 @@ Driver decisions are in the Shortlist above.
 
 ### usd_index
 
-**Decision: keep.** Only dollar member. Free daily series from 1995 (goods-only index before 2019-02-04, broad index after; see decisions.md). Release dates come from ALFRED where its archive covers the rows (goods index from 2014-03) and from the fallback before that, as for Brent. Most commodities are priced in dollars. h=4 beta palm -0.58 [-1.46, +0.31]; soybean -0.750 [-1.514, -0.005]* (the upper bound is just below zero; h=4 p 0.048, h=4 Holm p 0.532: the soybean interval does not survive adjustment across the 12 drivers). It overlaps with CAD (+0.81 [+0.75, +0.87]) and BRL (+0.73 [+0.64, +0.79]), which are dropped as near-duplicates; BRL could replace it if H3L prefers commodity-specific FX. Its correlation with the kept USD/MYR is +0.61 [+0.56, +0.67], below 0.7.
+**Decision: keep.** Only dollar member. Free daily series from 1995 (goods-only index before 2019-02-04, broad index after; see decisions.md). Release dates come from ALFRED where its archive covers the rows (goods index from 2014-03) and from the fallback before that, as for Brent. Most commodities are priced in dollars. h=4 beta palm -0.58 [-1.46, +0.31]; soybean -0.750 [-1.514, -0.005]* (the upper bound is just below zero; h=4 p 0.048, h=4 Holm p 0.581: the soybean interval does not survive adjustment across the 13 drivers). It overlaps with CAD (+0.81 [+0.75, +0.87]) and BRL (+0.73 [+0.64, +0.79]), which are dropped as near-duplicates; BRL could replace it if H3L prefers commodity-specific FX. Its correlation with the kept USD/MYR is +0.61 [+0.56, +0.67], below 0.7.
 
 - **Story:** Most commodities are priced in US dollars, so a stronger dollar tends to lower their USD prices. This series chains the goods-only index (before 2019-02-04) to the broad index, so it has a series for the whole history. Rows are dated by ALFRED where its archive covers them (goods index from 2014-03, broad index from the 2019-02-04 switch) and by the fallback (observation date + 90th-percentile measured lag) before that (see docs/decisions.md).
 - **Family:** dollar
@@ -459,7 +460,7 @@ Driver decisions are in the Shortlist above.
 - **Release lag:** median 5 days, 90th percentile 7 days after the observation date, over the rows dated by ALFRED, FRED's archive of first releases (observations from 2014-03-18). Earlier rows are fallback-dated (observation date + 7 days, the 90th-percentile measured lag): 80% of the rows in the selection window (2007-04-13 to 2015-12-31).
 - **Close time:** not documented (Federal Reserve H.10 index; each row keeps its source's release date)
 - **Starred lag correlations:** 2 of 16: palm_oil_usd lag 5 negative, lag 6 positive
-- **Correlation with the other kept drivers** (selection window, weekly changes by observation week): brent -0.48 [-0.58, -0.37]* (n = 417 weeks); usdmyr_bnm +0.61 [+0.56, +0.67]* (n = 417 weeks); inr_usd +0.58 [+0.50, +0.64]* (n = 417 weeks); nino34 +0.06 [-0.03, +0.14] (n = 417 weeks)
+- **Correlation with the other kept drivers** (selection window, weekly changes by observation week): brent -0.48 [-0.58, -0.37]* (n = 417 weeks); usdmyr_bnm +0.61 [+0.56, +0.67]* (n = 417 weeks); inr_usd +0.58 [+0.50, +0.64]* (n = 417 weeks); nino34 +0.06 [-0.03, +0.14] (n = 417 weeks); corn -0.35 [-0.47, -0.23]* (n = 417 weeks)
 - **Strongest correlation with any other studied driver:** cad_usd, +0.81 [+0.75, +0.87]* (n = 417 weeks)
 
 ![usd_index and palm_oil_usd](figures/driver_study/usd_index_palm_oil_usd.png)
@@ -480,7 +481,7 @@ Driver decisions are in the Shortlist above.
 
 | Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
 |---|---|---|---|---|---|---|
-| 1 | 0.181 | 1.000 | -0.750 [-1.514, -0.005]* | 0.048 | 0.532 | 447 |
+| 1 | 0.181 | 1.000 | -0.750 [-1.514, -0.005]* | 0.048 | 0.581 | 447 |
 
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
@@ -493,11 +494,11 @@ Driver decisions are in the Shortlist above.
 - **Story:** El Nino dries South-East Asia and cuts palm yields months later. For soybean oil, persistent La Nina (negative anomalies) cuts soybean yields in the US and southeast South America (Hamed et al. 2023, Earth System Dynamics 14:255-272, doi:10.5194/esd-14-255-2023); that paper studies persistent events, not weekly changes. The anomaly is a slow-moving climate signal rather than a traded price.
 - **Family:** weather
 - **Source:** NOAA CPC weekly Nino 3.4; release = week centre + 7 days (no vintages); terms: https://www.weather.gov/disclaimer (linked from the CPC footer) : NWS/NOAA information is public domain and may be used without charge for any lawful purpose, if not presented as official government material or as NOAA endorsement. This is the general NWS/NOAA policy, not a page specific to this file.
-- **Frequency:** weekly, 1981-09-02 to 2026-10-07 (weekly change: difference)
+- **Frequency:** weekly, 1981-09-02 to 2026-10-14 (weekly change: difference)
 - **Release lag:** median 7 days, 90th percentile 7 days after the observation date, over all rows (no ALFRED dates)
 - **Close time:** weekly value centred on a Wednesday, no market close; released centre + 7 days by a conservative rule (no vintage archive)
 - **Starred lag correlations:** 1 of 16: soybean_oil lag 2 positive
-- **Correlation with the other kept drivers** (selection window, weekly changes by observation week): brent -0.02 [-0.10, +0.05] (n = 417 weeks); usdmyr_bnm +0.06 [-0.04, +0.15] (n = 417 weeks); inr_usd +0.10 [-0.01, +0.19] (n = 417 weeks); usd_index +0.06 [-0.03, +0.14] (n = 417 weeks)
+- **Correlation with the other kept drivers** (selection window, weekly changes by observation week): brent -0.02 [-0.10, +0.05] (n = 417 weeks); usdmyr_bnm +0.06 [-0.04, +0.15] (n = 417 weeks); inr_usd +0.10 [-0.01, +0.19] (n = 417 weeks); usd_index +0.06 [-0.03, +0.14] (n = 417 weeks); corn -0.03 [-0.12, +0.05] (n = 417 weeks)
 - **Strongest correlation with any other studied driver:** inr_usd, listed above
 
 ![nino34 and palm_oil_usd](figures/driver_study/nino34_palm_oil_usd.png)
@@ -531,11 +532,11 @@ Driver decisions are in the Shortlist above.
 - **Story:** Rainfall over the main palm areas affects yields, with dry spells hitting output months later. It is the mean of five hand-picked points, unweighted.
 - **Family:** weather
 - **Source:** NASA POWER daily rainfall, mean of 5 palm-belt points; release = week end + 7 days (no vintages); terms: terms page not found (https://power.larc.nasa.gov/docs/acknowledgements/ loads but states no data terms; https://power.larc.nasa.gov/docs/services/data-policy/ returned HTTP 404)
-- **Frequency:** weekly, 2007-01-12 to 2026-10-09 (weekly change: difference)
+- **Frequency:** weekly, 2007-01-12 to 2026-10-16 (weekly change: difference)
 - **Release lag:** median 7 days, 90th percentile 7 days after the observation date, over all rows (no ALFRED dates)
 - **Close time:** weekly Saturday to Friday mean, no market close; released week end + 7 days by a conservative rule (no vintage archive)
 - **Starred lag correlations:** 1 of 16: palm_oil_usd lag 2 negative
-- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent +0.04 [-0.05, +0.13] (n = 417 weeks); usdmyr_bnm +0.01 [-0.06, +0.09] (n = 417 weeks); inr_usd +0.00 [-0.09, +0.10] (n = 417 weeks); usd_index +0.03 [-0.05, +0.12] (n = 417 weeks); nino34 +0.02 [-0.06, +0.10] (n = 417 weeks)
+- **Correlation with the kept drivers** (selection window, weekly changes by observation week): brent +0.04 [-0.05, +0.13] (n = 417 weeks); usdmyr_bnm +0.01 [-0.06, +0.09] (n = 417 weeks); inr_usd +0.00 [-0.09, +0.10] (n = 417 weeks); usd_index +0.03 [-0.05, +0.12] (n = 417 weeks); nino34 +0.02 [-0.06, +0.10] (n = 417 weeks); corn -0.04 [-0.13, +0.05] (n = 417 weeks)
 - **Strongest correlation with any other studied driver:** brent, listed above
 
 ![rain_palm and palm_oil_usd](figures/driver_study/rain_palm_palm_oil_usd.png)
@@ -561,4 +562,42 @@ Driver decisions are in the Shortlist above.
 | lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
 |---|---|---|---|---|---|---|---|
 | +0.03 [-0.06, +0.13] | -0.09 [-0.20, +0.01] | +0.06 [-0.03, +0.14] | +0.02 [-0.09, +0.13] | -0.08 [-0.17, +0.01] | -0.02 [-0.11, +0.07] | +0.03 [-0.07, +0.12] | +0.02 [-0.07, +0.10] |
+
+### corn
+
+**Decision: keep.** Grains member, the only one with a usable source. Free daily Iowa corn price from 2007-01-05 in CARD's ethanol operating margins sheet, the site the soybean oil target comes from (rule step 1). CARD does not name the price's source and keeps no vintages, so values are released by a conservative rule, observation date + 7 days, as for nino34; its download terms are the same open question as the target's (question 5). A cash price, so there are no futures rolls. Story: corn competes with soybeans for US acres and is tied to biofuel policy through ethanol; the link to oil prices is indirect. Not a near-duplicate of any kept driver (strongest: the dollar index, -0.35 [-0.47, -0.23]; Brent +0.31 [+0.17, +0.44]). Selection-window evidence is null: h=4 beta palm +0.01 [-0.17, +0.16]; soybean +0.109 [-0.005, +0.215], positive as the story expects but the interval includes zero (h=4 p 0.057, h=4 Holm p 0.629); Granger Holm p 1.000 for both; no lag correlation excludes zero. Kept as the grains member to carry into Task 2, not because it helps.
+
+- **Story:** Corn competes with soybeans for US farmland, so a high corn price pulls acres away from soybeans and tightens future soybean oil supply. Corn ethanol also ties corn to energy and biofuel policy, the same channel that drives vegetable oil demand for biodiesel. The link to oil prices is indirect and works mainly over seasons.
+- **Family:** grains
+- **Source:** CARD (Iowa State) ethanol operating margins sheet, daily Iowa corn price (CARD does not name its source); release = observation date + 7 days (no vintages); terms: CARD states no data terms on the page; the same open question as the soybean oil target (README question 5). The underlying source of the price is not named.
+- **Frequency:** daily, 2007-01-05 to 2026-10-30 (weekly change: log return)
+- **Release lag:** median 7 days, 90th percentile 7 days after the observation date, over all rows (no ALFRED dates)
+- **Close time:** daily Iowa cash price, close time not documented; released observation date + 7 days by a conservative rule (no vintage archive)
+- **Starred lag correlations:** 0 of 16
+- **Correlation with the other kept drivers** (selection window, weekly changes by observation week): brent +0.31 [+0.17, +0.44]* (n = 417 weeks); usdmyr_bnm -0.17 [-0.27, -0.07]* (n = 417 weeks); inr_usd -0.14 [-0.27, -0.01]* (n = 417 weeks); usd_index -0.35 [-0.47, -0.23]* (n = 417 weeks); nino34 -0.03 [-0.12, +0.05] (n = 417 weeks)
+- **Strongest correlation with any other studied driver:** usd_index, listed above
+
+![corn and palm_oil_usd](figures/driver_study/corn_palm_oil_usd.png)
+
+**corn vs palm_oil_usd**, statistics on the selection window
+
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
+|---|---|---|---|---|---|---|
+| 1 | 0.238 | 1.000 | +0.01 [-0.17, +0.16] | 0.984 | 1.000 | 409 |
+
+| lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
+|---|---|---|---|---|---|---|---|
+| +0.09 [-0.01, +0.18] | +0.02 [-0.09, +0.13] | +0.02 [-0.10, +0.14] | +0.02 [-0.14, +0.18] | -0.01 [-0.11, +0.08] | -0.11 [-0.26, +0.03] | +0.05 [-0.07, +0.18] | -0.05 [-0.17, +0.06] |
+
+![corn and soybean_oil](figures/driver_study/corn_soybean_oil.png)
+
+**corn vs soybean_oil**, statistics on the selection window
+
+| Granger BIC lag | Granger p | Granger Holm p | h = 4 beta [95% CI] | h=4 p | h=4 Holm p | n (weeks) |
+|---|---|---|---|---|---|---|
+| 1 | 0.313 | 1.000 | +0.109 [-0.005, +0.215] | 0.057 | 0.629 | 447 |
+
+| lag 1 | lag 2 | lag 3 | lag 4 | lag 5 | lag 6 | lag 7 | lag 8 |
+|---|---|---|---|---|---|---|---|
+| +0.05 [-0.06, +0.16] | +0.02 [-0.08, +0.12] | +0.085 [-0.001, +0.175] | -0.02 [-0.15, +0.11] | +0.02 [-0.09, +0.14] | +0.07 [-0.03, +0.18] | +0.08 [-0.04, +0.20] | -0.08 [-0.17, +0.01] |
 

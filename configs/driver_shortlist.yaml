@@ -26,11 +26,11 @@ drivers:
   - id: usdmyr_bnm
     family: producer FX
     decision: keep
-    reason: "Only producer FX member, for palm (Malaysia is the producer). Free daily BNM source from 2003, released the next day. Caution: palm_oil_usd is built by dividing the ringgit price by this same-day rate, so its correlation with the rate is partly mechanical and is not evidence of an economic effect on palm. Not a near-duplicate of the kept dollar index (+0.61 [+0.56, +0.67], below 0.7). Palm h=4 beta -0.25 [-0.95, +0.35] (h=4 Holm p 1.000). On soybean oil, where there is no mechanical link, h=4 beta -0.59 [-1.21, -0.11]* (h=4 p 0.020, h=4 Holm p 0.235) and Granger p 0.012 (Granger Holm p 0.139): neither is significant after adjusting across the 12 drivers."
+    reason: "Only producer FX member, for palm (Malaysia is the producer). Free daily BNM source from 2003, released the next day. Caution: palm_oil_usd is built by dividing the ringgit price by this same-day rate, so its correlation with the rate is partly mechanical and is not evidence of an economic effect on palm. Not a near-duplicate of the kept dollar index (+0.61 [+0.56, +0.67], below 0.7). Palm h=4 beta -0.25 [-0.95, +0.35] (h=4 Holm p 1.000). On soybean oil, where there is no mechanical link, h=4 beta -0.59 [-1.21, -0.11]* (h=4 p 0.020, h=4 Holm p 0.255) and Granger p 0.012 (Granger Holm p 0.151): neither is significant after adjusting across the 13 drivers."
   - id: brl_usd
     family: producer FX
     decision: drop
-    reason: "Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (question for Nov 6). 5 of its 16 lag correlations are starred (chance alone gives about 0.8 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.440); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000)."
+    reason: "Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (question for Nov 6). 5 of its 16 lag correlations are starred (chance alone gives about 0.8 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.480); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000)."
   - id: cad_usd
     family: producer FX
     decision: drop
@@ -46,7 +46,7 @@ drivers:
   - id: usd_index
     family: dollar
     decision: keep
-    reason: "Only dollar member. Free daily series from 1995 (goods-only index before 2019-02-04, broad index after; see decisions.md). Release dates come from ALFRED where its archive covers the rows (goods index from 2014-03) and from the fallback before that, as for Brent. Most commodities are priced in dollars. h=4 beta palm -0.58 [-1.46, +0.31]; soybean -0.750 [-1.514, -0.005]* (the upper bound is just below zero; h=4 p 0.048, h=4 Holm p 0.532: the soybean interval does not survive adjustment across the 12 drivers). It overlaps with CAD (+0.81 [+0.75, +0.87]) and BRL (+0.73 [+0.64, +0.79]), which are dropped as near-duplicates; BRL could replace it if H3L prefers commodity-specific FX. Its correlation with the kept USD/MYR is +0.61 [+0.56, +0.67], below 0.7."
+    reason: "Only dollar member. Free daily series from 1995 (goods-only index before 2019-02-04, broad index after; see decisions.md). Release dates come from ALFRED where its archive covers the rows (goods index from 2014-03) and from the fallback before that, as for Brent. Most commodities are priced in dollars. h=4 beta palm -0.58 [-1.46, +0.31]; soybean -0.750 [-1.514, -0.005]* (the upper bound is just below zero; h=4 p 0.048, h=4 Holm p 0.581: the soybean interval does not survive adjustment across the 13 drivers). It overlaps with CAD (+0.81 [+0.75, +0.87]) and BRL (+0.73 [+0.64, +0.79]), which are dropped as near-duplicates; BRL could replace it if H3L prefers commodity-specific FX. Its correlation with the kept USD/MYR is +0.61 [+0.56, +0.67], below 0.7."
   - id: nino34
     family: weather
     decision: keep
@@ -55,6 +55,10 @@ drivers:
     family: weather
     decision: drop
     reason: "Second weather member, dropped on the one-per-family step and not on its statistics. Its story covers palm only, so rule step 2 favours nino34. Neither driver's selection-window statistics separate them: nino34 has no palm lag correlation excluding zero and a palm h=4 beta of -0.02 [-0.05, +0.01]; rain_palm has one, at lag 2 (-0.14 [-0.23, -0.04]), among 16 lag correlations, so it is not read as a signal. Palm Granger p 0.902 (Granger Holm p 1.000). Reopen if H3L supplies a weather dataset."
+  - id: corn
+    family: grains
+    decision: keep
+    reason: "Grains member, the only one with a usable source. Free daily Iowa corn price from 2007-01-05 in CARD's ethanol operating margins sheet, the site the soybean oil target comes from (rule step 1). CARD does not name the price's source and keeps no vintages, so values are released by a conservative rule, observation date + 7 days, as for nino34; its download terms are the same open question as the target's (question 5). A cash price, so there are no futures rolls. Story: corn competes with soybeans for US acres and is tied to biofuel policy through ethanol; the link to oil prices is indirect. Not a near-duplicate of any kept driver (strongest: the dollar index, -0.35 [-0.47, -0.23]; Brent +0.31 [+0.17, +0.44]). Selection-window evidence is null: h=4 beta palm +0.01 [-0.17, +0.16]; soybean +0.109 [-0.005, +0.215], positive as the story expects but the interval includes zero (h=4 p 0.057, h=4 Holm p 0.629); Granger Holm p 1.000 for both; no lag correlation excludes zero. Kept as the grains member to carry into Task 2, not because it helps."
 
   # ---- Candidates from H3L's list with no data in the study ----
   - id: soybeans
@@ -73,14 +77,10 @@ drivers:
     family: oilseed/crush
     decision: drop
     reason: "Monthly only (World Bank Pink Sheet), and the rule drops monthly series."
-  - id: corn
-    family: grains
-    decision: pending
-    reason: "No free daily or weekly series from 2008 is verified: the Pink Sheet and IMF series are monthly (dropped by the rule), and the start date of the EU weekly maize series is not verified. Pending H3L's futures source (question 1)."
   - id: wheat
     family: grains
     decision: pending
-    reason: "Same as corn: only the monthly Pink Sheet is verified, and the start date of the EU weekly wheat series is not verified. Pending H3L's futures source (question 1)."
+    reason: "Only the monthly Pink Sheet is verified, the start date of the EU weekly wheat series is not verified, and CARD's sheets have no wheat price. Corn is the grains member kept, so wheat would be a second member; it stays useful only as a shock signal (Black Sea). Pending H3L's futures source (question 1)."
   - id: sugar
     family: grains
     decision: pending
@@ -111,7 +111,7 @@ drivers:
     reason: "H3L's driver list puts gold in Tier 3, use with care: \"No direct mechanism. It mostly tracks the US dollar and risk mood. Use the dollar index directly instead.\" The dollar index is kept, so gold is dropped; no source was checked."
 
 sources:
-  # ---- Sources of the 12 studied drivers (id = driver id; shown on the driver's card) ----
+  # ---- Sources of the 13 studied drivers (id = driver id; shown on the driver's card) ----
   - id: brent
     candidate: Brent crude (FRED DCOILBRENTEU)
     source: "https://fred.stlouisfed.org/series/DCOILBRENTEU (EIA); first-release dates from ALFRED https://alfred.stlouisfed.org"
@@ -220,15 +220,16 @@ sources:
     release_delay: "monthly; next update 2026-11-03"
     terms: "https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets (CC BY 4.0): academic use and publishing allowed with attribution"
     verdict: "Monthly only, so it fails the weekly requirement. Decision: drop."
-  - candidate: corn
-    source: "World Bank Pink Sheet maize (monthly); EU portal cereals https://api.tech.ec.europa.eu/agrifood/api/cereal/prices (weekly, EU maize, start unverified); FRED/IMF PMAIZMTUSDM (monthly)"
-    frequency: monthly / weekly (EU)
-    history_start: "EU cereal API start not verified; Pink Sheet 1960 (unverified)"
-    release_delay: "monthly / weekly"
-    terms: "World Bank and EU CC BY 4.0: allowed"
-    verdict: "The Pink Sheet and IMF series are monthly, which fails the rule, and the EU weekly maize start is not verified; pending a daily or weekly source (futures, question 1). Decision: pending."
+  - id: corn
+    candidate: corn (CARD ethanol sheet, daily Iowa corn price)
+    source: "https://www.card.iastate.edu/tools/operating-margins/ethanol/ (CSV https://www.card.iastate.edu/tools/operating-margins/ethanol/data/hist_eth_gm.csv, column corn_price, USD/bushel). Also checked: World Bank Pink Sheet maize and FRED/IMF PMAIZMTUSDM (monthly); EU portal cereals https://api.tech.ec.europa.eu/agrifood/api/cereal/prices (weekly, EU maize, start unverified)"
+    frequency: daily (business days)
+    history_start: "2007-01-05 (verified 2026-11-05: 4971 business days to 2026-10-30, no missing values, longest gap 11 days)"
+    release_delay: "not stated; CARD posts about weekly (on 2026-11-05 the newest row was 2026-10-30). Conservative rule: observation date + 7 days; no vintage archive"
+    terms: "CARD states no data terms on the page; the same open question as the soybean oil target (README question 5). The underlying source of the price is not named."
+    verdict: "Source is free, daily, from 2007; no vintages and terms not confirmed. Decision: keep."
   - candidate: wheat
-    source: "same as corn: EU cereal API (weekly, wheat) and Pink Sheet (monthly)"
+    source: "EU portal cereals https://api.tech.ec.europa.eu/agrifood/api/cereal/prices (weekly, wheat, start unverified) and World Bank Pink Sheet (monthly); CARD has no wheat price"
     frequency: monthly / weekly (EU)
     history_start: "unverified"
     release_delay: "monthly / weekly"
