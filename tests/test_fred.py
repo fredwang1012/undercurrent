@@ -58,6 +58,28 @@ def test_prepare_drops_placeholder_zeros(tmp_path, monkeypatch):
     assert (out["series_id"] == "toy").all()
 
 
+def test_prepare_holds_back_values_until_the_series_was_introduced(tmp_path, monkeypatch):
+    # A series back-calculated at launch: its old values first appeared on the launch day.
+    monkeypatch.setattr(fred, "DATA_DIR", tmp_path)
+    series = fred.FredSeries(
+        series_id="toy", fred_id="TOY", source="test", units="index", introduced="2019-02-04"
+    )
+    series.raw_dir.mkdir(parents=True)
+    pd.DataFrame(
+        {
+            "observation_date": ["2010-06-01", "2019-01-31", "2019-03-01"],
+            "release_date": ["2010-06-08", "2019-02-07", "2019-03-04"],
+            "value_first_release": [1.0, 2.0, 3.0],
+            "value_latest": [1.0, 2.0, 3.0],
+        }
+    ).to_csv(series.raw_dir / series.raw_filename, index=False)
+
+    fred.prepare_main(series)
+
+    out = pd.read_parquet(series.clean_path)
+    assert out["release_date"].tolist() == _dates("2019-02-04", "2019-02-07", "2019-03-04")
+
+
 def test_build_table_drops_gaps_inside_the_archive():
     latest = pd.DataFrame(
         {

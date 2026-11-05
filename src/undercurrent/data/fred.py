@@ -78,12 +78,18 @@ class FredSeries:
         Provider as recorded in the manifest, e.g. ``"FRED / ALFRED (EIA)"``.
     units : str
         Units as recorded in the manifest.
+    introduced : str, optional
+        First FRED vintage of a series that was back-calculated when it launched
+        (e.g. ``DTWEXBGS``, 2019-02-04). Its older values did not exist before that
+        day, so none is released earlier; the fallback rule would date them
+        observation + lag.
     """
 
     series_id: str
     fred_id: str
     source: str
     units: str
+    introduced: str | None = None
 
     @property
     def raw_dir(self) -> Path:
@@ -336,6 +342,8 @@ def prepare_main(series: FredSeries, *, positive: bool = True) -> None:
         series.raw_dir / series.raw_filename, parse_dates=["observation_date", "release_date"]
     )
     frame = raw.rename(columns={"value_first_release": "value"}).assign(series_id=series.series_id)
+    if series.introduced:
+        frame["release_date"] = frame["release_date"].clip(lower=pd.Timestamp(series.introduced))
     if positive:
         placeholder = frame["value"] <= 0
         if placeholder.any():

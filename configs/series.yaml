@@ -111,3 +111,40 @@ soyoil_iowa:
   positive: true
   unit: US cents/lb
   source: USDA AMS Iowa crude soybean oil midpoint, NW_GR116 (2018-11 to 2022-02) then AMS_3511
+
+# FX and energy drivers from Khashayar's candidate list (FRED daily, first-release values from ALFRED).
+
+brl_usd:
+  path: data/clean/brl_usd.parquet
+  weekly_agg: last
+  positive: true
+  unit: BRL per USD
+  source: FRED DEXBZUS (Federal Reserve H.10), first-release values from ALFRED
+
+cny_usd:
+  path: data/clean/cny_usd.parquet
+  weekly_agg: last
+  positive: true
+  unit: CNY per USD
+  source: FRED DEXCHUS (Federal Reserve H.10), first-release values from ALFRED
+
+usd_broad:
+  path: data/clean/usd_broad.parquet
+  weekly_agg: last
+  positive: true
+  unit: index, Jan 2006 = 100
+  source: FRED DTWEXBGS (Federal Reserve H.10), launched 2019-02-04 and back-calculated to 2006; values before the launch are released on 2019-02-04
+
+diesel_gulf:
+  path: data/clean/diesel_gulf.parquet
+  weekly_agg: last
+  positive: true
+  unit: USD/gallon
+  source: FRED DDFUELUSGULF (EIA), U.S. Gulf Coast ultra-low-sulfur diesel spot, first-release values from ALFRED
+
+natural_gas:
+  path: data/clean/natural_gas.parquet
+  weekly_agg: last
+  positive: true
+  unit: USD/million BTU
+  source: FRED DHHNGSP (EIA), Henry Hub spot, first-release values from ALFRED
