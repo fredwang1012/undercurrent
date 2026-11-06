@@ -86,6 +86,43 @@ def test_predictive_h4_ci_includes_zero_for_noise():
     assert row["p_value"] > 0.05
 
 
+def test_predictive_h4_r2_is_the_squared_correlation_with_an_interval_around_it():
+    returns = h4_returns()
+    table = predictive_h4_table(returns, "target", SPLIT, n_boot=1000)
+    lead, noise = _selection_row(table, "lead4"), _selection_row(table, "noise")
+    index = returns.index
+    rows = index[(index >= index[HORIZON - 1]) & (index + pd.Timedelta(weeks=HORIZON) < SPLIT)]
+    y = returns["target"].rolling(HORIZON).sum().shift(-HORIZON)[rows]
+    x = returns["lead4"].rolling(HORIZON).sum()[rows]
+    assert lead["r2"] == pytest.approx(x.corr(y) ** 2)
+    assert 0 <= lead["r2_low"] < lead["r2"] < lead["r2_high"] <= 1
+    assert lead["r2_low"] > noise["r2_high"]  # a real 4-week lead explains more than noise
+
+
+def test_horizon_block_is_twice_the_horizon_with_a_floor_of_4():
+    assert [driver_screening.horizon_block(h) for h in (1, 2, 4, 8, 13)] == [4, 4, 8, 16, 26]
+    assert driver_screening.horizon_block(HORIZON) == driver_screening.H4_BLOCK
+
+
+def test_predictive_table_at_h4_is_the_h4_table():
+    returns = h4_returns()
+    h4 = predictive_h4_table(returns, "target", SPLIT, n_boot=200)
+    general = driver_screening.predictive_table(returns, "target", SPLIT, 4, n_boot=200)
+    pd.testing.assert_frame_equal(h4, general)
+    assert (h4["horizon"] == 4).all()
+
+
+def test_a_one_week_lead_shows_at_h1_and_fades_at_h13():
+    returns = synthetic_returns()
+    rows = {}
+    for h in (1, 13):
+        table = driver_screening.predictive_table(returns, "target", SPLIT, h, n_boot=300)
+        rows[h] = _selection_row(table, "lead")
+    assert rows[1]["beta"] == pytest.approx(0.8, abs=0.1)  # target = 0.8 x last week's lead
+    assert rows[1]["r2"] > 0.5
+    assert rows[13]["r2"] < rows[1]["r2"] / 4  # one shared week out of 13
+
+
 def test_predictive_h4_same_seed_same_output():
     returns = h4_returns()
     first = predictive_h4_table(returns, "target", SPLIT, n_boot=500, seed=7)

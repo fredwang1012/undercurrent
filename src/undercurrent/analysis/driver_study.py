@@ -25,7 +25,7 @@ Usage
 
     python -m undercurrent.analysis.driver_study --targets palm_oil_usd soybean_oil \\
         --drivers brent ulsd_nyh_fred diesel_gulf natural_gas usdmyr_bnm brl_usd \\
-        cad_usd cny_usd inr_usd usd_index nino34 rain_palm
+        cad_usd cny_usd inr_usd usd_index nino34 rain_palm corn soybeans wheat
 """
 
 from __future__ import annotations
@@ -42,6 +42,7 @@ from undercurrent.analysis.driver_screening import (
     DEFAULT_SPLIT,
     H4_BLOCK,
     HORIZON,
+    HORIZONS,
     MIN_WEEKS,
     TOO_SHORT,
 )
@@ -57,6 +58,10 @@ FIG_DIR = REPO_ROOT / "reports" / "figures" / "driver_study"
 SHORTLIST_PATH = CONFIG_DIR / "driver_shortlist.yaml"
 PENDING_REASON = "awaiting the Nov 6 shortlist"
 N_BOOT = 5000
+#: Robustness checks for results that survive the Holm adjustment: the selection window cut
+#: in two at this date, and the window without the 2008-09 commodity crash.
+HALF_SPLIT = pd.Timestamp("2012-01-01")
+CRISIS = (pd.Timestamp("2008-07-01"), pd.Timestamp("2009-06-30"))
 BLOCK = 4
 #: The report shows the selection window only, so only that window is computed.
 SELECTION = ("selection",)
@@ -75,6 +80,9 @@ DEFAULT_DRIVERS = [
     "usd_index",
     "nino34",
     "rain_palm",
+    "corn",
+    "soybeans",
+    "wheat",
 ]
 
 DRIVER_COLOR = "#2a78d6"
@@ -186,6 +194,13 @@ def _interval(value: float, lo: float, hi: float, digits: int = 2) -> str:
     while digits < most and any(float(f"{bound:.{digits}f}") == 0 for bound in (lo, hi)):
         digits += 1
     return f"{value:+.{digits}f} [{lo:+.{digits}f}, {hi:+.{digits}f}]{star}"
+
+
+def _r2_text(value: float, lo: float, hi: float) -> str:
+    """R squared in percent with its interval, e.g. ``0.4% [0.0%, 2.1%]``."""
+    if np.isnan(value):
+        return TOO_SHORT
+    return f"{100 * value:.1f}% [{100 * lo:.1f}%, {100 * hi:.1f}%]"
 
 
 def _p(value: float) -> str:
@@ -496,7 +511,19 @@ def _method(
         "at 1; `h=4 Holm p` adjusts it across the drivers, separately for each target. A p "
         f"of 0 (no resampled slope on the other side of zero) is shown as < {_p_floor(n_boot):g}, "
         f"the smallest non-zero p with {n_boot} resamples (2/{n_boot}), and a Holm p of 0 as "
-        "that bound times the number of drivers.",
+        "that bound times the number of drivers. `h = 4 R²` is the share of the variance of "
+        "the target's next 4-week change that the line explains (the squared correlation of "
+        "the regression rows), in percent, with a 95% interval from the same resamples. An "
+        "R² cannot be negative and resampling pushes it up a little, so an interval that "
+        "starts near 0% means the driver explains about nothing.",
+        "- **Other horizons:** the same regression for h = "
+        f"{', '.join(str(h) for h in HORIZONS)} weeks: the target's next h-week change on the "
+        "driver's past h-week change, on the rows whose h forward weeks end inside the "
+        "selection window. Its bootstrap blocks are twice the horizon and at least 4 weeks "
+        f"({', '.join(f'{ds.horizon_block(h)} for h = {h}' for h in HORIZONS)}). The Holm "
+        "adjustment is across the drivers within each horizon and target, not across "
+        "horizons. Neighbouring rows share h - 1 of their h weeks, so a 13-week regression "
+        "has only about 30 non-overlapping periods in the window and wide intervals.",
         "- **Granger test:** does the driver's past add to an AR model of the target "
         "(lag order chosen by BIC, HC3 Wald test)? `Granger Holm p` adjusts the Granger "
         "p-values across the drivers in this study, separately for each target.",
@@ -598,6 +625,7 @@ def _card(
                     "h = 4 beta [95% CI]": _interval(p["beta"], p["ci_low"], p["ci_high"]),
                     "h=4 p": _boot_p(p["p_value"], n_boot),
                     "h=4 Holm p": _boot_p(p["p_holm"], n_boot, int(p["holm_tests"])),
+                    "h = 4 R² [95% CI]": _r2_text(p["r2"], p["r2_low"], p["r2_high"]),
                     "n (weeks)": int(p["n"]),
                 }
             ]
@@ -608,6 +636,21 @@ def _card(
             f"lag {k}": _interval(c.loc[k, "corr"], c.loc[k, "ci_low"], c.loc[k, "ci_high"])
             for k in CORR_LAGS
         }
+        hz = t["horizons"]
+        hz = hz[(hz["window"] == "selection") & (hz["driver"] == driver)].sort_values("horizon")
+        by_horizon = pd.DataFrame(
+            [
+                {
+                    "h (weeks)": int(r["horizon"]),
+                    "beta [95% CI]": _interval(r["beta"], r["ci_low"], r["ci_high"]),
+                    "p": _boot_p(r["p_value"], n_boot),
+                    "Holm p": _boot_p(r["p_holm"], n_boot, int(r["holm_tests"])),
+                    "R² [95% CI]": _r2_text(r["r2"], r["r2_low"], r["r2_high"]),
+                    "n (weeks)": int(r["n"]),
+                }
+                for _, r in hz.iterrows()
+            ]
+        )
         lines += [
             f"![{driver} and {target}](figures/driver_study/{driver}_{target}.png)",
             "",
@@ -617,8 +660,105 @@ def _card(
             "",
             markdown_table(pd.DataFrame([corr_row])),
             "",
+            f"By horizon: {target}'s next h-week change on {driver}'s past h-week change",
+            "",
+            markdown_table(by_horizon),
+            "",
         ]
     return "\n".join(lines)
+
+
+def _robustness_section(tables: dict, targets: list[str], split: pd.Timestamp, n_boot: int) -> str:
+    """Each regression with Holm p < 0.05, refitted on parts of the selection window."""
+    rows = []
+    for h in HORIZONS:
+        step = pd.Timedelta(weeks=h)
+        for target in targets:
+            hz = tables[target]["horizons"]
+            hits = hz[(hz["window"] == "selection") & (hz["horizon"] == h) & (hz["p_holm"] < 0.05)]
+            for driver in hits["driver"]:
+                data = ds.regression_rows(tables[target]["changes"], target, driver, h)
+                data = data[data.index + step < split]
+                crisis = (data.index >= CRISIS[0]) & (data.index <= CRISIS[1])
+                samples = {
+                    "whole window": data,
+                    f"to {HALF_SPLIT.year - 1}": data[data.index + step < HALF_SPLIT],
+                    f"from {HALF_SPLIT.year}": data[data.index >= HALF_SPLIT],
+                    f"without {CRISIS[0]:%Y-%m} to {CRISIS[1]:%Y-%m}": data[~crisis],
+                }
+                for name, part in samples.items():
+                    y, x = part["y"].to_numpy(), part["x"].to_numpy()
+                    fit = ds.predictive_fit(y, x, n_boot, ds.horizon_block(h), SEED)
+                    rows.append(
+                        {
+                            "h (weeks)": h,
+                            "target": target,
+                            "driver": driver,
+                            "sample": name,
+                            "beta [95% CI]": _interval(fit["beta"], fit["ci_low"], fit["ci_high"]),
+                            "R² [95% CI]": _r2_text(fit["r2"], fit["r2_low"], fit["r2_high"]),
+                            "p": _boot_p(fit["p_value"], n_boot),
+                            "n (weeks)": fit["n"],
+                        }
+                    )
+    lines = [
+        "## Robustness of the results that survive adjustment",
+        "",
+        "Every regression above with a Holm p below 0.05, refitted on parts of the selection "
+        f"window: before and from {HALF_SPLIT.year} (rows whose forward weeks cross "
+        f"{HALF_SPLIT.year} are left out of the first half), and without the 2008-09 commodity "
+        f"crash ({CRISIS[0]:%Y-%m-%d} to {CRISIS[1]:%Y-%m-%d}). Same bootstrap as the full fit; "
+        "p is not adjusted. A result that keeps its sign and stays away from zero in each part "
+        "does not rest on one period, but a 13-week regression still has only about 15 "
+        "non-overlapping periods in each half.",
+        "",
+    ]
+    if rows:
+        lines.append(markdown_table(pd.DataFrame(rows)))
+    else:
+        lines.append("No regression has a Holm p below 0.05.")
+    return "\n".join(lines)
+
+
+def _horizon_section(tables: dict, targets: list[str], n_boot: int) -> str:
+    """One row per horizon and target: what the h-week regressions found across drivers."""
+    rows = []
+    for h in HORIZONS:
+        for target in targets:
+            hz = tables[target]["horizons"]
+            hz = hz[(hz["window"] == "selection") & (hz["horizon"] == h)].dropna(subset=["beta"])
+            if hz.empty:
+                continue
+            bounds = zip(hz["ci_low"], hz["ci_high"], strict=True)
+            starred = hz[[_excludes_zero(lo, hi) for lo, hi in bounds]]
+            best_p = hz.loc[hz["p_holm"].idxmin()]
+            best_r2 = hz.loc[hz["r2"].idxmax()]
+            rows.append(
+                {
+                    "h (weeks)": h,
+                    "target": target,
+                    "slopes excluding zero": "; ".join(
+                        f"{r['driver']} {_interval(r['beta'], r['ci_low'], r['ci_high'])}"
+                        for _, r in starred.iterrows()
+                    )
+                    or "none",
+                    "smallest Holm p": f"{best_p['driver']} "
+                    f"{_boot_p(best_p['p_holm'], n_boot, int(best_p['holm_tests']))}",
+                    "largest R² [95% CI]": f"{best_r2['driver']} "
+                    f"{_r2_text(best_r2['r2'], best_r2['r2_low'], best_r2['r2_high'])}",
+                }
+            )
+    return "\n".join(
+        [
+            "## Results by horizon",
+            "",
+            "The predictive regression at each horizon, across all drivers, on the selection "
+            "window. Each driver's numbers are on its card. Holm p adjusts across the drivers "
+            "within one horizon and target.",
+            "",
+            markdown_table(pd.DataFrame(rows)),
+        ]
+    )
 
 
 def build_driver_study(
@@ -642,6 +782,7 @@ def build_driver_study(
         changes = ds.weekly_changes(target, drivers)
         first_weeks[target] = changes.index[0]
         tables[target] = {
+            "changes": changes,
             "granger": ds.granger_table(changes, target, split, names=SELECTION),
             "predictive": ds.predictive_h4_table(
                 changes, target, split, n_boot=n_boot, names=SELECTION
@@ -650,6 +791,14 @@ def build_driver_study(
                 changes, target, split, n_boot=n_boot, block=BLOCK, names=SELECTION
             ),
         }
+        others = [
+            ds.predictive_table(changes, target, split, h, n_boot=n_boot, names=SELECTION)
+            for h in HORIZONS
+            if h != HORIZON
+        ]
+        tables[target]["horizons"] = pd.concat(
+            [tables[target]["predictive"], *others], ignore_index=True
+        )
         for driver in drivers:
             fig = plot_driver(changes, target, driver, split, corr=tables[target]["corr"])
             fig.savefig(FIG_DIR / f"{driver}_{target}.png", dpi=110)
@@ -680,6 +829,10 @@ def build_driver_study(
         _shortlist_section(shortlist, drivers, registry, len(targets)),
         "",
         _method(split, n_boot, first_weeks, differenced, min_lag),
+        "",
+        _horizon_section(tables, targets, n_boot),
+        "",
+        _robustness_section(tables, targets, split, n_boot),
         "",
         _coverage_section(coverage, selection),
         "",

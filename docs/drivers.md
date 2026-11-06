@@ -24,6 +24,9 @@ Candidate drivers for the vegetable oil forecasts, each a series in the data con
 | `usd_index` | broad US dollar index: `usd_goods` before 2019-02-04, `usd_broad` rescaled by k after | derived in `prepare_usd_index` | daily | each row keeps its source's release date |
 | `diesel_gulf` | US Gulf Coast ULSD diesel, USD/gal | FRED `DDFUELUSGULF` (EIA) | daily | ALFRED first release |
 | `natural_gas` | Henry Hub natural gas spot, USD/MMBtu | FRED `DHHNGSP` (EIA) | daily | ALFRED first release |
+| `corn` | Iowa corn cash price, USD/bushel | CARD (Iowa State) ethanol operating margins sheet, `hist_eth_gm.csv` (CARD does not name its source) | daily | observation + 7 days (conservative; no vintages) |
+| `soybeans` | Iowa soybean cash price, USD/bushel | USDA AMS Grain Transportation Report, Table 2 (`GTRTable2A_B.xlsx`), IA to Gulf origin price | weekly | observation + 7 days (the report comes out the next Thursday) |
+| `wheat` | Kansas hard red winter wheat cash price, USD/bushel | USDA AMS Grain Transportation Report, Table 2, KS to Gulf origin price | weekly | observation + 7 days |
 
 ## Run
 
@@ -50,16 +53,32 @@ done
 python -m undercurrent.data.usd_index.prepare_usd_index
 ```
 
+Corn, from the same CARD site as the soybean oil target:
+
+```bash
+python -m undercurrent.data.corn.fetch_corn
+python -m undercurrent.data.corn.prepare_corn
+```
+
+Soybeans and wheat, from USDA's Grain Transportation Report (`data/gtr.py`). Each prepare drops one-week basis spikes, weeks where the cash price jumps for one week against the futures price in the same file and then returns; it prints the weeks it drops:
+
+```bash
+for s in soybeans wheat; do
+  python -m undercurrent.data.$s.fetch_$s
+  python -m undercurrent.data.$s.prepare_$s
+done
+```
+
 ## Screening
 
-`python -m undercurrent.analysis.driver_screening --target <id> --drivers <id> ... [--split 2016-01-01]` tests each driver against one target on weekly changes: log returns for always-positive series, plain differences for Niño 3.4 and rainfall (`positive: false` in `configs/series.yaml`). It runs a Granger test (does the driver's past add to an AR model of the target; HC3 errors), the cross-correlation at lags −13 to 13 weeks (raw, and after prewhitening with an AR filter fitted to the driver), the lag 1 to 8 correlations (95% moving-block bootstrap interval, 4-week blocks) and a 4-week predictive regression (95% moving-block bootstrap interval, 8-week blocks). P-values are Holm-adjusted across drivers. These use each driver's values as released by each Friday; only the driver-to-driver correlations (`driver_corr.csv`) place each driver in the week its values describe. Drivers are chosen on the selection window only, the weeks before the first backtest origin (`--split`, 2016-01-01); the later windows are descriptive. Tables go to `results/driver_screening/<target>/`.
+`python -m undercurrent.analysis.driver_screening --target <id> --drivers <id> ... [--split 2016-01-01]` tests each driver against one target on weekly changes: log returns for always-positive series, plain differences for Niño 3.4 and rainfall (`positive: false` in `configs/series.yaml`). It runs a Granger test (does the driver's past add to an AR model of the target; HC3 errors), the cross-correlation at lags −13 to 13 weeks (raw, and after prewhitening with an AR filter fitted to the driver), the lag 1 to 8 correlations (95% moving-block bootstrap interval, 4-week blocks) and a predictive regression at 1, 4, 8 and 13 weeks (slope and R², 95% moving-block bootstrap intervals, blocks of twice the horizon and at least 4 weeks). P-values are Holm-adjusted across drivers. These use each driver's values as released by each Friday; only the driver-to-driver correlations (`driver_corr.csv`) place each driver in the week its values describe. Drivers are chosen on the selection window only, the weeks before the first backtest origin (`--split`, 2016-01-01); the later windows are descriptive. Tables go to `results/driver_screening/<target>/`.
 
-`python -m undercurrent.analysis.driver_study --targets <id> ... --drivers <id> ... [--split 2016-01-01]` writes the driver study, `reports/driver_study.md`: one card per driver with the Granger test, the lag 1 to 8 correlations, the 4-week regression and its correlations with the kept drivers, all on the selection window only, and one figure per driver and target in `reports/figures/driver_study/`. Decisions and reasons come from `configs/driver_shortlist.yaml`. Without arguments it runs the study's two targets (`palm_oil_usd`, `soybean_oil`) and 12 drivers.
+`python -m undercurrent.analysis.driver_study --targets <id> ... --drivers <id> ... [--split 2016-01-01]` writes the driver study, `reports/driver_study.md`: one card per driver with the Granger test, the lag 1 to 8 correlations, the 4-week regression and its correlations with the kept drivers, all on the selection window only, and one figure per driver and target in `reports/figures/driver_study/`. Decisions and reasons come from `configs/driver_shortlist.yaml`. Without arguments it runs the study's two targets (`palm_oil_usd`, `soybean_oil`) and 15 drivers.
 
 ## Notes and limits
 
 - **Information set.** Every value enters at its release date. FRED series use first releases from ALFRED; before the archive starts, release is observation + the measured 90th-percentile lag (`data/fred.py`). Months with no first release inside the archive are dropped.
-- **No vintages.** Niño 3.4 and rainfall are republished and revised without a history, so they use a conservative 7-day lag and today's values. The rain points (Johor, Pahang, Sabah, Riau, Central Kalimantan) are hand-picked and unweighted.
+- **No vintages.** Niño 3.4, rainfall, corn, soybeans and wheat are republished and revised without a history, so they use a conservative 7-day lag and today's values. The rain points (Johor, Pahang, Sabah, Riau, Central Kalimantan) are hand-picked and unweighted.
 - **Early IMF months.** The IMF series was backfilled in bulk, so its measured lag is 328 days: months before 2015-11 enter very late. Safe, but it blunts this driver at early forecast dates.
 - **POGO constant.** `GAL_PER_TONNE_ULSD = 312.6` assumes a diesel density of 0.845 kg/L and is not from an official table. It shifts log POGO by a constant, which the model rescales away.
 - **Freight.** The PPI is a US index, a weak proxy for the tanker freight that moves vegetable oils; free weekly freight data (Baltic Dry, Freightos) is licensed.

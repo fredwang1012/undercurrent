@@ -86,6 +86,19 @@ HORIZON = 4
 # Bootstrap block for the h = 4 regression rows: 8 weekly rows, twice the 4-week horizon,
 # so most of the overlap between consecutive 4-week returns stays inside a block.
 H4_BLOCK = 8
+#: Horizons (weeks) of the predictive regression in the driver study; 4 is the primary one.
+HORIZONS = (1, 4, 8, 13)
+
+
+def horizon_block(horizon: int) -> int:
+    """Bootstrap block for an h-week regression: twice the horizon, and at least 4 rows.
+
+    Twice the horizon keeps most of the overlap between consecutive h-week changes inside a
+    block (8 for h = 4, as ``H4_BLOCK``); the floor of 4 matches the weekly correlations.
+    """
+    return max(4, 2 * horizon)
+
+
 MIN_WEEKS = 104
 TOO_SHORT = "too short"
 WINDOWS = ("selection", "evaluation", "full")
@@ -387,19 +400,28 @@ def _slopes(y: np.ndarray, x: np.ndarray) -> np.ndarray:
     return (xc * yc).sum(axis=-1) / (xc**2).sum(axis=-1)
 
 
+def _r2(y: np.ndarray, x: np.ndarray) -> np.ndarray:
+    """R squared of the OLS line of ``y`` on ``x`` (squared correlation), along the last axis."""
+    yc = y - y.mean(axis=-1, keepdims=True)
+    xc = x - x.mean(axis=-1, keepdims=True)
+    return (xc * yc).sum(axis=-1) ** 2 / ((xc**2).sum(axis=-1) * (yc**2).sum(axis=-1))
+
+
 def _bootstrap_slope(
     y: np.ndarray, x: np.ndarray, n_boot: int, block: int, seed: int
-) -> tuple[float, float, float]:
-    """95% interval and two-sided p-value of the slope over block-resampled (y, x) rows.
+) -> tuple[float, float, float, float, float]:
+    """95% intervals of the slope and R squared, and the slope's two-sided p-value.
 
-    The interval is the 2.5 and 97.5 percentiles of the resampled slopes; the p-value is
-    2 x min(share of slopes <= 0, share >= 0), capped at 1.
+    Both come from the same block-resampled (y, x) rows. Each interval is the 2.5 and 97.5
+    percentiles of the resampled values; the p-value is 2 x min(share of slopes <= 0,
+    share >= 0), capped at 1. Returns ``(lo, hi, p_value, r2_lo, r2_hi)``.
     """
     idx = block_indices(len(y), block, n_boot, seed)
     slopes = _slopes(y[idx], x[idx])
     lo, hi = np.percentile(slopes, [2.5, 97.5])
     p_value = min(1.0, 2 * min(np.mean(slopes <= 0), np.mean(slopes >= 0)))
-    return float(lo), float(hi), float(p_value)
+    r2_lo, r2_hi = np.percentile(_r2(y[idx], x[idx]), [2.5, 97.5])
+    return float(lo), float(hi), float(p_value), float(r2_lo), float(r2_hi)
 
 
 def predictive_h4_table(
@@ -411,42 +433,68 @@ def predictive_h4_table(
     seed: int = SEED,
     names: tuple[str, ...] = WINDOWS,
 ) -> pd.DataFrame:
-    """4-week-ahead target change on the driver's past 4-week change, block-bootstrap interval.
+    """The h = 4 case of :func:`predictive_table` (the project's primary horizon)."""
+    return predictive_table(changes, target, split, HORIZON, n_boot, block, seed, names)
 
-    ``beta`` is the OLS slope on the window's rows. The rows (y = the target's next 4-week
-    change, x = the driver's past 4-week change) are resampled in moving blocks of ``block``
-    rows; ``ci_low`` and ``ci_high`` are the 2.5 and 97.5 percentiles of the resampled
-    slopes, and ``p_value`` is two-sided. Holm-adjusted across drivers within each window:
-    ``p_holm``, with the number of drivers in the adjustment in ``holm_tests``. ``names``
-    limits the windows computed.
+
+def regression_rows(changes: pd.DataFrame, target: str, driver: str, horizon: int) -> pd.DataFrame:
+    """Regression rows by Friday: ``y`` = the target's next h weeks, ``x`` = the driver's past h."""
+    forward = changes[target].rolling(horizon).sum().shift(-horizon)
+    past = changes[driver].rolling(horizon).sum()
+    return pd.concat([forward.rename("y"), past.rename("x")], axis=1).dropna()
+
+
+def predictive_fit(y: np.ndarray, x: np.ndarray, n_boot: int, block: int, seed: int) -> dict:
+    """Slope and R squared of ``y`` on ``x`` with their block-bootstrap intervals and p-value."""
+    ci_low, ci_high, p_value, r2_low, r2_high = _bootstrap_slope(y, x, n_boot, block, seed)
+    return {
+        "beta": float(_slopes(y, x)),
+        "ci_low": ci_low,
+        "ci_high": ci_high,
+        "p_value": p_value,
+        "r2": float(_r2(y, x)),
+        "r2_low": r2_low,
+        "r2_high": r2_high,
+        "n": len(y),
+    }
+
+
+def predictive_table(
+    changes: pd.DataFrame,
+    target: str,
+    split: pd.Timestamp,
+    horizon: int,
+    n_boot: int = 5000,
+    block: int | None = None,
+    seed: int = SEED,
+    names: tuple[str, ...] = WINDOWS,
+) -> pd.DataFrame:
+    """h-week-ahead target change on the driver's past h-week change, block-bootstrap interval.
+
+    ``beta`` is the OLS slope on the window's rows. The rows (y = the target's next
+    ``horizon``-week change, x = the driver's past ``horizon``-week change) are resampled in
+    moving blocks of ``block`` rows (default :func:`horizon_block`); ``ci_low`` and
+    ``ci_high`` are the 2.5 and 97.5 percentiles of the resampled slopes, and ``p_value`` is
+    two-sided. The ``horizon`` column records h. ``r2`` is the share of the variance of y the line
+    explains, with ``r2_low`` and ``r2_high`` from the same resamples. Holm-adjusted across
+    drivers within each window: ``p_holm``, with the number of drivers in the adjustment in
+    ``holm_tests``. ``names`` limits the windows computed.
     """
-    forward = changes[target].rolling(HORIZON).sum().shift(-HORIZON)
+    block = horizon_block(horizon) if block is None else block
     rows = []
     for driver in changes.columns.drop(target):
-        past = changes[driver].rolling(HORIZON).sum()
-        data = pd.concat([forward.rename("y"), past.rename("x")], axis=1).dropna()
+        data = regression_rows(changes, target, driver, horizon)
         for window, index in windows(data.index, split, names).items():
             if window == "selection":
-                index = index[index + pd.Timedelta(weeks=HORIZON) < split]
-            base = {"window": window, "driver": driver}
+                index = index[index + pd.Timedelta(weeks=horizon) < split]
+            base = {"window": window, "driver": driver, "horizon": horizon}
             if len(index) < MIN_WEEKS:
-                nan = dict.fromkeys(("beta", "ci_low", "ci_high", "p_value", "r2"), np.nan)
+                keys = ("beta", "ci_low", "ci_high", "p_value", "r2", "r2_low", "r2_high")
+                nan = dict.fromkeys(keys, np.nan)
                 rows.append(base | nan | {"n": len(index), "note": TOO_SHORT})
                 continue
             y, x = data.loc[index, "y"].to_numpy(), data.loc[index, "x"].to_numpy()
-            ci_low, ci_high, p_value = _bootstrap_slope(y, x, n_boot, block, seed)
-            rows.append(
-                base
-                | {
-                    "beta": float(_slopes(y, x)),
-                    "ci_low": ci_low,
-                    "ci_high": ci_high,
-                    "p_value": p_value,
-                    "r2": float(np.corrcoef(x, y)[0, 1] ** 2),
-                    "n": len(index),
-                    "note": "",
-                }
-            )
+            rows.append(base | predictive_fit(y, x, n_boot, block, seed) | {"note": ""})
     table = pd.DataFrame(rows)
     table[["p_holm", "holm_tests"]] = _holm_within(table, ["window"])
     return table
