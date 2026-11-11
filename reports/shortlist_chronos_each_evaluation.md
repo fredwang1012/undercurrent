@@ -38,17 +38,17 @@ Rank of m1_chronos2 (Chronos-2 on the target alone, zero-shot) by mean CRPS, out
 
 Each figure shows forecasts of the h-week log return, log P(t+h) - log P(t), by forecast origin t: the median line, the 80% and 90% bands, and the realised return as dots. The bands join forecasts made 4 weeks apart. A return of 0.10 is about a 10% price change. The figures show returns only, not prices.
 
-![Chronos-2 zero-shot (no drivers), palm oil, 1-week forecasts](figures/shortlist_chronos_each/m1_chronos2_palm_oil_usd_h1.png)
+![Chronos-2 zero-shot (no drivers), palm oil, 1-week forecasts](figures/shortlist_bps/m1_chronos2_palm_oil_usd_h1.png)
 
-![Chronos-2 zero-shot (no drivers), palm oil, 4-week forecasts](figures/shortlist_chronos_each/m1_chronos2_palm_oil_usd_h4.png)
+![Chronos-2 zero-shot (no drivers), palm oil, 4-week forecasts](figures/shortlist_bps/m1_chronos2_palm_oil_usd_h4.png)
 
-![Chronos-2 zero-shot (no drivers), palm oil, 13-week forecasts](figures/shortlist_chronos_each/m1_chronos2_palm_oil_usd_h13.png)
+![Chronos-2 zero-shot (no drivers), palm oil, 13-week forecasts](figures/shortlist_bps/m1_chronos2_palm_oil_usd_h13.png)
 
-![Chronos-2 zero-shot (no drivers), soybean oil, 1-week forecasts](figures/shortlist_chronos_each/m1_chronos2_soybean_oil_h1.png)
+![Chronos-2 zero-shot (no drivers), soybean oil, 1-week forecasts](figures/shortlist_bps/m1_chronos2_soybean_oil_h1.png)
 
-![Chronos-2 zero-shot (no drivers), soybean oil, 4-week forecasts](figures/shortlist_chronos_each/m1_chronos2_soybean_oil_h4.png)
+![Chronos-2 zero-shot (no drivers), soybean oil, 4-week forecasts](figures/shortlist_bps/m1_chronos2_soybean_oil_h4.png)
 
-![Chronos-2 zero-shot (no drivers), soybean oil, 13-week forecasts](figures/shortlist_chronos_each/m1_chronos2_soybean_oil_h13.png)
+![Chronos-2 zero-shot (no drivers), soybean oil, 13-week forecasts](figures/shortlist_bps/m1_chronos2_soybean_oil_h13.png)
 
 ## Model ranking
 

@@ -12,8 +12,9 @@
 #
 # Run (CPU: cap the threads at 4 first; a stopped run resumes when re-run; docs/run_backtests.md):
 #   python -m undercurrent.backtest.run --config configs/shortlist_chronos_each.yaml
-#   python -m undercurrent.backtest.evaluate --run shortlist_chronos_each --period validation  # pruning
-#   python -m undercurrent.backtest.evaluate --run shortlist_chronos_each --period test        # final report
+#   python -m undercurrent.backtest.evaluate --run shortlist_chronos_each --period validation --fans-from shortlist_bps  # pruning
+#   python -m undercurrent.backtest.evaluate --run shortlist_chronos_each --period test --fans-from shortlist_bps        # final report
+# (--fans-from links shortlist_bps's identical M1 figures; evaluate shortlist_bps first.)
 
 run_name: shortlist_chronos_each
 

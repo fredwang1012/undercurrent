@@ -383,6 +383,22 @@ def test_cli_writes_forecast_figures_and_links_them(tmp_path, monkeypatch):
     )
     assert "## Forecast figures" not in skipped.read_text(encoding="utf-8")
 
+    # --fans-from: a second run with the same M1 links the first run's M1 figures
+    other_dir = tmp_path / "results" / "other"
+    other_dir.mkdir(parents=True)
+    scored[scored["model"] == "m1_chronos2"].to_parquet(other_dir / "forecasts.parquet")
+    reused = evaluate.main(
+        ["--run", "other", "--n-boot", "100", "--out", str(tmp_path / "o.md")]
+        + ["--fans-from", "demo"]
+    )
+    assert "(figures/demo/m1_chronos2_palm_oil_usd_h4.png)" in reused.read_text(encoding="utf-8")
+    assert not list((tmp_path / "figures" / "other").glob("*.png"))
+    changed = scored[scored["model"] == "m1_chronos2"].copy()
+    changed["q0.5"] = changed["q0.5"] + 0.001
+    changed.to_parquet(other_dir / "forecasts.parquet")
+    with pytest.raises(ValueError, match="forecasts differ"):
+        evaluate.main(["--run", "other", "--n-boot", "100", "--fans-from", "demo"])
+
 
 # --------------------------------------------------------------------------- periods
 

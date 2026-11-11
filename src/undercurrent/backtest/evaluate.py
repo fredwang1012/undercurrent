@@ -38,6 +38,7 @@ Usage
     python -m undercurrent.backtest.evaluate --run poc_bps --pair m2_chronos2_brent:m4_bps
     python -m undercurrent.backtest.evaluate --run poc_bps --no-figures
     python -m undercurrent.backtest.evaluate --run shortlist_bps --period test
+    python -m undercurrent.backtest.evaluate --run shortlist_chronos_each --fans-from shortlist_bps
 
 ``--period validation`` (origins up to 2020-12-31) or ``--period test`` (from 2021-01-01)
 scores only those origins, in every table, bootstrap and figure, and adds the period to the
@@ -992,6 +993,7 @@ def write_figures(
     fig_dir: Path,
     link_dir: str,
     price_dir: Path | None = None,
+    fans_from: tuple[Path, str] | None = None,
 ) -> list[tuple[str, str]]:
     """Write the forecast figures of a run as PNG; return ``(caption, link)`` for the report.
 
@@ -1004,6 +1006,10 @@ def write_figures(
     ``price_dir`` (not linked). Prices come from the same weekly tables the run used
     (``load_weekly``); a mismatch with the run's outcomes is reported, since it means the
     data changed after the run.
+
+    With ``fans_from = (directory, link directory)``, the M1 figures are not drawn again:
+    the report links the copies already in ``directory`` (another run's figures, whose M1
+    forecasts :func:`check_same_reference` has found identical), which must exist.
     """
     needed = quantile_columns(np.array(FIGURE_LEVELS))
     missing = [c for c in needed if c not in scored]
@@ -1048,14 +1054,22 @@ def write_figures(
             return plots.forecast_fan(scored, sid, model, h, prices, unit)
         return plots.forecast_compare(scored, sid, models_, h, prices, unit)
 
-    fig_dir.mkdir(parents=True, exist_ok=True)
     links = []
+    drawn = 0
     for name, caption, model, models_, sid, h in figures:
+        if model is not None and fans_from is not None:
+            source, source_link = fans_from
+            if not (source / name).exists():
+                raise FileNotFoundError(f"{source / name} is missing: evaluate that run first")
+            links.append((caption, f"{source_link}/{name}"))
+            continue
+        fig_dir.mkdir(parents=True, exist_ok=True)
         fig = draw(model, models_, sid, h)
         fig.savefig(fig_dir / name, dpi=150)
         plots.pyplot().close(fig)
         links.append((caption, f"{link_dir}/{name}"))
-    print(f"Wrote {len(links)} forecast figures (returns) to {fig_dir}")
+        drawn += 1
+    print(f"Wrote {drawn} forecast figures (returns) to {fig_dir}; linked {len(links) - drawn}")
 
     if price_dir is not None:
         prices, units = _load_prices(series, kept)
@@ -1067,6 +1081,30 @@ def write_figures(
                 plots.pyplot().close(fig)
             print(f"Wrote {len(figures)} price-level figures to {price_dir} (not for git)")
     return links
+
+
+def check_same_reference(scored: pd.DataFrame, other: pd.DataFrame) -> None:
+    """Raise unless both tables hold the same M1 forecasts, outcomes and scored origins."""
+    reference = reference_model(sorted(scored["model"].unique()))
+    if reference is None or reference not in set(other["model"]):
+        raise ValueError(f"both runs need the same reference model, got {reference!r}")
+    columns = [
+        "series_id",
+        "horizon",
+        "origin",
+        "scored",
+        "y_true",
+        *quantile_columns(np.array(FIGURE_LEVELS)),
+    ]
+
+    def rows(table: pd.DataFrame) -> pd.DataFrame:
+        kept = table.loc[table["model"] == reference, columns]
+        return kept.sort_values(["series_id", "horizon", "origin"]).reset_index(drop=True)
+
+    try:
+        pd.testing.assert_frame_equal(rows(scored), rows(other), check_exact=True)
+    except AssertionError as err:
+        raise ValueError(f"the two runs' {reference} forecasts differ: {err}") from None
 
 
 def _load_prices(
@@ -1121,6 +1159,13 @@ def main(argv: Sequence[str] | None = None) -> Path:
         help="skip the forecast figures (written next to the report)",
     )
     parser.add_argument(
+        "--fans-from",
+        default=None,
+        metavar="RUN",
+        help="link RUN's M1 figures (same period) instead of drawing identical copies; "
+        "RUN's M1 forecasts must match this run's",
+    )
+    parser.add_argument(
         "--price-figures",
         action="store_true",
         help="also draw the forecast figures as prices, into reports/figures/local/ (git-ignored)",
@@ -1141,7 +1186,17 @@ def main(argv: Sequence[str] | None = None) -> Path:
         price_dir = (
             out.parent / "figures" / "local" / f"{args.run}{suffix}" if args.price_figures else None
         )
-        figures = write_figures(scored, args.run, out.parent / link_dir, link_dir, price_dir)
+        fans_from = None
+        if args.fans_from:
+            other = pd.read_parquet(RESULTS_DIR / args.fans_from / "forecasts.parquet")
+            check_same_reference(scored, restrict_period(other, args.period))
+            fans_from = (
+                out.parent / "figures" / f"{args.fans_from}{suffix}",
+                f"figures/{args.fans_from}{suffix}",
+            )
+        figures = write_figures(
+            scored, args.run, out.parent / link_dir, link_dir, price_dir, fans_from
+        )
     report = build_report(scored, args.run, args.pair, args.n_boot, figures, args.period)
     out.write_text(report + "\n", encoding="utf-8")
     print(f"Wrote {out}")

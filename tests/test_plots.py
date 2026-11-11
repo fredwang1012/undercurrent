@@ -121,6 +121,8 @@ def test_forecast_figures_show_returns_by_default():
     labels = ax.get_legend_handles_labels()[1]
     assert all(f"{m}: median" in labels for m in models)
     assert "price" not in " ".join(labels) and "price" not in ax.get_ylabel()
+    # the legend sits below the panel, not over the bands
+    assert ax.get_legend() is None and len(compare.legends) == 1
     assert plots.model_label("m2_brent") == "Chronos-2 with drivers as covariates (m2_brent)"
 
 

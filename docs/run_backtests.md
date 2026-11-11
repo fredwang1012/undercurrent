@@ -36,7 +36,7 @@ That is roughly 30 minutes for `shortlist_bps` and 30 minutes for `shortlist_chr
 
 ### 1. Code
 
-Check out the commit to run and note its hash; `run_meta.json` records it (marked `-dirty` if the tree has changes).
+Check out the commit to run and note its hash; `run_meta.json` records it. If tracked files have uncommitted changes, the hash gets `-dirty-<diff hash>` (the first 12 hex digits of the SHA-256 of `git diff HEAD`), so two different sets of changes give two different strings; untracked files are ignored.
 
 ```bash
 git clone <repo URL> undercurrent && cd undercurrent   # or upload a zip of the checkout
@@ -98,14 +98,13 @@ Driver pruning reads the validation period only (origins up to 2020-12-31). The 
 The split is by origin date, not by outcome date. At h = 8 and 13 the last validation origins (late 2020) are scored on prices from early 2021, so the two periods share a few weeks of outcome data: up to 13 weeks after 2020-12-31.
 
 ```bash
-for run in shortlist_bps shortlist_chronos_each; do
-  python -m undercurrent.backtest.evaluate --run $run                      # reports/<run>_evaluation.md
-  python -m undercurrent.backtest.evaluate --run $run --period validation  # reports/<run>_evaluation_validation.md
-  python -m undercurrent.backtest.evaluate --run $run --period test        # reports/<run>_evaluation_test.md
+for period in all validation test; do
+  python -m undercurrent.backtest.evaluate --run shortlist_bps --period $period
+  python -m undercurrent.backtest.evaluate --run shortlist_chronos_each --period $period --fans-from shortlist_bps
 done
 ```
 
-Figures go to `reports/figures/<run>/`, `reports/figures/<run>_validation/` and `reports/figures/<run>_test/`. They show h-week log returns only, read from `forecasts.parquet`, so they need no data files; they can be committed. Whether price-level figures may be shared is still open with H3L, so they stay local: add `--price-figures` to also draw each figure with a price panel into `reports/figures/local/<run>[_<period>]/`, which git ignores and the report does not link. Those need the same `data/clean/` files as the run, and the command warns if the data changed after the run. The markdown reports hold aggregate scores only.
+This writes `reports/<run>_evaluation.md`, `reports/<run>_evaluation_validation.md` and `reports/<run>_evaluation_test.md`. Figures go to `reports/figures/<run>/`, `reports/figures/<run>_validation/` and `reports/figures/<run>_test/`. Both runs share the same M1 (Chronos-2 alone) forecasts, so `--fans-from shortlist_bps` makes the per-driver reports link the M1 figures of `shortlist_bps` instead of drawing identical copies; it first checks that the two runs' M1 forecasts are identical, and needs the `shortlist_bps` report of the same period to exist. They show h-week log returns only, read from `forecasts.parquet`, so they need no data files; they can be committed. Whether price-level figures may be shared is still open with H3L, so they stay local: add `--price-figures` to also draw each figure with a price panel into `reports/figures/local/<run>[_<period>]/`, which git ignores and the report does not link. Those need the same `data/clean/` files as the run, and the command warns if the data changed after the run. The markdown reports hold aggregate scores only.
 
 ```bash
 python -m undercurrent.backtest.evaluate --run shortlist_bps --price-figures   # local price copies

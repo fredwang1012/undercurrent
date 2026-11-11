@@ -26,7 +26,8 @@ The driver shortlist (`decision: keep` in `configs/driver_shortlist.yaml`) has t
 export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4   # CPU: cap the threads
 python -m undercurrent.backtest.run --config configs/shortlist_bps.yaml
 python -m undercurrent.backtest.run --config configs/shortlist_chronos_each.yaml
-python -m undercurrent.backtest.evaluate --run shortlist_chronos_each --period validation
+python -m undercurrent.backtest.evaluate --run shortlist_bps --period validation
+python -m undercurrent.backtest.evaluate --run shortlist_chronos_each --period validation --fans-from shortlist_bps   # pruning
 python -m undercurrent.backtest.evaluate --run shortlist_bps --period test   # reports/shortlist_bps_evaluation_test.md
 ```
 
@@ -93,5 +94,5 @@ Quantile forecasts are treated as distributions with a quantile function linear 
 
 - **Real-data results.** The first scored run of `poc_bps.yaml` (2026-10-28) is in `reports/poc_bps_evaluation.md`; `poc_bps_palm.yaml` has not been run yet.
 - **Two evaluation implementations.** `backtest/evaluate.py` here and `backtest/comparison.py` on the `yifei` branch share the bootstrap interface (`block_bootstrap_ci`); merge them into one when both reach main.
-- **Horizons 1, 8 and 13 weeks** in `poc_bps.yaml` are a proposal; Task 1 asks for 4 horizons but the design document fixes which. Confirm before any scored run.
+- **Horizons: decided.** H3L asked on Nov 6 for 1, 2, 4, 8 and 13 weeks, and the shortlist configs run all five; 4 weeks stays the primary horizon (the 2026-10-28 Task 1 settings in `docs/decisions.md`). `poc_bps.yaml` (Task 1, 2026-10-28) ran 1, 4, 8 and 13 and is kept as it was run.
 - **Design-doc check.** The priors and sampler settings above are defaults, not values taken from the partner's design document (Sections 3–4). Check them against it, and change them only before scored results are inspected.

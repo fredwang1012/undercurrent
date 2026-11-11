@@ -407,9 +407,17 @@ def forecast_compare(
             p_first["target_week"], p_first["realised"], s=9, color=INK, zorder=3, label="realised"
         )
         top.set_xlabel(f"target week t + {horizon}")
-        top.legend(frameon=False, labelcolor=MUTED, fontsize=7, ncols=3, loc="upper left")
-    else:
-        bottom.legend(frameon=False, labelcolor=MUTED, fontsize=7, ncols=3, loc="upper left")
+    # One legend below the panels: inside the axes it covered the overlaid bands.
+    handles, labels = bottom.get_legend_handles_labels()
+    fig.legend(
+        handles,
+        labels,
+        loc="outside lower center",
+        ncols=4,
+        frameon=False,
+        labelcolor=MUTED,
+        fontsize=7,
+    )
     name = SERIES_LABELS.get(series_id, series_id)
     fig.suptitle(
         title
