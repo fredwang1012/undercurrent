@@ -238,6 +238,7 @@ def run(config: dict[str, Any], checkpoints: Checkpoints | None = None) -> pd.Da
         checkpoints.begin(origins, data_hashes(used, registry), expected)
 
     tables = []
+    recomputed: set[tuple[str, int]] = set()  # (model, horizon) tables computed in this run
     for model_spec in config["models"]:
         name = model_spec["name"]
         saved = {}
@@ -246,6 +247,20 @@ def run(config: dict[str, Any], checkpoints: Checkpoints | None = None) -> pd.Da
                 table = checkpoints.load(name, horizon)
                 if table is not None:
                     saved[horizon] = table
+            # A combination saved before one of its agents was recomputed was fitted on the
+            # agent's old forecasts, so it is recomputed too.
+            stale = [
+                h
+                for h in saved
+                if any((agent, h) in recomputed for agent in model_spec.get("agents") or [])
+            ]
+            for horizon in stale:
+                del saved[horizon]
+            if stale:
+                print(
+                    f"  {name}: recomputing h={', '.join(map(str, stale))}: "
+                    "an agent was recomputed in this run"
+                )
             if saved:
                 print(f"  {name}: loaded h={', '.join(map(str, saved))} from checkpoints")
         if len(saved) == len(horizons):
@@ -282,6 +297,7 @@ def run(config: dict[str, Any], checkpoints: Checkpoints | None = None) -> pd.Da
                 )
             if checkpoints is not None:
                 checkpoints.save(table, name, horizon)
+            recomputed.add((name, horizon))
             tables.append(table)
     return score(pd.concat(tables, ignore_index=True), levels)
 

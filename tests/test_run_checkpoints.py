@@ -126,6 +126,24 @@ def test_combination_reads_its_agents_from_checkpoints(setup):
     pd.testing.assert_frame_equal(pd.read_parquet(out / "forecasts.parquet"), first)
 
 
+def test_combination_is_recomputed_when_an_agent_was(setup, capsys):
+    out, write = setup
+    run_module.main(write(CONFIG))
+    first = pd.read_parquet(out / "forecasts.parquet")
+    partial = out / "partial"
+    (partial / "m1_counted_h4.parquet").unlink()
+    before = {h: (partial / f"m5_linear_pool_h{h}.parquet").stat().st_mtime_ns for h in (1, 4)}
+    Counted.calls = {}
+    capsys.readouterr()
+    run_module.main(write(CONFIG))
+    assert Counted.calls == {"m1_counted": 1}  # only the missing agent table is rerun
+    assert "m5_linear_pool: recomputing h=4: an agent was recomputed" in capsys.readouterr().out
+    after = {h: (partial / f"m5_linear_pool_h{h}.parquet").stat().st_mtime_ns for h in (1, 4)}
+    assert after[1] == before[1]  # its agents were both loaded at h = 1
+    assert after[4] != before[4]
+    pd.testing.assert_frame_equal(pd.read_parquet(out / "forecasts.parquet"), first)
+
+
 def test_changed_config_or_commit_is_refused_and_fresh_recomputes(setup, monkeypatch):
     out, write = setup
     run_module.main(write(CONFIG))
