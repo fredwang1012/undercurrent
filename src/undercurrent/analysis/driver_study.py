@@ -2,12 +2,17 @@
 
 For each driver the card gives the economic story, family, source, frequency, release
 lag (measured on the rows FRED's archive of first releases dates, where it has them) and
-close time, a figure of driver and target returns next to the lag 1-8 correlations, and
+close time, a figure of driver and target returns next to the lag 1-13 correlations, and
 per target the Granger test, the lagged correlations and the 4-week predictive beta with
 its bootstrap p-value (all from :mod:`undercurrent.analysis.driver_screening`). It also
 lists the starred lag correlations, the driver's correlation with each kept driver and its
 strongest correlation with any other driver, and the keep / drop decision read from
 ``configs/driver_shortlist.yaml``.
+
+Above the cards: a cross-correlation and Granger overview (one heatmap of the lag
+correlations, the univariate and multivariate Granger tests, and a driver-to-driver Granger
+matrix), the final driver selection with the pre-stated corn / wheat rule
+(:func:`grains_choice`), and a paired comparison of R² at 13 and 8 weeks.
 
 Method (stated at the top of the report): decisions use only the selection window
 (weeks before the first backtest origin), and every statistic comes from it; the returns
@@ -15,9 +20,9 @@ panel of each figure also shows the later weeks, shaded, as context. Driver-vs-t
 statistics are on weekly changes of the values released by each Friday (log returns,
 differences for non-positive series); driver-to-driver correlations place each driver in
 the week its values describe. Correlation and beta intervals are 95% moving-block
-bootstrap intervals (4-week blocks for correlations, 8-week blocks for betas); Granger and
-h = 4 p-values are Holm-adjusted across the drivers. Figures and tables hold returns and
-statistics, never price levels.
+bootstrap intervals (4-week blocks for correlations, blocks of twice the horizon for
+betas); Granger and regression p-values are Holm-adjusted across the drivers. Figures and
+tables hold returns and statistics, never price levels.
 
 Usage
 -----
@@ -35,6 +40,7 @@ import argparse
 import numpy as np
 import pandas as pd
 import yaml
+from statsmodels.stats.multitest import multipletests
 
 from undercurrent.analysis import driver_screening as ds
 from undercurrent.analysis.driver_screening import (
@@ -43,7 +49,10 @@ from undercurrent.analysis.driver_screening import (
     H4_BLOCK,
     HORIZON,
     HORIZONS,
+    JOINT,
+    MIN_ROWS_PER_PARAM,
     MIN_WEEKS,
+    MV_MAX_LAG,
     TOO_SHORT,
 )
 from undercurrent.backtest.evaluate import SEED, markdown_table
@@ -65,6 +74,17 @@ CRISIS = (pd.Timestamp("2008-07-01"), pd.Timestamp("2009-06-30"))
 BLOCK = 4
 #: The report shows the selection window only, so only that window is computed.
 SELECTION = ("selection",)
+
+#: The overview heatmap of the lag correlations, in ``FIG_DIR``.
+OVERVIEW_FIG = "cross_correlation_overview.png"
+#: Significance level of the pre-stated grains rule and of the "survives Holm" lists.
+ALPHA = 0.05
+#: The grains family and its default member: the rule of 2026-11-10 in docs/decisions.md
+#: keeps this one unless exactly one other grains driver passes the multivariate test.
+GRAINS = "grains"
+GRAINS_DEFAULT = "corn"
+#: Horizons compared in the "13 weeks vs 8 weeks" subsection.
+R2_SHORT, R2_LONG = 8, 13
 
 DEFAULT_TARGETS = ["palm_oil_usd", "soybean_oil"]
 DEFAULT_DRIVERS = [
@@ -233,7 +253,7 @@ def plot_driver(
     split: pd.Timestamp,
     corr: pd.DataFrame | None = None,
 ):
-    """Two panels: 4-week returns of driver and target, and lag 1-8 correlations with CIs.
+    """Two panels: 4-week returns of driver and target, and lag 1-13 correlations with CIs.
 
     The returns panel shows the pair's full history, with the weeks from ``split`` on
     shaded and labelled as context only; the correlations are the selection window's.
@@ -295,6 +315,346 @@ def plot_driver(
     ax_corr.set_ylabel("correlation (95% CI)")
     ax_corr.set_title("Selection window, weekly changes", color=INK, fontsize=9)
     return fig
+
+
+def plot_cross_correlation_overview(
+    tables: dict, targets: list[str], drivers: list[str], n_kept: int = 0
+):
+    """One heatmap per target: rows ``drivers`` (in order), columns lags, colour = correlation.
+
+    Cells hold the selection-window lag correlations of :func:`lagged_corr_table` (driver
+    leads by k weeks); a dot marks a cell whose 95% interval excludes zero. The colour
+    scale is symmetric around zero, with a neutral midpoint. A line separates the first
+    ``n_kept`` rows (the kept drivers) from the others.
+    """
+    pyplot()
+    lags = list(CORR_LAGS)
+    grids = {}
+    for target in targets:
+        c = tables[target]["corr"]
+        c = c[c["window"] == "selection"]
+        grids[target] = {
+            key: c.pivot(index="driver", columns="lag", values=key).reindex(drivers)[lags]
+            for key in ("corr", "ci_low", "ci_high")
+        }
+    finite = [g["corr"].abs().max().max() for g in grids.values()]
+    limit = max([v for v in finite if not np.isnan(v)] or [0.1])
+    fig, flat = panel_grid(len(targets), len(targets), 5.2, 0.3 * len(drivers) + 1.4, sharey=True)
+    axes = list(flat)[: len(targets)]
+    image = None
+    for ax, target in zip(axes, targets, strict=False):
+        g = grids[target]
+        image = ax.imshow(
+            g["corr"].to_numpy(dtype=float), cmap="RdBu_r", vmin=-limit, vmax=limit, aspect="auto"
+        )
+        lo, hi = g["ci_low"].to_numpy(dtype=float), g["ci_high"].to_numpy(dtype=float)
+        rows, cols = np.nonzero((lo > 0) | (hi < 0))
+        ax.scatter(cols, rows, s=18, color=INK, marker="o", edgecolors="white", linewidths=0.7)
+        if 0 < n_kept < len(drivers):
+            ax.axhline(n_kept - 0.5, color=INK, lw=1.2)
+        ax.set_xticks(range(len(lags)), lags)
+        ax.set_yticks(range(len(drivers)), drivers)
+        ax.set_xlabel("driver leads by k weeks")
+        ax.set_title(target, color=INK, fontsize=9)
+        ax.tick_params(length=0)
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+    bar = fig.colorbar(image, ax=axes, shrink=0.8)
+    bar.set_label("correlation (selection window)")
+    bar.outline.set_visible(False)
+    fig.suptitle(
+        "Lag correlations of weekly changes; dot = 95% interval excludes zero",
+        color=INK,
+        fontsize=9,
+    )
+    return fig
+
+
+def _family(driver: str, shortlist: dict, registry: dict) -> str:
+    """The driver's family: from its shortlist entry when it names one, else the registry."""
+    for entry in shortlist["drivers"]:
+        if entry.get("id") == driver and entry.get("family"):
+            return entry["family"]
+    return registry.get(driver, {}).get("family", "")
+
+
+def grains_choice(
+    multivariate: dict[str, pd.DataFrame],
+    candidates: list[str],
+    default: str = GRAINS_DEFAULT,
+    alpha: float = ALPHA,
+) -> tuple[str, list[str]]:
+    """The grains member under the rule fixed on 2026-11-10, before the results existed.
+
+    ``multivariate`` maps each target to its :func:`multivariate_granger_table` on set (a).
+    If exactly one of ``candidates`` has a Holm p below ``alpha`` on at least one target, that
+    one is kept; otherwise ``default`` (rule step 2, the decision of 2026-11-05). Returns the
+    choice and the candidates that passed.
+    """
+    passed = [
+        c
+        for c in candidates
+        if any(((t["driver"] == c) & (t["p_holm"] < alpha)).any() for t in multivariate.values())
+    ]
+    return (passed[0] if len(passed) == 1 else default), passed
+
+
+def _strongest_corr(corr: pd.DataFrame, driver: str) -> str:
+    """The lag correlation with the largest absolute value: ``lag k: value [lo, hi]``."""
+    c = corr[(corr["driver"] == driver) & (corr["window"] == "selection")].dropna(subset=["corr"])
+    if c.empty:
+        return TOO_SHORT
+    row = c.loc[c["corr"].abs().idxmax()]
+    return f"lag {int(row['lag'])}: {_interval(row['corr'], row['ci_low'], row['ci_high'])}"
+
+
+def _surviving(horizons: pd.DataFrame, driver: str, n_boot: int) -> str:
+    """The h-week regressions of ``driver`` with a Holm p below ``ALPHA``, or ``none``."""
+    hz = horizons[(horizons["window"] == "selection") & (horizons["driver"] == driver)]
+    hz = hz[hz["p_holm"] < ALPHA].sort_values("horizon")
+    return (
+        "; ".join(
+            f"h={int(r['horizon'])}: {_interval(r['beta'], r['ci_low'], r['ci_high'])}, "
+            f"R² {_r2_text(r['r2'], r['r2_low'], r['r2_high'])}, "
+            f"Holm p {_boot_p(r['p_holm'], n_boot, int(r['holm_tests']))}"
+            for _, r in hz.iterrows()
+        )
+        or "none"
+    )
+
+
+def _mv_lookup(table: pd.DataFrame | None, driver: str, column: str = "p_holm") -> str:
+    if table is None or driver not in set(table["driver"]):
+        return "not in the model"
+    row = table[table["driver"] == driver].iloc[0]
+    return row["note"] or _p(row[column])
+
+
+def _mv_table(table: pd.DataFrame) -> str:
+    rows = []
+    for _, r in table.iterrows():
+        joint = r["driver"] == JOINT
+        rows.append(
+            {
+                "driver": r["driver"],
+                "lag order p": "" if np.isnan(r["lags"]) else int(r["lags"]),
+                "n (weeks)": int(r["n"]),
+                "chi2": "" if np.isnan(r["stat"]) else f"{r['stat']:.2f}",
+                "p": r["note"] or _p(r["p_value"]),
+                "Holm p": "one test" if joint and not r["note"] else r["note"] or _p(r["p_holm"]),
+            }
+        )
+    return markdown_table(pd.DataFrame(rows))
+
+
+def _glance_section(
+    tables: dict,
+    targets: list[str],
+    order: list[str],
+    decisions: dict[str, str],
+    multivariate: dict[str, dict[str, pd.DataFrame]],
+    sets: dict[str, list[str]],
+    pairwise: pd.DataFrame | None,
+    focus: list[str],
+) -> str:
+    """Lag-correlation heatmap, univariate and multivariate Granger, and driver-to-driver Granger.
+
+    ``multivariate[name][target]`` is the multivariate table of driver set ``name`` (``a`` or
+    ``b``), whose drivers are ``sets[name]``; ``pairwise`` is a :func:`driver_granger_table`
+    of ``focus``, or None when ``focus`` has fewer than two drivers.
+    """
+    lines = [
+        "## Cross-correlation and Granger at a glance",
+        "",
+        "The lag correlations and the univariate Granger test were in the Nov 6 report too, on "
+        "each driver's card, and are now summarised here; the lag correlations now run to "
+        f"lag {max(CORR_LAGS)} instead of 8. The multivariate Granger test and the "
+        "driver-to-driver Granger matrix are new. Everything here uses the selection window "
+        "only.",
+        "",
+        f"![Lag correlations, every driver and target](figures/driver_study/{OVERVIEW_FIG})",
+        "",
+        f"Each cell is corr(target change at t, driver change at t - k), k = 1 to "
+        f"{max(CORR_LAGS)} weeks; a dot marks a cell whose 95% interval excludes zero. Kept "
+        "drivers are the rows above the line. With no relationship at all, about 1 cell in 20 "
+        "would get a dot by chance, and neighbouring lags are correlated, so dots cluster.",
+        "",
+        "**Granger tests, selection window.** Univariate: does the driver's past add to an AR "
+        "model of the target (lag order by BIC, 1 to 13; Holm across the "
+        f"{len(order)} drivers). Multivariate, set (a): the same question given the other "
+        "drivers of set (a) (next subsection).",
+        "",
+    ]
+    rows = []
+    for driver in order:
+        row = {"driver": driver, "decision": decisions[driver]}
+        for target in targets:
+            g = tables[target]["granger"]
+            g = g[(g["driver"] == driver) & (g["window"] == "selection") & (g["lag_rule"] == "bic")]
+            r = g.iloc[0]
+            mv = multivariate.get("a", {}).get(target)
+            row |= {
+                f"{target} lag": "" if np.isnan(r["lags"]) else int(r["lags"]),
+                f"{target} p": _p(r["p_value"]),
+                f"{target} Holm p": _p(r["p_holm"]),
+                f"{target} multivariate Holm p (a)": _mv_lookup(mv, driver),
+            }
+        rows.append(row)
+    lines += [markdown_table(pd.DataFrame(rows)), ""]
+
+    lines += [
+        "### Multivariate Granger",
+        "",
+        "One model per target: the target's weekly change on a constant, its own lags 1 to p "
+        "and lags 1 to p of every driver in the set together; p is chosen by BIC from 1 to "
+        f"{MV_MAX_LAG} on the same rows for every p (the weeks where the target and every "
+        "driver's lags are present). For each driver, an HC3 Wald test (chi2) that all its p "
+        "lag coefficients are zero; Holm adjusts across the drivers in the model. The last "
+        "row tests all drivers' lags together. The model is fitted only when it has at least "
+        f"{MIN_ROWS_PER_PARAM} rows per parameter at p = {MV_MAX_LAG}.",
+        "",
+        "How to read it: the univariate test asks whether a driver's past helps predict the "
+        "target on its own; the multivariate test asks whether it still helps once the other "
+        "drivers' past is known. A driver that passes alone but not here may only be standing "
+        "in for another driver it moves with; one that passes here adds something the others "
+        "do not. usdmyr_bnm is mechanically linked to palm_oil_usd (the palm price in USD is "
+        "the ringgit price divided by this rate), so its palm result is not evidence of an "
+        "economic effect.",
+        "",
+    ]
+    labels = {
+        "a": "Set (a), kept drivers outside grains plus every grains driver",
+        "b": "Set (b), every studied driver",
+    }
+    for name, by_target in multivariate.items():
+        drivers = sets[name]
+        lines += [f"**{labels.get(name, name)}** ({len(drivers)}: {', '.join(drivers)}).", ""]
+        for target, table in by_target.items():
+            first = table.iloc[0]
+            size = (
+                f"{int(first['params'])} parameters, {first['rows_per_param']:.1f} rows per "
+                "parameter"
+            )
+            lines += [f"{target} ({size}):", "", _mv_table(table), ""]
+
+    lines += ["### Driver-to-driver Granger", ""]
+    if pairwise is None:
+        lines.append("Fewer than two drivers to compare.")
+        return "\n".join(lines)
+    matrix = pairwise.pivot(index="cause", columns="effect", values="p_holm")
+    matrix = matrix.reindex(index=focus, columns=focus)
+    cells = pd.DataFrame(
+        [
+            {"past of ↓ predicts →": cause}
+            | {
+                effect: ""
+                if cause == effect
+                else (
+                    TOO_SHORT
+                    if np.isnan(matrix.loc[cause, effect])
+                    else f"{_p(matrix.loc[cause, effect])}"
+                    + ("*" if matrix.loc[cause, effect] < ALPHA else "")
+                )
+                for effect in focus
+            }
+            for cause in focus
+        ]
+    )
+    n_tests, total = int(pairwise["holm_tests"].iloc[0]), len(pairwise)
+    family = (
+        f"all {total} off-diagonal cells"
+        if n_tests == total
+        else f"the {n_tests} of {total} off-diagonal cells with at least {MIN_WEEKS} weeks"
+    )
+    weeks = pairwise["n"]
+    lines += [
+        f"For the kept drivers and the other grains candidate: each cell is the Holm p of a "
+        "Granger test (as above, univariate; lag order by BIC from 1 to "
+        f"{MV_MAX_LAG}, HC3) of whether the row driver's past weekly changes help predict the "
+        f"column driver's weekly change. Holm adjusts across {family}; "
+        f"`*` marks a Holm p below {ALPHA}. Drivers sit in the "
+        "week their values describe, as for the driver-to-driver correlations "
+        f"({int(weeks.min())} to {int(weeks.max())} weeks per pair).",
+        "",
+        "How to read it: a starred cell means one driver's moves tend to precede the other's "
+        "in this window, so the two carry partly the same information with a delay; it does "
+        "not show that one causes the other.",
+        "",
+        markdown_table(cells),
+    ]
+    return "\n".join(lines)
+
+
+def _final_section(
+    tables: dict,
+    targets: list[str],
+    focus: list[str],
+    decisions: dict[str, str],
+    mv_a: dict[str, pd.DataFrame],
+    candidates: list[str],
+    n_boot: int,
+) -> str:
+    """Evidence per kept driver and grains candidate, then the grains rule and its outcome."""
+    rows = []
+    for driver in focus:
+        for target in targets:
+            g = tables[target]["granger"]
+            g = g[(g["driver"] == driver) & (g["window"] == "selection") & (g["lag_rule"] == "bic")]
+            rows.append(
+                {
+                    "driver": driver,
+                    "decision": decisions[driver],
+                    "target": target,
+                    "univariate Granger Holm p": _p(g.iloc[0]["p_holm"]),
+                    "multivariate Granger Holm p (a)": _mv_lookup(mv_a.get(target), driver),
+                    "strongest lag correlation [95% CI]": _strongest_corr(
+                        tables[target]["corr"], driver
+                    ),
+                    "regressions with Holm p < 0.05": _surviving(
+                        tables[target]["horizons"], driver, n_boot
+                    ),
+                }
+            )
+    lines = [
+        "## Final driver selection",
+        "",
+        "Per kept driver and the other grains candidate, on the selection window: the "
+        "univariate and multivariate (set a) Granger Holm p, the lag correlation (lags 1 to "
+        f"{max(CORR_LAGS)}) with the largest absolute value, and the h-week regressions whose "
+        "Holm p (across drivers, within the horizon) is below 0.05.",
+        "",
+        markdown_table(pd.DataFrame(rows)),
+        "",
+    ]
+    if not candidates:
+        lines.append("No grains driver is in the study, so the grains rule does not apply.")
+        return "\n".join(lines)
+    choice, passed = grains_choice(mv_a, candidates, GRAINS_DEFAULT)
+    names = " and ".join(candidates)
+    outcome = (
+        f"none of {names} has a multivariate Holm p below {ALPHA} on either target"
+        if not passed
+        else f"{' and '.join(passed)} {'has' if len(passed) == 1 else 'have'} a multivariate "
+        f"Holm p below {ALPHA} on at least one target"
+    )
+    kept = [d for d in candidates if decisions[d] == "keep"]
+    match = (
+        "The shortlist decision matches."
+        if kept == [choice]
+        else f"The shortlist keeps {', '.join(kept) or 'no grains driver'}, which does not match."
+    )
+    lines += [
+        "**Rule (set on 2026-11-10, before these results existed; see "
+        "[`docs/decisions.md`](../docs/decisions.md)):** the 2026-11-03 shortlist rule "
+        "stands, and the only open choice is the grains member. Using set (a), if exactly "
+        f"one of {names} has a multivariate Granger Holm p below {ALPHA} on at least one "
+        f"target, keep that one; otherwise keep {GRAINS_DEFAULT} (rule step 2, the decision "
+        "of 2026-11-05). No other decision depends on these tests.",
+        "",
+        f"**Selection:** {outcome}, so the grains member is **{choice}**. {match} Kept: "
+        f"{', '.join(d for d in focus if decisions[d] == 'keep')}.",
+    ]
+    return "\n".join(lines)
 
 
 def _load_shortlist() -> dict:
@@ -499,8 +859,8 @@ def _method(
         f"weeks. Weekly changes as above, on the weeks from {first_weeks[latest].date()} "
         f"({latest}'s first week, from which every target has data) to {last_friday}; each "
         "pair uses the weeks where both drivers have a change, and its n is shown.",
-        f"- **Correlations:** each has a 95% moving-block bootstrap interval "
-        f"(block {BLOCK}, {n_boot} resamples, seed {SEED}).",
+        f"- **Correlations:** lags 1 to {max(CORR_LAGS)} (driver leads); each has a 95% "
+        f"moving-block bootstrap interval (block {BLOCK}, {n_boot} resamples, seed {SEED}).",
         "- **h = 4 beta:** the target's next 4-week change regressed on the driver's past "
         "4-week change, with a 95% moving-block bootstrap interval "
         f"({H4_BLOCK}-week blocks, {n_boot} resamples, seed {SEED}) over the regression "
@@ -521,12 +881,16 @@ def _method(
         "driver's past h-week change, on the rows whose h forward weeks end inside the "
         "selection window. Its bootstrap blocks are twice the horizon and at least 4 weeks "
         f"({', '.join(f'{ds.horizon_block(h)} for h = {h}' for h in HORIZONS)}). The Holm "
-        "adjustment is across the drivers within each horizon and target, not across "
-        "horizons. Neighbouring rows share h - 1 of their h weeks, so a 13-week regression "
-        "has only about 30 non-overlapping periods in the window and wide intervals.",
+        "adjustment is across the drivers within each horizon and target; the robustness "
+        "section also gives, for the results that survive it, the Holm p across all "
+        f"{len(HORIZONS)} horizons. Neighbouring rows share h - 1 of their h weeks, so a "
+        "13-week regression has only about 30 non-overlapping periods in the window and wide "
+        "intervals.",
         "- **Granger test:** does the driver's past add to an AR model of the target "
-        "(lag order chosen by BIC, HC3 Wald test)? `Granger Holm p` adjusts the Granger "
-        "p-values across the drivers in this study, separately for each target.",
+        f"(lag order chosen by BIC from 1 to {ds.MAX_LAG}, HC3 Wald test)? `Granger Holm p` "
+        "adjusts the Granger p-values across the drivers in this study, separately for each "
+        "target. The multivariate and driver-to-driver Granger tests are described in their "
+        "subsections.",
         "- **Reading the tables:** `*` marks an interval that excludes zero. An interval "
         "with a bound that would print as 0.00 gets 3 decimals, or 4 if needed. With "
         f"fewer than {MIN_WEEKS} weeks in the window there is no statistic (`{TOO_SHORT}`).",
@@ -668,9 +1032,91 @@ def _card(
     return "\n".join(lines)
 
 
+def _holm_all_horizons(horizons: pd.DataFrame) -> pd.DataFrame:
+    """Selection-window rows of one target with ``p_holm_all``: Holm across every horizon and
+    driver at once, and ``holm_all_tests``, the size of that family."""
+    hz = horizons[horizons["window"] == "selection"].copy()
+    valid = hz["p_value"].notna()
+    hz["p_holm_all"], hz["holm_all_tests"] = np.nan, int(valid.sum())
+    if valid.any():
+        hz.loc[valid, "p_holm_all"] = multipletests(hz.loc[valid, "p_value"], method="holm")[1]
+    return hz
+
+
+def _survivors(tables: dict, targets: list[str]) -> list[tuple[str, str, list[int]]]:
+    """(target, driver, horizons) for each pair with a Holm p below ``ALPHA`` at any horizon."""
+    out = []
+    for target in targets:
+        hz = tables[target]["horizons"]
+        hits = hz[(hz["window"] == "selection") & (hz["p_holm"] < ALPHA)]
+        for driver in dict.fromkeys(hits["driver"]):
+            out.append((target, driver, sorted(hits.loc[hits["driver"] == driver, "horizon"])))
+    return out
+
+
+def _horizon_pair_section(
+    tables: dict, targets: list[str], split: pd.Timestamp, n_boot: int
+) -> str:
+    """R² at ``R2_SHORT`` and ``R2_LONG`` weeks and their paired difference, per survivor."""
+    block = ds.horizon_block(R2_LONG)
+    rows = []
+    for target, driver, horizons in _survivors(tables, targets):
+        d = ds.r2_difference(
+            tables[target]["changes"], target, driver, split, R2_SHORT, R2_LONG, n_boot, block, SEED
+        )
+        rows.append(
+            {
+                "target": target,
+                "driver": driver,
+                "Holm p < 0.05 at h": ", ".join(str(h) for h in horizons),
+                f"R² h={R2_SHORT} [95% CI]": _r2_text(
+                    d["r2_short"], d["r2_short_low"], d["r2_short_high"]
+                ),
+                f"R² h={R2_LONG} [95% CI]": _r2_text(
+                    d["r2_long"], d["r2_long_low"], d["r2_long_high"]
+                ),
+                f"R²({R2_LONG}) − R²({R2_SHORT}) [95% CI]": "too short"
+                if np.isnan(d["diff"])
+                else f"{100 * d['diff']:+.1f} [{100 * d['diff_low']:+.1f}, "
+                f"{100 * d['diff_high']:+.1f}] points"
+                + ("*" if _excludes_zero(d["diff_low"], d["diff_high"]) else ""),
+                "n (weeks)": d["n"],
+            }
+        )
+    lines = [
+        f"### {R2_LONG} weeks vs {R2_SHORT} weeks",
+        "",
+        f"H3L asked whether {R2_LONG} weeks is significantly better than {R2_SHORT} or only "
+        f"marginally. For every regression above with a Holm p below 0.05 at any horizon: R² at "
+        f"{R2_SHORT} and at {R2_LONG} weeks on the same Fridays (those with rows at both "
+        f"horizons whose {R2_LONG} forward weeks end inside the selection window, so the values "
+        "can differ a little from the cards), and the difference in percentage points. Each "
+        "resample draws one set of moving-block indices and applies it to both horizons "
+        f"(paired; block {block}, twice the longer horizon; {n_boot} resamples, seed {SEED}). "
+        "`*` marks a difference whose interval excludes zero.",
+        "",
+    ]
+    if not rows:
+        lines.append("No regression has a Holm p below 0.05.")
+        return "\n".join(lines)
+    starred = sum(row[f"R²({R2_LONG}) − R²({R2_SHORT}) [95% CI]"].endswith("*") for row in rows)
+    lines += [
+        markdown_table(pd.DataFrame(rows)),
+        "",
+        f"In {starred} of {len(rows)} rows the interval of the difference excludes zero. "
+        f"A difference whose interval includes zero means this window does not show "
+        f"{R2_LONG} weeks to be better than {R2_SHORT}, only that it may be. For the "
+        f"backtest, a {R2_LONG}-week horizon has fewer non-overlapping periods than an "
+        f"{R2_SHORT}-week one, so its intervals are wider, as H3L noted: a gain at "
+        f"{R2_LONG} weeks has to be larger to be detected there.",
+    ]
+    return "\n".join(lines)
+
+
 def _robustness_section(tables: dict, targets: list[str], split: pd.Timestamp, n_boot: int) -> str:
     """Each regression with Holm p < 0.05, refitted on parts of the selection window."""
     rows = []
+    all_horizons = {t: _holm_all_horizons(tables[t]["horizons"]) for t in targets}
     for h in HORIZONS:
         step = pd.Timedelta(weeks=h)
         for target in targets:
@@ -686,6 +1132,9 @@ def _robustness_section(tables: dict, targets: list[str], split: pd.Timestamp, n
                     f"from {HALF_SPLIT.year}": data[data.index >= HALF_SPLIT],
                     f"without {CRISIS[0]:%Y-%m} to {CRISIS[1]:%Y-%m}": data[~crisis],
                 }
+                every = all_horizons[target]
+                every = every[(every["horizon"] == h) & (every["driver"] == driver)].iloc[0]
+                across = _boot_p(every["p_holm_all"], n_boot, int(every["holm_all_tests"]))
                 for name, part in samples.items():
                     y, x = part["y"].to_numpy(), part["x"].to_numpy()
                     fit = ds.predictive_fit(y, x, n_boot, ds.horizon_block(h), SEED)
@@ -698,6 +1147,7 @@ def _robustness_section(tables: dict, targets: list[str], split: pd.Timestamp, n
                             "beta [95% CI]": _interval(fit["beta"], fit["ci_low"], fit["ci_high"]),
                             "R² [95% CI]": _r2_text(fit["r2"], fit["r2_low"], fit["r2_high"]),
                             "p": _boot_p(fit["p_value"], n_boot),
+                            "Holm p, all horizons": across if name == "whole window" else "",
                             "n (weeks)": fit["n"],
                         }
                     )
@@ -708,15 +1158,18 @@ def _robustness_section(tables: dict, targets: list[str], split: pd.Timestamp, n
         f"window: before and from {HALF_SPLIT.year} (rows whose forward weeks cross "
         f"{HALF_SPLIT.year} are left out of the first half), and without the 2008-09 commodity "
         f"crash ({CRISIS[0]:%Y-%m-%d} to {CRISIS[1]:%Y-%m-%d}). Same bootstrap as the full fit; "
-        "p is not adjusted. A result that keeps its sign and stays away from zero in each part "
-        "does not rest on one period, but a 13-week regression still has only about 15 "
-        "non-overlapping periods in each half.",
+        "p is not adjusted. `Holm p, all horizons` adjusts the whole-window p across every "
+        "horizon and driver of the target at once "
+        f"({len(HORIZONS)} horizons × the drivers), the strictest adjustment. A result that "
+        "keeps its sign and stays away from zero in each part does not rest on one period, but "
+        "a 13-week regression still has only about 15 non-overlapping periods in each half.",
         "",
     ]
     if rows:
         lines.append(markdown_table(pd.DataFrame(rows)))
     else:
         lines.append("No regression has a Holm p below 0.05.")
+    lines += ["", _horizon_pair_section(tables, targets, split, n_boot)]
     return "\n".join(lines)
 
 
@@ -815,9 +1268,34 @@ def build_driver_study(
         block=BLOCK,
     )
     lookup = _pair_lookup(pairs)
-    kept = [d for d in drivers if _decision(shortlist, d)[0] == "keep"]
+    decisions = {d: _decision(shortlist, d)[0] for d in drivers}
+    kept = [d for d in drivers if decisions[d] == "keep"]
     differenced = [d for d in drivers if not registry[d].get("positive", True)]
     min_lag = coverage.set_index("series_id").loc[drivers, "lag_min_days"].min()
+
+    # Set (a): the kept drivers outside grains plus every grains driver; set (b): all drivers.
+    grains = [d for d in drivers if _family(d, shortlist, registry) == GRAINS]
+    sets = {"a": [d for d in drivers if d in kept or d in grains]}
+    if len(drivers) > len(sets["a"]):
+        sets["b"] = list(drivers)
+    multivariate = {
+        name: {
+            t: ds.multivariate_granger_table(tables[t]["changes"], t, members, split)
+            for t in targets
+        }
+        for name, members in sets.items()
+        if members
+    }
+    focus = kept + [d for d in grains if d not in kept]
+    pairwise = None
+    if len(focus) >= 2:
+        pairwise = ds.driver_granger_table(
+            ds.observation_week_changes(focus), focus, max(first_weeks.values()), split
+        )
+    order = kept + [d for d in drivers if d not in kept]
+    fig = plot_cross_correlation_overview(tables, targets, order, len(kept))
+    fig.savefig(FIG_DIR / OVERVIEW_FIG, dpi=110)
+    pyplot().close(fig)
 
     parts = [
         "# Driver study",
@@ -825,6 +1303,12 @@ def build_driver_study(
         f"Targets: {', '.join(targets)}. Drivers: {', '.join(drivers)}. One card per driver, "
         "following H3L's checklist (Oct 23). Decisions and reasons come from "
         "`configs/driver_shortlist.yaml`.",
+        "",
+        _glance_section(tables, targets, order, decisions, multivariate, sets, pairwise, focus),
+        "",
+        _final_section(
+            tables, targets, focus, decisions, multivariate.get("a", {}), grains, n_boot
+        ),
         "",
         _shortlist_section(shortlist, drivers, registry, len(targets)),
         "",
@@ -869,7 +1353,8 @@ def main() -> None:
     text = build_driver_study(args.targets, args.drivers, pd.Timestamp(args.split))
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(text + "\n", encoding="utf-8")
-    print(f"Wrote {REPORT_PATH} and {len(args.targets) * len(args.drivers)} figures to {FIG_DIR}")
+    n_figures = len(args.targets) * len(args.drivers) + 1
+    print(f"Wrote {REPORT_PATH} and {n_figures} figures to {FIG_DIR}")
 
 
 if __name__ == "__main__":

@@ -122,7 +122,7 @@ def test_card_has_a_row_per_horizon_and_the_report_an_overview(study):
     rows = [
         line for line in table.splitlines() if line.startswith("| ") and "h (weeks)" not in line
     ]
-    assert [row.split("|")[1].strip() for row in rows[:4]] == ["1", "4", "8", "13"]
+    assert [row.split("|")[1].strip() for row in rows[:5]] == ["1", "2", "4", "8", "13"]
 
 
 def test_a_result_that_survives_adjustment_gets_four_robustness_rows(study, monkeypatch):
@@ -157,10 +157,10 @@ def test_monthly_series_has_monthly_frequency(study):
     assert table.loc["monthly", "lag_median_days"] == 20
 
 
-def test_one_png_per_driver_and_target(study):
+def test_one_png_per_driver_and_target_and_an_overview(study):
     driver_study.build_driver_study(["oil"], ["crude", "monthly"], SPLIT, n_boot=50)
     names = sorted(p.name for p in (study / "figures").glob("*.png"))
-    assert names == ["crude_oil.png", "monthly_oil.png"]
+    assert names == ["cross_correlation_overview.png", "crude_oil.png", "monthly_oil.png"]
 
 
 def test_returns_panel_shades_from_the_split_and_correlations_use_the_selection_window(study):
@@ -293,7 +293,7 @@ def test_too_short_driver_reads_too_short_on_its_card_overlap_lines_and_figure(s
     summary, lags = tables[1], tables[3]  # each table's header comes first
     cells = [cell.strip() for cell in summary.split("|")[1:-1]]
     assert cells[1:6] == ["too short"] * 5  # Granger p and Holm p, beta, h=4 p and Holm p
-    assert [cell.strip() for cell in lags.split("|")[1:-1]] == ["too short"] * 8
+    assert [cell.strip() for cell in lags.split("|")[1:-1]] == ["too short"] * 13
     assert "- **Starred lag correlations:** too short" in card
     # crude is the kept driver; their common weeks before the split are too few
     kept = next(line for line in card.splitlines() if "Correlation with the kept drivers" in line)
@@ -390,9 +390,68 @@ def test_method_states_the_close_time_guard_only_when_every_driver_enters_a_day_
 
 def test_counts_in_the_text_follow_the_inputs(study):
     text = driver_study.build_driver_study(["oil"], ["crude", "monthly"], SPLIT, n_boot=50)
-    assert "Each card has 8 lag correlations (8 lags, 1 target)" in text
-    assert "about 0.4 of them per card (8 × 0.05)" in text
+    assert "Each card has 13 lag correlations (13 lags, 1 target)" in text
+    assert "about 0.7 of them per card (13 × 0.05)" in text
     assert "from each target's first week (oil 2008-01) to 2015-12-31" in text
     assert "on the weeks from 2008-01-04 (oil's first week" in text
     assert "to 2015-12-25; each pair uses" in text
     assert "- **Starred lag correlations:** " in text.split("### crude")[1]
+
+
+def _mv(rows: dict[str, float]) -> pd.DataFrame:
+    return pd.DataFrame({"driver": list(rows), "p_holm": list(rows.values())})
+
+
+@pytest.mark.parametrize(
+    ("palm", "soy", "choice", "passed"),
+    [
+        ({"corn": 0.5, "wheat": 0.01}, {"corn": 0.9, "wheat": 0.3}, "wheat", ["wheat"]),
+        ({"corn": 0.5, "wheat": 0.2}, {"corn": 0.04, "wheat": 0.3}, "corn", ["corn"]),
+        ({"corn": 0.01, "wheat": 0.2}, {"corn": 0.5, "wheat": 0.01}, "corn", ["corn", "wheat"]),
+        ({"corn": 0.5, "wheat": 0.05}, {"corn": 0.5, "wheat": 0.06}, "corn", []),
+    ],
+    ids=["only-wheat", "only-corn", "both", "neither"],
+)
+def test_grains_rule_keeps_the_one_that_passes_and_corn_otherwise(palm, soy, choice, passed):
+    tables = {"palm": _mv(palm), "soy": _mv(soy)}
+    assert driver_study.grains_choice(tables, ["corn", "wheat"]) == (choice, passed)
+
+
+def test_glance_and_final_selection_come_before_the_shortlist(study):
+    text = driver_study.build_driver_study(["oil"], ["crude", "monthly"], SPLIT, n_boot=50)
+    glance = text.index("## Cross-correlation and Granger at a glance")
+    final = text.index("## Final driver selection")
+    assert glance < final < text.index("## Shortlist")
+    first = text[glance:].split("\n\n")[1]
+    assert first.startswith(
+        "The lag correlations and the univariate Granger test were in the Nov 6 report too"
+    )
+    assert "figures/driver_study/cross_correlation_overview.png" in text
+    assert "### Multivariate Granger" in text and "### Driver-to-driver Granger" in text
+    assert "### 13 weeks vs 8 weeks" in text
+    assert "No grains driver is in the study" in text
+
+
+def test_grains_rule_applied_in_the_report(study, monkeypatch):
+    monkeypatch.setitem(REGISTRY, "grain", REGISTRY["crude"] | {"path": "grain.parquet"})
+    monkeypatch.setitem(TABLES, "grain", _frame("grain", DAYS, 5, release_lag=3))
+    shortlist = {
+        "drivers": [
+            {"id": "crude", "family": "grains", "decision": "keep", "reason": "default member"},
+            {"id": "grain", "family": "grains", "decision": "drop", "reason": "second"},
+        ],
+        "sources": [],
+    }
+    driver_study.SHORTLIST_PATH.write_text(yaml.safe_dump(shortlist), encoding="utf-8")
+    monkeypatch.setattr(driver_study, "GRAINS_DEFAULT", "crude")
+    text = driver_study.build_driver_study(["oil"], ["crude", "grain"], SPLIT, n_boot=50)
+    final = text.split("## Final driver selection")[1].split("\n## ")[0]
+    assert "so the grains member is **crude**. The shortlist decision matches." in final
+    rows = [line for line in final.splitlines() if line.startswith("| crude |")]
+    assert len(rows) == 1  # one row per driver and target
+    glance = text.split("### Driver-to-driver Granger")[1].split("\n## ")[0]
+    assert "| past of ↓ predicts → | crude | grain |" in glance
+    assert "Holm adjusts across all 2 off-diagonal cells" in glance
+    multi = text.split("### Multivariate Granger")[1].split("### Driver-to-driver")[0]
+    assert "Set (a), kept drivers outside grains plus every grains driver** (2:" in multi
+    assert "| all drivers (joint) |" in multi

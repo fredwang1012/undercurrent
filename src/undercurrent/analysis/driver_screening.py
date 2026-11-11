@@ -32,7 +32,7 @@ Outputs (``results/driver_screening/<target>/``, gitignored):
   t - k, k = -13..13 (k > 0: driver leads), raw and after prewhitening both
   series with an AR filter fitted to the driver (Box-Jenkins), with the
   +/- 1.96 / sqrt(n) band.
-- ``lagged_corr.csv``: corr(target change at t, driver change at t - k), k = 1..8,
+- ``lagged_corr.csv``: corr(target change at t, driver change at t - k), k = 1..13,
   with a moving-block bootstrap 95% interval (block 4, 5000 resamples) over the pairs.
 - ``driver_corr.csv``: selection-window correlation of every pair of drivers' weekly
   changes, with the same bootstrap interval, to spot near-duplicates. These compare
@@ -46,6 +46,11 @@ Outputs (``results/driver_screening/<target>/``, gitignored):
   drivers within each window. In the selection window a row is kept only if its
   4 forward weeks also end before the split, so no evaluation-period change
   reaches driver selection.
+
+The driver study (:mod:`undercurrent.analysis.driver_study`) also uses three selection-window
+tests that are not written here: :func:`multivariate_granger_table` (each driver's lags given
+the other drivers' lags), :func:`driver_granger_table` (does one driver's past predict another
+driver's change) and :func:`r2_difference` (paired bootstrap of R² at two horizons).
 
 Usage
 -----
@@ -81,13 +86,13 @@ DEFAULT_SPLIT = "2016-01-01"
 FIXED_LAGS = (1, 2, 4, 8, 13)
 MAX_LAG = 13
 CCF_MAX_LAG = 13
-CORR_LAGS = range(1, 9)
+CORR_LAGS = range(1, 14)
 HORIZON = 4
 # Bootstrap block for the h = 4 regression rows: 8 weekly rows, twice the 4-week horizon,
 # so most of the overlap between consecutive 4-week returns stays inside a block.
 H4_BLOCK = 8
 #: Horizons (weeks) of the predictive regression in the driver study; 4 is the primary one.
-HORIZONS = (1, 4, 8, 13)
+HORIZONS = (1, 2, 4, 8, 13)
 
 
 def horizon_block(horizon: int) -> int:
@@ -101,6 +106,14 @@ def horizon_block(horizon: int) -> int:
 
 MIN_WEEKS = 104
 TOO_SHORT = "too short"
+#: Largest lag order of the multivariate and driver-to-driver Granger tests (BIC picks 1..4).
+MV_MAX_LAG = 4
+#: The multivariate model is fitted only with at least this many rows per parameter, at the
+#: largest lag order it tries.
+MIN_ROWS_PER_PARAM = 5
+TOO_MANY = "too many parameters"
+#: ``driver`` of the multivariate table's joint test (all drivers' lags zero together).
+JOINT = "all drivers (joint)"
 WINDOWS = ("selection", "evaluation", "full")
 
 OUT_DIR = RESULTS_DIR / "driver_screening"
@@ -195,6 +208,15 @@ def _lags(series: pd.Series, p: int, name: str) -> pd.DataFrame:
     return pd.concat({f"{name}_l{i}": series.shift(i) for i in range(1, p + 1)}, axis=1)
 
 
+def _wald(fit, columns: list[str]) -> tuple[float, float]:
+    """HC3 Wald test that the coefficients on ``columns`` are all zero: (chi2 statistic, p)."""
+    restriction = np.zeros((len(columns), len(fit.params)))
+    for row, col in enumerate(columns):
+        restriction[row, fit.params.index.get_loc(col)] = 1.0
+    wald = fit.wald_test(restriction, scalar=True)
+    return float(wald.statistic), float(wald.pvalue)
+
+
 def granger_test(y: pd.Series, x: pd.Series, p: int, rows: pd.DatetimeIndex) -> dict[str, float]:
     """HC3 Wald test that p lags of ``x`` add nothing to an AR(p) model of ``y``.
 
@@ -205,16 +227,8 @@ def granger_test(y: pd.Series, x: pd.Series, p: int, rows: pd.DatetimeIndex) -> 
     """
     exog = sm.add_constant(pd.concat([_lags(y, p, "y"), _lags(x, p, "x")], axis=1).loc[rows])
     fit = sm.OLS(y.loc[rows], exog).fit(cov_type="HC3")
-    restriction = np.zeros((p, exog.shape[1]))
-    for row, col in enumerate(f"x_l{i}" for i in range(1, p + 1)):
-        restriction[row, exog.columns.get_loc(col)] = 1.0
-    wald = fit.wald_test(restriction, scalar=True)
-    return {
-        "stat": float(wald.statistic),
-        "p_value": float(wald.pvalue),
-        "n": int(fit.nobs),
-        "bic": float(fit.bic),
-    }
+    stat, p_value = _wald(fit, [f"x_l{i}" for i in range(1, p + 1)])
+    return {"stat": stat, "p_value": p_value, "n": int(fit.nobs), "bic": float(fit.bic)}
 
 
 def granger_table(
@@ -252,6 +266,106 @@ def granger_table(
     # Holm across drivers; for the BIC rule the drivers may sit at different lag orders.
     keys = ["window", "lag_rule", table["lags"].where(table["lag_rule"] == "fixed", 0)]
     table[["p_holm", "holm_tests"]] = _holm_within(table, keys)
+    return table
+
+
+def multivariate_granger_table(
+    changes: pd.DataFrame,
+    target: str,
+    drivers: list[str],
+    split: pd.Timestamp,
+    max_lag: int = MV_MAX_LAG,
+) -> pd.DataFrame:
+    """Granger test of each driver given all the others: one model with every driver's lags.
+
+    Selection window only (weeks before ``split``), on the weekly changes of
+    :func:`weekly_changes`. The model regresses the target change on a constant, its own
+    lags 1..p and lags 1..p of every driver in ``drivers`` together. It uses the rows where
+    the target and all those lags are present for p = ``max_lag``, so every p is fitted on
+    the same rows and their BICs compare; BIC picks p in 1..``max_lag``. For each driver, an
+    HC3 Wald test (chi2) that its p lag coefficients are all zero, given the target's own
+    lags and the other drivers' lags; ``p_holm`` adjusts these across the drivers in the
+    model (``holm_tests``). A last row (``driver == JOINT``) tests all drivers' lags together;
+    it is one test, so it has no Holm p.
+
+    With fewer than ``MIN_WEEKS`` rows every row is NaN with ``note == "too short"``; with
+    fewer than ``MIN_ROWS_PER_PARAM`` rows per parameter at p = ``max_lag`` (1 + p x (number of
+    drivers + 1) parameters), ``note == "too many parameters"``.
+    """
+    names = [target, *drivers]
+    design = pd.concat(
+        [changes[[target]], *(_lags(changes[name], max_lag, name) for name in names)], axis=1
+    )
+    design = design[design.index < split].dropna()
+    n = len(design)
+    n_params = 1 + max_lag * len(names)
+    note = TOO_SHORT if n < MIN_WEEKS else ""
+    if not note and n < MIN_ROWS_PER_PARAM * n_params:
+        note = TOO_MANY
+    if note:
+        base = {"lags": np.nan, "n": n, "params": n_params, "rows_per_param": n / n_params}
+        nan = {"stat": np.nan, "p_value": np.nan, "note": note}
+        table = pd.DataFrame([{"driver": d} | base | nan for d in [*drivers, JOINT]])
+        table["p_holm"], table["holm_tests"] = np.nan, 0
+        return table
+
+    def fit(p: int):
+        columns = [f"{name}_l{i}" for name in names for i in range(1, p + 1)]
+        return sm.OLS(design[target], sm.add_constant(design[columns])).fit(cov_type="HC3")
+
+    fits = {p: fit(p) for p in range(1, max_lag + 1)}
+    p = min(fits, key=lambda lag: fits[lag].bic)
+    chosen = fits[p]
+    params = len(chosen.params)
+    base = {"lags": p, "n": n, "params": params, "rows_per_param": n / params}
+    rows = []
+    for driver in drivers:
+        stat, p_value = _wald(chosen, [f"{driver}_l{i}" for i in range(1, p + 1)])
+        rows.append({"driver": driver} | base | {"stat": stat, "p_value": p_value, "note": ""})
+    table = pd.DataFrame(rows)
+    table[["p_holm", "holm_tests"]] = _holm(table["p_value"])
+    stat, p_value = _wald(chosen, [f"{d}_l{i}" for d in drivers for i in range(1, p + 1)])
+    joint = {"driver": JOINT} | base | {"stat": stat, "p_value": p_value, "note": ""}
+    joint |= {"p_holm": np.nan, "holm_tests": 1}
+    return pd.concat([table, pd.DataFrame([joint])], ignore_index=True)
+
+
+def driver_granger_table(
+    changes: pd.DataFrame,
+    drivers: list[str],
+    start: pd.Timestamp,
+    split: pd.Timestamp,
+    max_lag: int = MV_MAX_LAG,
+) -> pd.DataFrame:
+    """Pairwise Granger tests between drivers: does ``cause``'s past predict ``effect``?
+
+    One row per ordered pair (``cause``, ``effect``) of ``drivers``, the same test as
+    :func:`granger_test` (HC3 Wald, lag order p chosen by BIC in 1..``max_lag`` on the same
+    rows), on the weeks from ``start`` to the last week before ``split``. ``changes`` comes
+    from :func:`observation_week_changes`, so each driver sits in the week its values
+    describe, as for the driver-to-driver correlations. Each pair uses the weeks where both
+    have a change and ``max_lag`` weeks of history; a pair with fewer than ``MIN_WEEKS`` of
+    them is NaN with ``note == "too short"``. ``p_holm`` adjusts across all ordered pairs.
+    """
+    rows = []
+    for cause, effect in itertools.permutations(drivers, 2):
+        pair = changes[[effect, cause]].dropna()
+        index = pair.index[max_lag:]
+        index = index[(index >= start) & (index < split)]
+        base = {"cause": cause, "effect": effect, "n": len(index)}
+        if len(index) < MIN_WEEKS:
+            nan = dict.fromkeys(("lags", "stat", "p_value"), np.nan)
+            rows.append(base | nan | {"note": TOO_SHORT})
+            continue
+        by_lag = {
+            p: granger_test(pair[effect], pair[cause], p, index) for p in range(1, max_lag + 1)
+        }
+        p = min(by_lag, key=lambda lag: by_lag[lag]["bic"])
+        result = {"lags": p, "stat": by_lag[p]["stat"], "p_value": by_lag[p]["p_value"]}
+        rows.append(base | result | {"note": ""})
+    columns = ["cause", "effect", "n", "lags", "stat", "p_value", "note"]
+    table = pd.DataFrame(rows, columns=columns)
+    table[["p_holm", "holm_tests"]] = _holm(table["p_value"])
     return table
 
 
@@ -498,6 +612,48 @@ def predictive_table(
     table = pd.DataFrame(rows)
     table[["p_holm", "holm_tests"]] = _holm_within(table, ["window"])
     return table
+
+
+def r2_difference(
+    changes: pd.DataFrame,
+    target: str,
+    driver: str,
+    split: pd.Timestamp,
+    short: int = 8,
+    long: int = 13,
+    n_boot: int = 5000,
+    block: int | None = None,
+    seed: int = SEED,
+) -> dict:
+    """R² of the h-week regression at two horizons and their difference, paired bootstrap.
+
+    Both regressions (:func:`regression_rows`) use the same selection-window Fridays: those
+    with rows at both horizons whose ``long`` forward weeks end before ``split``. Every
+    resample draws one set of moving-block indices (block ``block``, default
+    :func:`horizon_block` of ``long``) and applies it to both, so the interval of
+    ``diff`` = R²(long) - R²(short) keeps their dependence. Intervals are the 2.5 and 97.5
+    percentiles of the resampled values.
+    """
+    block = horizon_block(long) if block is None else block
+    rows = {h: regression_rows(changes, target, driver, h) for h in (short, long)}
+    common = rows[short].index.intersection(rows[long].index)
+    common = common[common + pd.Timedelta(weeks=long) < split]
+    out = {"short": short, "long": long, "n": len(common), "block": block}
+    keys = ("r2_short", "r2_long", "diff")
+    if len(common) < MIN_WEEKS:
+        nan = {f"{k}{s}": np.nan for k in keys for s in ("", "_low", "_high")}
+        return out | nan | {"note": TOO_SHORT}
+    idx = block_indices(len(common), block, n_boot, seed)
+    values, resampled = {}, {}
+    for key, h in (("r2_short", short), ("r2_long", long)):
+        y, x = rows[h].loc[common, "y"].to_numpy(), rows[h].loc[common, "x"].to_numpy()
+        values[key], resampled[key] = float(_r2(y, x)), _r2(y[idx], x[idx])
+    values["diff"] = values["r2_long"] - values["r2_short"]
+    resampled["diff"] = resampled["r2_long"] - resampled["r2_short"]
+    for key in keys:
+        lo, hi = np.percentile(resampled[key], [2.5, 97.5])
+        out |= {key: values[key], f"{key}_low": float(lo), f"{key}_high": float(hi)}
+    return out | {"note": ""}
 
 
 def parse_args() -> argparse.Namespace:
