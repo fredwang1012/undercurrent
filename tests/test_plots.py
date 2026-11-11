@@ -106,17 +106,37 @@ def test_forecast_bands_are_ordered():
         assert (np.diff(frame[cols].to_numpy(), axis=1) > 0).all()
 
 
-def test_forecast_figures_build():
+def test_forecast_figures_show_returns_by_default():
     scored, prices = _forecasts()
-    fan = plots.forecast_fan(scored, prices, "palm_oil_usd", "m1_chronos2", 4, unit="USD/tonne")
-    top, bottom = fan.axes
-    assert len(top.collections) >= 3 and len(bottom.collections) >= 3  # 2 bands + dots each
+    fan = plots.forecast_fan(scored, "palm_oil_usd", "m1_chronos2", 4)
+    (ax,) = fan.axes  # one panel: returns only, no price
+    assert len(ax.collections) >= 3  # 2 bands + realised dots
+    assert ax.get_ylabel() == "4-week log return"
     assert fan._suptitle.get_text() == (
         "Chronos-2 zero-shot (no drivers), palm oil, 4-week forecasts"
     )
-    assert top.get_ylabel() == "price (USD/tonne)"
     models = ["m1_chronos2", "m2_chronos2_shortlist", "m4_bps"]
-    compare = plots.forecast_compare(scored, prices, "palm_oil_usd", models, 4)
-    labels = compare.axes[0].get_legend_handles_labels()[1]
+    compare = plots.forecast_compare(scored, "palm_oil_usd", models, 4)
+    (ax,) = compare.axes
+    labels = ax.get_legend_handles_labels()[1]
     assert all(f"{m}: median" in labels for m in models)
+    assert "price" not in " ".join(labels) and "price" not in ax.get_ylabel()
     assert plots.model_label("m2_brent") == "Chronos-2 with drivers as covariates (m2_brent)"
+
+
+def test_forecast_figures_with_prices_add_a_price_panel():
+    scored, prices = _forecasts()
+    fan = plots.forecast_fan(scored, "palm_oil_usd", "m1_chronos2", 4, prices, unit="USD/tonne")
+    top, bottom = fan.axes
+    assert len(top.collections) >= 3 and len(bottom.collections) >= 3
+    assert top.get_ylabel() == "price (USD/tonne)"
+    models = ["m1_chronos2", "m4_bps"]
+    compare = plots.forecast_compare(scored, "palm_oil_usd", models, 4, prices)
+    assert compare.axes[0].get_ylabel() == "price"
+
+
+def test_return_quantiles_need_no_prices():
+    scored, _ = _forecasts()
+    frame = plots.return_quantiles(scored, "palm_oil_usd", "m1_chronos2", 4)
+    assert list(frame.columns) == ["target_week", "y_true", "q05", "q10", "q50", "q90", "q95"]
+    assert (frame["target_week"] - frame.index == pd.Timedelta(weeks=4)).all()

@@ -3,8 +3,9 @@
 Reads ``results/<run>/forecasts.parquet`` (written by ``backtest.run``) and writes
 ``reports/<run>_evaluation.md``. The markdown holds aggregate scores only: no prices,
 quantiles or outcomes. The forecast figures it links (``reports/figures/<run>/``, see
-:func:`write_figures`) do show the target price and the forecasts as prices; skip them with
-``--no-figures``.
+:func:`write_figures`) show h-week log returns only. ``--price-figures`` also draws them as
+prices, into ``reports/figures/local/`` (git-ignored, never linked): the price data's terms
+of use are still open, so price-level figures stay out of the repo.
 
 What it reports, per series and horizon (and pooled over series, ``all``), every number
 with a 95% moving-block bootstrap confidence interval over origins (block 4, seed of the
@@ -394,14 +395,17 @@ def regime_table(
         "post Chronos-2 release": (CHRONOS2_RELEASE, pd.Timestamp("2100-01-01")),
         "post 2025-10-30 (alt. cutoff)": (CHRONOS2_RELEASE_ALT, pd.Timestamp("2100-01-01")),
     }
-    columns = ["series_id", "horizon", "model", "window", "n", "crps", "crps_lo", "crps_hi"]
+    columns = ["series_id", "horizon", "model", "window", "first", "last", "n"]
+    columns += ["crps", "crps_lo", "crps_hi"]
     rows = []
     for name, (start, end) in windows.items():
         part = kept[(kept["origin"] >= start) & (kept["origin"] <= end)]
         for (series_id, horizon, model), g in part.groupby(["series_id", "horizon", "model"]):
-            crps = g.sort_values("origin")["crps"].to_numpy()
+            g = g.sort_values("origin")
+            crps = g["crps"].to_numpy()
             mean, lo, hi = mean_ci(crps, block, n_boot, seed)
-            rows.append([series_id, horizon, model, name, len(crps), mean, lo, hi])
+            first, last = g["origin"].iloc[0].date(), g["origin"].iloc[-1].date()
+            rows.append([series_id, horizon, model, name, first, last, len(crps), mean, lo, hi])
     return pd.DataFrame(rows, columns=columns)
 
 
@@ -733,7 +737,8 @@ def build_report(
         title if period == "all" else f"{title} ({period_text(period)})",
         "",
         f"This report covers the {period_text(period)}. Every table, ranking, interval and "
-        "figure below uses these origins only."
+        "figure below uses these origins only. The split is by origin date, so at h = 8 and "
+        "13 the outcomes of the last 2020 origins are prices from early 2021."
         if period != "all"
         else "This report covers all origins after the warm-up.",
         "",
@@ -781,15 +786,15 @@ def build_report(
         lines += [
             "## Forecast figures",
             "",
-            "Top panel of each figure: the weekly target price, and at each scored origin t the "
-            "forecast for t + h converted to a price, P_t x exp(quantile), drawn at t + h with "
-            "the realised price as dots. The bands join forecasts made 4 weeks apart. Bottom "
-            "panel: the same forecasts as h-week log returns, by origin, with the realised "
-            "return.",
+            "Each figure shows forecasts of the h-week log return, log P(t+h) - log P(t), by "
+            "forecast origin t: the median line, the 80% and 90% bands, and the realised return "
+            "as dots. The bands join forecasts made 4 weeks apart. A return of 0.10 is about a "
+            "10% price change. The figures show returns only, not prices.",
             "",
         ]
         for caption, path in figures:
             lines += [f"![{caption}]({path})", ""]
+    n_compared = int(ranking["verdict"].isin(["better", "worse", "no detectable difference"]).sum())
     lines += [
         "## Model ranking",
         "",
@@ -798,7 +803,10 @@ def build_report(
             f"`CRPS gain vs {reference}` is the paired difference against {reference} on the "
             f"origins scored for both, ({reference} CRPS - model CRPS) / {reference} mean CRPS: "
             f"positive = lower CRPS than {reference}. `better` / `worse` mean the 95% CI "
-            "excludes 0; otherwise there is no detectable difference at this power."
+            "excludes 0; otherwise there is no detectable difference at this power. "
+            f"Each verdict is a separate comparison, not adjusted for the {n_compared} "
+            "comparisons in this table, so about 5% of them (about "
+            f"{round(0.05 * n_compared)}) may read better or worse by chance alone."
             if reference is not None
             else "No m1_ model in the run, so there is no paired column."
         ),
@@ -898,14 +906,26 @@ def build_report(
 
     regimes = regime_table(scored, n_boot=n_boot)
     regime_display = regimes[["series_id", "horizon", "model", "window", "n"]].copy()
+    regime_display.insert(
+        4,
+        "origins",
+        [f"{a} to {b}" for a, b in zip(regimes["first"], regimes["last"], strict=True)],
+    )
     regime_display["CRPS [95% CI]"] = _ci_column(regimes, "crps")
     lines += [
         "## By regime",
         "",
         "Mean CRPS by window, with origins assigned by their date (at long horizons an "
-        "origin near a boundary resolves in the next window). The post-release windows are "
-        "the only ones where Chronos-2's pretraining cannot have seen the outcomes; they are "
-        "small, so read them as a check, not a verdict.",
+        "origin near a boundary resolves in the next window). `origins` gives the first and "
+        "last origin each row covers"
+        + (
+            f"; windows are cut at the bounds of the {period} period, so a window's name can "
+            "span more years than its rows"
+            if period != "all"
+            else ""
+        )
+        + ". The post-release windows are the only ones where Chronos-2's pretraining cannot "
+        "have seen the outcomes; they are small, so read them as a check, not a verdict.",
         "",
         markdown_table(regime_display),
         "",
@@ -967,15 +987,23 @@ FIGURE_LEVELS = (0.05, 0.1, 0.5, 0.9, 0.95)
 
 
 def write_figures(
-    scored: pd.DataFrame, run_name: str, fig_dir: Path, link_dir: str
+    scored: pd.DataFrame,
+    run_name: str,
+    fig_dir: Path,
+    link_dir: str,
+    price_dir: Path | None = None,
 ) -> list[tuple[str, str]]:
     """Write the forecast figures of a run as PNG; return ``(caption, link)`` for the report.
 
     Per series: the M1 (Chronos-2 alone) forecasts at h = 1, 4 and 13 weeks (those in the
     run), and one figure at h = 4 overlaying the medians and 80% bands of M1, M2 and M4
-    (prefixes that match more than one model are left out). Prices come from the same
-    weekly tables the run used (``load_weekly``); a mismatch with the run's outcomes is
-    reported, since it means the data changed after the run.
+    (prefixes that match more than one model are left out). These show h-week log returns
+    and need only the forecast table.
+
+    With ``price_dir``, the same figures are also drawn with a price panel into
+    ``price_dir`` (not linked). Prices come from the same weekly tables the run used
+    (``load_weekly``); a mismatch with the run's outcomes is reported, since it means the
+    data changed after the run.
     """
     needed = quantile_columns(np.array(FIGURE_LEVELS))
     missing = [c for c in needed if c not in scored]
@@ -992,22 +1020,67 @@ def write_figures(
     if reference is None and len(compare) < 2:
         return []
 
-    from undercurrent.data.weekly import load_registry, load_weekly
-
-    registry = load_registry()
-    series = sorted(scored["series_id"].unique())
-    try:
-        prices = {sid: load_weekly(sid, registry)["value"] for sid in series}
-    except (FileNotFoundError, KeyError) as err:
-        print(f"No forecast figures: cannot load the target prices ({err}).")
-        return []
-
     import matplotlib
 
     matplotlib.use("Agg")
     from undercurrent.backtest import plots
 
     kept = scored[scored["scored"]]
+    series = sorted(kept["series_id"].unique())
+    horizons = set(kept["horizon"])
+    figures = []  # (file name, caption, fan model or None, comparison models or None, sid, h)
+    for sid in series:
+        label = plots.SERIES_LABELS.get(sid, sid)
+        if reference is not None:
+            for h in FAN_HORIZONS:
+                if h in horizons:
+                    caption = f"{plots.model_label(reference)}, {label}, {h}-week forecasts"
+                    figures.append(
+                        (f"{reference}_{sid}_h{h}.png", caption, reference, None, sid, h)
+                    )
+        if len(compare) >= 2 and COMPARE_HORIZON in horizons:
+            h = COMPARE_HORIZON
+            caption = f"{', '.join(compare)}, {label}, {h}-week forecasts"
+            figures.append((f"compare_{sid}_h{h}.png", caption, None, compare, sid, h))
+
+    def draw(model, models_, sid, h, prices=None, unit=None):
+        if model is not None:
+            return plots.forecast_fan(scored, sid, model, h, prices, unit)
+        return plots.forecast_compare(scored, sid, models_, h, prices, unit)
+
+    fig_dir.mkdir(parents=True, exist_ok=True)
+    links = []
+    for name, caption, model, models_, sid, h in figures:
+        fig = draw(model, models_, sid, h)
+        fig.savefig(fig_dir / name, dpi=150)
+        plots.pyplot().close(fig)
+        links.append((caption, f"{link_dir}/{name}"))
+    print(f"Wrote {len(links)} forecast figures (returns) to {fig_dir}")
+
+    if price_dir is not None:
+        prices, units = _load_prices(series, kept)
+        if prices:
+            price_dir.mkdir(parents=True, exist_ok=True)
+            for name, _, model, models_, sid, h in figures:
+                fig = draw(model, models_, sid, h, prices[sid], units.get(sid))
+                fig.savefig(price_dir / name, dpi=150)
+                plots.pyplot().close(fig)
+            print(f"Wrote {len(figures)} price-level figures to {price_dir} (not for git)")
+    return links
+
+
+def _load_prices(
+    series: list[str], kept: pd.DataFrame
+) -> tuple[dict[str, pd.Series], dict[str, str]]:
+    """Weekly target prices and units, checked against the run's outcomes ({} if missing)."""
+    from undercurrent.data.weekly import load_registry, load_weekly
+
+    registry = load_registry()
+    try:
+        prices = {sid: load_weekly(sid, registry)["value"] for sid in series}
+    except (FileNotFoundError, KeyError) as err:
+        print(f"No price-level figures: cannot load the target prices ({err}).")
+        return {}, {}
     for sid in series:
         rows = kept[kept["series_id"] == sid].drop_duplicates(["origin", "horizon"])
         later = pd.DatetimeIndex(rows["origin"]) + pd.to_timedelta(rows["horizon"] * 7, "D")
@@ -1021,31 +1094,8 @@ def write_figures(
                 f"Warning: {sid} prices in data/clean no longer match the run's outcomes "
                 f"(largest gap {gap:.2e} in log return); the figures use today's prices."
             )
-
-    fig_dir.mkdir(parents=True, exist_ok=True)
-    links = []
-
-    def save(fig, name: str, caption: str) -> None:
-        fig.savefig(fig_dir / name, dpi=150)
-        plots.pyplot().close(fig)
-        links.append((caption, f"{link_dir}/{name}"))
-
-    horizons = set(kept["horizon"])
-    for sid in series:
-        unit = registry.get(sid, {}).get("unit")
-        label = plots.SERIES_LABELS.get(sid, sid)
-        if reference is not None:
-            for h in FAN_HORIZONS:
-                if h in horizons:
-                    fig = plots.forecast_fan(scored, prices[sid], sid, reference, h, unit)
-                    caption = f"{plots.model_label(reference)}, {label}, {h}-week forecasts"
-                    save(fig, f"{reference}_{sid}_h{h}.png", caption)
-        if len(compare) >= 2 and COMPARE_HORIZON in horizons:
-            fig = plots.forecast_compare(scored, prices[sid], sid, compare, COMPARE_HORIZON, unit)
-            caption = f"{', '.join(compare)}, {label}, {COMPARE_HORIZON}-week forecasts"
-            save(fig, f"compare_{sid}_h{COMPARE_HORIZON}.png", caption)
-    print(f"Wrote {len(links)} forecast figures to {fig_dir}")
-    return links
+    units = {sid: registry.get(sid, {}).get("unit") for sid in series}
+    return prices, units
 
 
 def main(argv: Sequence[str] | None = None) -> Path:
@@ -1068,9 +1118,16 @@ def main(argv: Sequence[str] | None = None) -> Path:
     parser.add_argument(
         "--no-figures",
         action="store_true",
-        help="skip the forecast figures (they show prices; written next to the report)",
+        help="skip the forecast figures (written next to the report)",
+    )
+    parser.add_argument(
+        "--price-figures",
+        action="store_true",
+        help="also draw the forecast figures as prices, into reports/figures/local/ (git-ignored)",
     )
     args = parser.parse_args(argv)
+    if args.readme and args.period != "all":
+        parser.error("--readme takes the headline over all origins; drop --period")
 
     scored = restrict_period(
         pd.read_parquet(RESULTS_DIR / args.run / "forecasts.parquet"), args.period
@@ -1081,7 +1138,10 @@ def main(argv: Sequence[str] | None = None) -> Path:
     figures = []
     if not args.no_figures:
         link_dir = f"figures/{args.run}{suffix}"
-        figures = write_figures(scored, args.run, out.parent / link_dir, link_dir)
+        price_dir = (
+            out.parent / "figures" / "local" / f"{args.run}{suffix}" if args.price_figures else None
+        )
+        figures = write_figures(scored, args.run, out.parent / link_dir, link_dir, price_dir)
     report = build_report(scored, args.run, args.pair, args.n_boot, figures, args.period)
     out.write_text(report + "\n", encoding="utf-8")
     print(f"Wrote {out}")

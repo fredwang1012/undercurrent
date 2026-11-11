@@ -348,10 +348,11 @@ def test_cli_writes_forecast_figures_and_links_them(tmp_path, monkeypatch):
     scored.to_parquet(run_dir / "forecasts.parquet")
     monkeypatch.setattr(evaluate, "RESULTS_DIR", tmp_path / "results")
     monkeypatch.setattr(weekly, "load_registry", lambda: {s: {"unit": "USD"} for s in prices})
-    monkeypatch.setattr(
-        weekly, "load_weekly", lambda sid, reg: pd.DataFrame({"value": prices[sid]})
-    )
 
+    def no_prices(sid, reg):
+        raise AssertionError("the default figures must not read prices")
+
+    monkeypatch.setattr(weekly, "load_weekly", no_prices)
     out = evaluate.main(["--run", "demo", "--n-boot", "100", "--out", str(tmp_path / "r.md")])
     fig_dir = tmp_path / "figures" / "demo"
     names = sorted(p.name for p in fig_dir.glob("*.png"))
@@ -364,6 +365,18 @@ def test_cli_writes_forecast_figures_and_links_them(tmp_path, monkeypatch):
     assert "## Forecast figures" in text
     assert "(figures/demo/m1_chronos2_palm_oil_usd_h4.png)" in text
     assert "(figures/demo/compare_soybean_oil_h4.png)" in text
+    assert not (tmp_path / "figures" / "local").exists()
+
+    # --price-figures: the same figures with prices, in figures/local/, never linked
+    monkeypatch.setattr(
+        weekly, "load_weekly", lambda sid, reg: pd.DataFrame({"value": prices[sid]})
+    )
+    priced = evaluate.main(
+        ["--run", "demo", "--n-boot", "100", "--out", str(tmp_path / "p.md"), "--price-figures"]
+    )
+    local = sorted(p.name for p in (tmp_path / "figures" / "local" / "demo").glob("*.png"))
+    assert local == names
+    assert "local" not in priced.read_text(encoding="utf-8")
 
     skipped = evaluate.main(
         ["--run", "demo", "--n-boot", "100", "--out", str(tmp_path / "s.md"), "--no-figures"]
@@ -372,6 +385,24 @@ def test_cli_writes_forecast_figures_and_links_them(tmp_path, monkeypatch):
 
 
 # --------------------------------------------------------------------------- periods
+
+
+def test_readme_refuses_a_period(tmp_path, monkeypatch, capsys):
+    run_dir = tmp_path / "results" / "demo"
+    run_dir.mkdir(parents=True)
+    _scored().to_parquet(run_dir / "forecasts.parquet")
+    monkeypatch.setattr(evaluate, "RESULTS_DIR", tmp_path / "results")
+    with pytest.raises(SystemExit):
+        evaluate.main(["--run", "demo", "--period", "test", "--readme", str(tmp_path / "R.md")])
+    assert "--readme" in capsys.readouterr().err
+
+
+def test_ranking_states_the_number_of_unadjusted_comparisons():
+    text = evaluate.build_report(_ranked(), "demo", n_boot=100)
+    ranking = text.split("## Model ranking")[1].split("## Scores")[0]
+    # 4 models against m1 x (2 series + all) x 2 horizons
+    assert "not adjusted for the 24 comparisons" in ranking
+    assert "about 1) may read better or worse by chance" in ranking
 
 
 def test_period_filter_changes_n_and_the_bootstrap_sample():
@@ -407,6 +438,9 @@ def test_validation_report_has_no_origin_after_2020(tmp_path, monkeypatch):
     for window in ["recent 2023-", "post Chronos-2 release", "volatile 2020-22"]:
         rows = [line for line in text.splitlines() if f"| {window} |" in line]
         assert window == "volatile 2020-22" or not rows  # nothing after 2020
+    volatile = [line for line in text.splitlines() if "| volatile 2020-22 |" in line]
+    assert volatile and all("2020-01-24 to 2020-12-25" in line for line in volatile)
+    assert "windows are cut at the bounds of the validation period" in text
     test_text = evaluate.build_report(scored, "demo", n_boot=100, period="test")
     assert "test period: origins from 2021-01-01" in test_text
     assert "| calm 2018-19 |" not in test_text

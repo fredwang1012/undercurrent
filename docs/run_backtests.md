@@ -16,7 +16,9 @@ The Chronos-2 wrapper sets torch's threads to `OMP_NUM_THREADS`, so torch stays 
 
 **If it stops** (crash, power cut, Ctrl-C), run the same command again. Each (model, horizon) table is saved to `results/<run>/partial/<model>_h<h>.parquet` as soon as it finishes. On a re-run, saved tables are loaded and only the missing ones are computed. A model whose horizons are all saved is not even loaded.
 
-The checkpoints are tied to the config and the git commit (`results/<run>/partial/meta.json`). If either has changed since they were written, the run stops with a message rather than mixing old and new forecasts. Do not commit between a crash and the resume. To discard the checkpoints and start again, add `--fresh`.
+The checkpoints are tied to the conditions they were made under (`results/<run>/partial/meta.json`): the config, the git commit (uncommitted changes to tracked files count, untracked files do not), the origin grid and the SHA-256 of every `data/clean` file the run reads. If any of these has changed, the run stops with a message rather than mixing old and new forecasts. So do not commit, edit code or refresh data between a crash and the resume. To discard the checkpoints and start again, add `--fresh`. A saved table that cannot be read, or whose model, horizon or origins do not match, is recomputed with a warning.
+
+**Start and finish a run on the same machine.** Chronos-2 gives slightly different numbers on a CPU and a GPU (and across torch versions), and the checkpoints do not record the device, so a run started on one machine and resumed on another would mix the two.
 
 **Time at 4 threads** (measured on this laptop, Chronos-2 on the CPU; one origin = both oils, one horizon):
 
@@ -85,13 +87,15 @@ pip freeze > results/shortlist_bps/pip_freeze.txt
 cp results/shortlist_bps/pip_freeze.txt results/shortlist_chronos_each/
 ```
 
-On Colab, a disconnected session can be resumed the same way as in section A, as long as `results/` is on persistent storage (e.g. a mounted Drive folder).
+On Colab, a disconnected session can be resumed the same way as in section A, as long as `results/` is on persistent storage (e.g. a mounted Drive folder). Resume on a GPU too: do not finish on the laptop CPU a run started on the GPU, or the reverse.
 
 Copy `results/shortlist_bps/` and `results/shortlist_chronos_each/` (git-ignored) back into `results/` of the main checkout.
 
 ## C. Build the reports: all, validation and test periods
 
 Driver pruning reads the validation period only (origins up to 2020-12-31). The final driver set is reported on the test period only (origins from 2021-01-01). Each period's report is a separate file, and every number and figure in it uses that period's origins alone. Per oil, the validation period has 40 scored origins at every horizon; the test period has 75 at h = 1, 2 and 4, 74 at h = 8 and 72 at h = 13.
+
+The split is by origin date, not by outcome date. At h = 8 and 13 the last validation origins (late 2020) are scored on prices from early 2021, so the two periods share a few weeks of outcome data: up to 13 weeks after 2020-12-31.
 
 ```bash
 for run in shortlist_bps shortlist_chronos_each; do
@@ -101,4 +105,8 @@ for run in shortlist_bps shortlist_chronos_each; do
 done
 ```
 
-Figures go to `reports/figures/<run>/`, `reports/figures/<run>_validation/` and `reports/figures/<run>_test/`. They draw the target price, so they need the same `data/clean/` files as the run. If the data changed after the run, the command prints a warning. The figures show prices; the markdown reports hold aggregate scores only.
+Figures go to `reports/figures/<run>/`, `reports/figures/<run>_validation/` and `reports/figures/<run>_test/`. They show h-week log returns only, read from `forecasts.parquet`, so they need no data files; they can be committed. Whether price-level figures may be shared is still open with H3L, so they stay local: add `--price-figures` to also draw each figure with a price panel into `reports/figures/local/<run>[_<period>]/`, which git ignores and the report does not link. Those need the same `data/clean/` files as the run, and the command warns if the data changed after the run. The markdown reports hold aggregate scores only.
+
+```bash
+python -m undercurrent.backtest.evaluate --run shortlist_bps --price-figures   # local price copies
+```
