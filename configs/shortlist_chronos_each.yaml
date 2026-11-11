@@ -1,0 +1,67 @@
+# Each shortlist driver checked inside Chronos-2 on its own: the drivers were chosen from the
+# data (reports/driver_study.md), and this run asks whether any one of them, alone as a past-only
+# covariate, changes Chronos-2's forecasts. Compare each m2_<driver> with m1 (no drivers).
+# Same protocol as configs/shortlist_bps.yaml (targets, origins, warm-up, quantiles, horizons).
+#
+# Drivers: the `decision: keep` entries of configs/driver_shortlist.yaml. tests/test_shortlist_configs.py
+# checks that there is one model per driver and that each transform matches series.yaml.
+#
+# Caution: palm_oil_usd is the ringgit price divided by the same-day USD/MYR rate (usdmyr_bnm),
+# so its USD returns contain that rate mechanically. A palm gain from m2_usdmyr_bnm is partly
+# this link, not evidence of an economic effect. Soybean oil has no such link.
+#
+# Run (CPU: cap the threads at 4 first; a stopped run resumes when re-run; docs/run_backtests.md):
+#   python -m undercurrent.backtest.run --config configs/shortlist_chronos_each.yaml
+#   python -m undercurrent.backtest.evaluate --run shortlist_chronos_each --period validation --fans-from shortlist_bps  # pruning
+#   python -m undercurrent.backtest.evaluate --run shortlist_chronos_each --period test --fans-from shortlist_bps        # final report
+# (--fans-from links shortlist_bps's identical M1 figures; evaluate shortlist_bps first.)
+
+run_name: shortlist_chronos_each
+
+targets: [soybean_oil, palm_oil_usd]
+drivers: [brent, usdmyr_bnm, inr_usd, usd_index, nino34, corn, soybeans]
+
+horizon: [4, 1, 2, 8, 13]     # weeks; 4 = primary
+
+origins:
+  start: 2016-01-01
+  end: null
+  step_weeks: 4
+
+warmup_origins: 26
+
+quantile_levels: {start: 0.01, stop: 0.99, step: 0.01}
+
+# Shared Chronos-2 settings, merged into each one-driver model below. Prices, exchange rates
+# and the dollar index as log levels; the Nino 3.4 anomaly (can be zero or negative) as it is.
+chronos2: &chronos2
+  type: chronos2
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda              # falls back to the CPU when there is no GPU
+  batch_size: 64
+  use_covariates: true
+  covariate_transform:
+    brent: log
+    usdmyr_bnm: log
+    inr_usd: log
+    usd_index: log
+    nino34: none
+    corn: log
+    soybeans: log
+
+models:
+  - type: random_walk
+    name: m0_random_walk
+
+  - {type: chronos2, name: m1_chronos2, model_id: amazon/chronos-2,
+     revision: 29ec3766d36d6f73f0696f85560a422f50e8498c, device: cuda, batch_size: 64,
+     drivers: []}
+
+  - {<<: *chronos2, name: m2_brent, drivers: [brent]}
+  - {<<: *chronos2, name: m2_usdmyr_bnm, drivers: [usdmyr_bnm]}
+  - {<<: *chronos2, name: m2_inr_usd, drivers: [inr_usd]}
+  - {<<: *chronos2, name: m2_usd_index, drivers: [usd_index]}
+  - {<<: *chronos2, name: m2_nino34, drivers: [nino34]}
+  - {<<: *chronos2, name: m2_corn, drivers: [corn]}
+  - {<<: *chronos2, name: m2_soybeans, drivers: [soybeans]}

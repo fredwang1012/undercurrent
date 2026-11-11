@@ -10,7 +10,7 @@ drivers:
   - id: brent
     family: energy
     decision: keep
-    reason: "Energy member. Free daily source from 1987 (rule step 1; release dates come from ALFRED where its archive covers the series, otherwise from the fallback: observation date + 90th-percentile measured lag), and the clearest story: crude drives biodiesel blending demand for both oils. Selection-window evidence is null: h=4 beta palm +0.03 [-0.14, +0.26], soybean +0.08 [-0.07, +0.23]; Granger Holm p 1.000 for both. Kept as the energy member to carry into Task 2, not because it helps."
+    reason: "Energy member. Free daily source from 1987 (rule step 1; release dates come from ALFRED where its archive covers the series, otherwise from the fallback: observation date + 90th-percentile measured lag), and the clearest story: crude drives biodiesel blending demand for both oils. h=4 beta palm +0.03 [-0.14, +0.26], soybean +0.08 [-0.07, +0.23]; Granger Holm p 1.000 for both. 2 of its 26 lag correlations exclude zero, both with soybean oil (lag 11, -0.111 [-0.218, -0.003]; lag 13, +0.09 [+0.01, +0.18]), of opposite signs and about what chance alone gives (1.3 per card). Kept as the energy member to carry into Task 2, not because it helps."
   - id: ulsd_nyh_fred
     family: energy
     decision: drop
@@ -18,11 +18,11 @@ drivers:
   - id: diesel_gulf
     family: energy
     decision: drop
-    reason: "Near-duplicate of Brent (+0.83 [+0.79, +0.87]) and of NY Harbor diesel (+0.93 [+0.90, +0.96]). h=4 beta palm +0.00 [-0.16, +0.22], soybean +0.05 [-0.10, +0.20]. One lag-7 correlation with soybean oil excludes zero (+0.12 [+0.03, +0.20]), among 16 lag correlations on this card, so it is not read as a signal."
+    reason: "Near-duplicate of Brent (+0.83 [+0.79, +0.87]) and of NY Harbor diesel (+0.93 [+0.90, +0.96]). h=4 beta palm +0.00 [-0.16, +0.22], soybean +0.05 [-0.10, +0.20]. One lag-7 correlation with soybean oil excludes zero (+0.12 [+0.03, +0.20]), among 26 lag correlations on this card, so it is not read as a signal."
   - id: natural_gas
     family: energy
     decision: drop
-    reason: "Second energy member and not a near-duplicate (+0.19 [+0.11, +0.28] with Brent), so it is dropped on the one-per-family step: Brent has the clearer story for both oils. Its story is fertilizer cost, and no free weekly fertilizer series exists (see fertilizers). h=4 beta palm +0.04 [-0.07, +0.13], soybean +0.06 [-0.02, +0.15]; no lag correlation excludes zero."
+    reason: "Second energy member and not a near-duplicate (+0.19 [+0.11, +0.28] with Brent), so it is dropped on the one-per-family step: Brent has the clearer story for both oils. Its story is fertilizer cost, and no free weekly fertilizer series exists (see fertilizers). h=4 beta palm +0.04 [-0.07, +0.13], soybean +0.06 [-0.02, +0.15]. One of its 26 lag correlations excludes zero (soybean oil lag 13, -0.089 [-0.175, -0.002]), about what chance alone gives (1.3 per card)."
   - id: usdmyr_bnm
     family: producer FX
     decision: keep
@@ -30,7 +30,7 @@ drivers:
   - id: brl_usd
     family: producer FX
     decision: drop
-    reason: "Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (question for Nov 6). 5 of its 16 lag correlations are starred (chance alone gives about 0.8 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.520); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000)."
+    reason: "Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (open question for H3L). 5 of its 26 lag correlations are starred (chance alone gives about 1.3 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.520); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000)."
   - id: cad_usd
     family: producer FX
     decision: drop
@@ -50,41 +50,41 @@ drivers:
   - id: nino34
     family: weather
     decision: keep
-    reason: "Weather member. Free weekly NOAA series from 1981 (no vintages, conservative 7-day release lag). One official index, and the only weather member whose story covers both oils: palm yields (El Nino dries South-East Asia) and soybean yields (persistent La Nina cuts US and southeast South American soybean yields; Hamed et al. 2023, Earth System Dynamics 14:255-272, doi:10.5194/esd-14-255-2023). rain_palm is five hand-picked points and its story covers palm only (rule step 2). h=4 beta palm -0.02 [-0.05, +0.01], soybean -0.01 [-0.03, +0.01] (h=4 Holm p 1.000 for both). One lag-2 correlation with soybean oil excludes zero (+0.10 [+0.01, +0.18]), among 16 lag correlations, so it is not read as a signal. At 13 weeks it is the one result in the study that survives adjustment for both oils (slope palm -0.12 [-0.19, -0.06], R² 19.8%; soybean -0.10 [-0.15, -0.05], R² 18.9%; Holm p below 0.024 even across all 4 horizons) and holds in both halves of the window and without 2008-09: a move toward La Nina goes with higher prices over the next quarter. The window holds only a few ENSO episodes, so this is a hypothesis for Task 2, not a finding."
+    reason: "Weather member. Free weekly NOAA series from 1981 (no vintages, conservative 7-day release lag). One official index, and the only weather member whose story covers both oils: palm yields (El Nino dries South-East Asia) and soybean yields (persistent La Nina cuts US and southeast South American soybean yields; Hamed et al. 2023, Earth System Dynamics 14:255-272, doi:10.5194/esd-14-255-2023). rain_palm is five hand-picked points and its story covers palm only (rule step 2). h=4 beta palm -0.02 [-0.05, +0.01], soybean -0.01 [-0.03, +0.01] (h=4 Holm p 1.000 for both). 3 of its 26 lag correlations exclude zero: soybean oil lag 2 (+0.10 [+0.01, +0.18]) and lag 13 for both oils (palm -0.11 [-0.17, -0.02], soybean -0.10 [-0.19, -0.02]), the sign of its 13-week slope. At 13 weeks it is the one result in the study that survives adjustment for both oils (slope palm -0.12 [-0.19, -0.06], R² 19.8%; soybean -0.10 [-0.15, -0.05], R² 18.9%; Holm p below 0.03 even across all 5 horizons, 75 tests per oil) and holds in both halves of the window and without 2008-09: a move toward La Nina goes with higher prices over the next quarter. Its R² at 13 weeks is above its R² at 8 weeks by +16.4 [+6.6, +31.5] points (palm) and +15.7 [+6.1, +26.9] (soybean; paired bootstrap, same Fridays). The window holds only a few ENSO episodes, so this is a hypothesis for Task 2, not a finding."
   - id: rain_palm
     family: weather
     decision: drop
-    reason: "Second weather member, dropped on the one-per-family step and not on its statistics. Its story covers palm only, so rule step 2 favours nino34. Neither driver's selection-window statistics separate them: nino34 has no palm lag correlation excluding zero and a palm h=4 beta of -0.02 [-0.05, +0.01]; rain_palm has one, at lag 2 (-0.14 [-0.23, -0.04]), among 16 lag correlations, so it is not read as a signal. Palm Granger p 0.902 (Granger Holm p 1.000). At 13 weeks its palm slope survives adjustment within that horizon (+0.006 [+0.002, +0.009]) and has the same sign as nino34's (wetter goes with higher prices), but not across all horizons (Holm p 0.116) and not from 2012 on. Reopen if H3L supplies a weather dataset."
+    reason: "Second weather member, dropped on the one-per-family step and not on its statistics. Its story covers palm only, so rule step 2 favours nino34. Neither driver's selection-window statistics separate them: nino34 has one palm lag correlation excluding zero, at lag 13 (-0.11 [-0.17, -0.02]), and a palm h=4 beta of -0.02 [-0.05, +0.01]; rain_palm has one, at lag 2 (-0.14 [-0.23, -0.04]), among 26 lag correlations, so it is not read as a signal. Palm Granger p 0.902 (Granger Holm p 1.000). At 13 weeks its palm slope survives adjustment within that horizon (+0.006 [+0.002, +0.009]) and has the same sign as nino34's (wetter goes with higher prices), but not across all 5 horizons (Holm p 0.146) and not from 2012 on. Reopen if H3L supplies a weather dataset."
   - id: corn
     family: grains
     decision: keep
-    reason: "Grains member, kept over wheat at rule step 2: corn competes with soybeans for US acres and is tied to biofuel policy through ethanol, the same channel as vegetable oil demand for biodiesel, while wheat's story (grain sentiment, Black Sea shocks) is mainly a shock signal. Free daily Iowa corn price from 2007-01-05 in CARD's ethanol operating margins sheet, the site the soybean oil target comes from (rule step 1). CARD does not name the price's source and keeps no vintages, so values are released by a conservative rule, observation date + 7 days, as for nino34; its download terms are the same open question as the target's (question 5). A cash price, so there are no futures rolls. Not a near-duplicate of any kept driver (strongest: soybeans, +0.54 [+0.44, +0.63]; the dollar index -0.35 [-0.47, -0.23]). Selection-window evidence is null: h=4 beta palm +0.01 [-0.17, +0.16]; soybean +0.109 [-0.005, +0.215], positive as the story expects but the interval includes zero (h=4 p 0.057, h=4 Holm p 0.744); Granger Holm p 1.000 for both; no lag correlation excludes zero. Kept as the grains member to carry into Task 2, not because it helps."
+    reason: "Grains member, kept over wheat at rule step 2 and again by the grains rule of 2026-11-10 (docs/decisions.md): corn competes with soybeans for US acres and is tied to biofuel policy through ethanol, the same channel as vegetable oil demand for biodiesel, while wheat's story (grain sentiment, Black Sea shocks) is mainly a shock signal. Free daily Iowa corn price from 2007-01-05 in CARD's ethanol operating margins sheet, the site the soybean oil target comes from (rule step 1). CARD does not name the price's source and keeps no vintages, so values are released by a conservative rule, observation date + 7 days, as for nino34; its download terms are the same open question as the target's (question 5). A cash price, so there are no futures rolls. Not a near-duplicate of any kept driver (strongest: soybeans, +0.54 [+0.44, +0.63]; the dollar index -0.35 [-0.47, -0.23]). Selection-window evidence is null: h=4 beta palm +0.01 [-0.17, +0.16]; soybean +0.109 [-0.005, +0.215], positive as the story expects but the interval includes zero (h=4 p 0.057, h=4 Holm p 0.744); Granger Holm p 1.000 for both. One of its 26 lag correlations excludes zero (soybean oil lag 10, +0.10 [+0.01, +0.19]), about what chance alone gives (1.3 per card). Multivariate Granger (set a: the six kept drivers outside grains plus corn and wheat): corn Holm p 1.000 for both oils, wheat 0.244 (palm) and 1.000 (soybean). Neither is below 0.05 on either oil, so the rule keeps corn. Kept as the grains member to carry into Task 2, not because it helps."
   - id: soybeans
     family: oilseed/crush
     decision: keep
-    reason: "Oilseed/crush member, the only one with a usable source (meal and rapeseed have none before 2018). Free weekly Iowa soybean cash price from 2004-02-06 in USDA's Grain Transportation Report, Table 2 (rule step 1); released observation date + 7 days (the report comes out the next Thursday; no vintages), and one week (2008-06-06) is dropped as a one-week basis spike against Chicago futures. A cash price, so there are no futures rolls. Story: soybean oil comes from crushing beans, so beans set the cost of oil supply; for palm, beans are the main competing oilseed. H3L's list warns that beans and soybean oil move together in the same week: with the 7-day release lag no same-week bean price reaches a forecast, and even at lag 0 (last week's beans) the correlation with soybean oil is only +0.13 [+0.01, +0.24]. Not a near-duplicate of any kept driver (strongest: corn, +0.54 [+0.44, +0.63]; Brent +0.43 [+0.31, +0.53]). Selection-window evidence is null: h=4 beta palm -0.01 [-0.23, +0.20], soybean -0.00 [-0.17, +0.16] (h=4 Holm p 1.000 for both); Granger Holm p 1.000 for both. One lag-1 correlation with palm excludes zero (+0.14 [+0.01, +0.27]), among 16 lag correlations, so it is not read as a signal. Kept as the oilseed member to carry into Task 2, not because it helps."
+    reason: "Oilseed/crush member, the only one with a usable source (meal and rapeseed have none before 2018). Free weekly Iowa soybean cash price from 2004-02-06 in USDA's Grain Transportation Report, Table 2 (rule step 1); released observation date + 7 days (the report comes out the next Thursday; no vintages), and one week (2008-06-06) is dropped as a one-week basis spike against Chicago futures. A cash price, so there are no futures rolls. Story: soybean oil comes from crushing beans, so beans set the cost of oil supply; for palm, beans are the main competing oilseed. H3L's list warns that beans and soybean oil move together in the same week: with the 7-day release lag no same-week bean price reaches a forecast, and even at lag 0 (last week's beans) the correlation with soybean oil is only +0.13 [+0.01, +0.24]. Not a near-duplicate of any kept driver (strongest: corn, +0.54 [+0.44, +0.63]; Brent +0.43 [+0.31, +0.53]). Selection-window evidence is null: h=4 beta palm -0.01 [-0.23, +0.20], soybean -0.00 [-0.17, +0.16] (h=4 Holm p 1.000 for both); Granger Holm p 1.000 for both. 3 of its 26 lag correlations exclude zero: palm lag 1 (+0.14 [+0.01, +0.27]) and soybean oil lags 10 (+0.17 [+0.06, +0.28]) and 11 (-0.15 [-0.25, -0.04]), of opposite signs, so they are not read as a signal. Kept as the oilseed member to carry into Task 2, not because it helps."
   - id: wheat
     family: grains
     decision: drop
-    reason: "Second grains member, dropped on the one-per-family step at rule step 2, not on its statistics: corn has the clearer story for the two oils (acreage and biofuel), while H3L's list calls wheat mostly a shock signal (grain sentiment, Black Sea shocks that also hit sunflower oil). Free weekly Kansas hard red winter wheat cash price from 2004-02-06 in USDA's Grain Transportation Report, Table 2; released observation date + 7 days, and three weeks (2009-06-19, 2013-09-20, 2022-03-04) are dropped as one-week basis spikes against Kansas City futures. Not a near-duplicate (strongest: soybeans, +0.51 [+0.41, +0.60]; corn +0.50 [+0.39, +0.61]). Its statistics are the most suggestive of the 15 drivers: the lag-1 correlation excludes zero for both oils (palm +0.19 [+0.08, +0.29], soybean +0.11 [+0.01, +0.21]) and Granger p is 0.026 (palm) and 0.034 (soybean), but Granger Holm p 0.388 and 0.472, and h=4 beta palm +0.05 [-0.12, +0.21], soybean +0.07 [-0.05, +0.19] (h=4 Holm p 1.000 for both). At 1 week, wheat on palm survives adjustment even across all 4 horizons (slope +0.15 [+0.06, +0.23], R² 3.7%, Holm p 0.024) and holds without 2008-09, but is weaker from 2012 on (p 0.073). Rule step 3 is reached only when steps 1 and 2 tie, so this does not change the decision; it could replace corn if H3L prefers (question for Nov 6)."
+    reason: "Second grains member, dropped on the one-per-family step at rule step 2, not on its statistics, and kept out by the grains rule of 2026-11-10 (docs/decisions.md): corn has the clearer story for the two oils (acreage and biofuel), while H3L's list calls wheat mostly a shock signal (grain sentiment, Black Sea shocks that also hit sunflower oil). Free weekly Kansas hard red winter wheat cash price from 2004-02-06 in USDA's Grain Transportation Report, Table 2; released observation date + 7 days, and three weeks (2009-06-19, 2013-09-20, 2022-03-04) are dropped as one-week basis spikes against Kansas City futures. Not a near-duplicate (strongest: soybeans, +0.51 [+0.41, +0.60]; corn +0.50 [+0.39, +0.61]). Its statistics are the most suggestive of the 15 drivers: the lag-1 correlation excludes zero for both oils (palm +0.19 [+0.08, +0.29], soybean +0.11 [+0.01, +0.21]) and Granger p is 0.026 (palm) and 0.034 (soybean), but Granger Holm p 0.388 and 0.472, and h=4 beta palm +0.05 [-0.12, +0.21], soybean +0.07 [-0.05, +0.19] (h=4 Holm p 1.000 for both). At 1 week, wheat on palm survives adjustment even across all 5 horizons (slope +0.15 [+0.06, +0.23], R² 3.7%, Holm p 0.006 within the horizon, 0.030 across all 75 tests per oil) and holds without 2008-09, but is weaker from 2012 on (p 0.073). Given the other drivers' past (multivariate Granger, set a: the six kept drivers outside grains plus corn and wheat), its Holm p is 0.244 (palm) and 1.000 (soybean), and corn's is 1.000 for both. Under the rule set before these results (keep wheat only if it alone of the two is below 0.05 on at least one oil), corn stays and wheat is dropped."
 
   # ---- Candidates from H3L's list with no data in the study ----
   - id: soybean_meal_crush_margin
     family: oilseed/crush
-    decision: pending
-    reason: "Soybeans now have a weekly series (USDA Grain Transportation Report, from 2004), but a crush margin also needs soybean meal, and no free daily or weekly meal series reaches back to 2008: USDA's Iowa Soybean Processor Report is archived only from 2018-11-27 (ESMIS) and the MARS feedstuff report (AMS_3511) from 2022-02-07 (both verified 2026-11-05); EU weekly from 2021-01-04; monthly otherwise. Pending H3L's futures source (question 1)."
+    decision: drop
+    reason: "By Nov 6 no free public weekly series before 2018 had been found, and H3L confirmed on Nov 6 that the project uses public data only (H3L has no data licences). Soybeans have a weekly series (USDA Grain Transportation Report, from 2004), but a crush margin also needs soybean meal, and no free daily or weekly meal series reaches back to 2008: USDA's Iowa Soybean Processor Report is archived only from 2018-11-27 (ESMIS) and the MARS feedstuff report (AMS_3511) from 2022-02-07 (both verified 2026-11-05); EU weekly from 2021-01-04; monthly otherwise. Candidates found since (daily, terms open): docs/decisions.md, 2026-11-11."
   - id: rapeseed_canola
     family: oilseed/crush
-    decision: pending
-    reason: "The EU agri-food API has weekly rapeseed and crude rape oil, but only from 2021-01-04 (earlier years return no results), too short for the selection window (which ends 2015-12-31). ICE canola and Euronext rapeseed futures are licensed. USDA's daily canola report (MARS AMS_2887) starts 2020-02-26 (verified 2026-11-05). Pending H3L's futures source (question 1). The EU series is usable as a Task 2 target from 2021."
+    decision: drop
+    reason: "By Nov 6 no free public weekly series before 2018 had been found, and H3L confirmed on Nov 6 that the project uses public data only (H3L has no data licences). The EU agri-food API has weekly rapeseed and crude rape oil, but only from 2021-01-04 (earlier years return no results), too short for the selection window (which ends 2015-12-31). ICE canola and Euronext rapeseed futures are licensed. USDA's daily canola report (MARS AMS_2887) starts 2020-02-26 (verified 2026-11-05). The EU series is usable as a Task 2 target from 2021. Candidates found since (daily, terms open): docs/decisions.md, 2026-11-11."
   - id: coconut_oil
     family: oilseed/crush
     decision: drop
     reason: "Monthly only (World Bank Pink Sheet), and the rule drops monthly series."
   - id: sugar
     family: grains
-    decision: pending
-    reason: "Only monthly World Bank data is free (ICE #11 is licensed), and the rule drops monthly series. Pending H3L's futures source (question 1)."
+    decision: drop
+    reason: "By Nov 6 no free public weekly series before 2018 had been found: only monthly World Bank data (ICE #11 is licensed), and the rule drops monthly series. H3L confirmed on Nov 6 that the project uses public data only (H3L has no data licences). Candidates found since (daily, terms open): docs/decisions.md, 2026-11-11."
   - id: fertilizers
     family: grains
     decision: drop
@@ -99,8 +99,8 @@ drivers:
     reason: "Bank Indonesia's JISDOR starts 2013-05-20, after the selection window begins, and no free bulk download was found; FRED has no daily IDR series. CAD and INR were added as further FX candidates; neither replaces a palm producer currency (decisions.md, 2026-11-03)."
   - id: freight_bdi
     family: freight
-    decision: pending
-    reason: "The Baltic Dry Index is licensed, and free sites show only the latest value. Pending whether H3L has a licence (question 3); otherwise freight is reported as a limitation. Whether the USDA AMS ocean-rate file reaches back to 2008 is not verified."
+    decision: drop
+    reason: "H3L has no Baltic Dry Index or other data licence (Nov 6 meeting). The Baltic Dry Index is licensed, and free sites show only the latest value, so freight is reported as a limitation. Whether the USDA AMS ocean-rate file reaches back to 2008 is not verified."
   - id: commodity_indices
     family: commodity indices
     decision: drop
@@ -199,21 +199,21 @@ sources:
     history_start: "EU 2021-01-04 (verified); FRED PSMEAUSDM exists (series code seen in search, start unverified)"
     release_delay: "monthly, about the first business days of next month"
     terms: "IMF re-use terms https://www.imf.org/external/terms.htm: download/publish/redistribute allowed with credit 'Source: International Monetary Fund' (read from a 2015 quote; current wording not verified). FRED notes mark IMF series as copyrighted, reprinted with permission."
-    verdict: "Monthly only for 2008-2015, which fails the rule; pending a daily or weekly source (futures, question 1). Decision: pending."
+    verdict: "Monthly only for 2008-2015, which fails the rule; daily or weekly meal prices are licensed futures, and H3L uses public data only (Nov 6). Decision: drop."
   - candidate: soybean crush margin (oil + meal - beans)
     source: "Derived. No free published margin series found. Daily would need CBOT ZL, ZM, ZS (no free source, see Yahoo). Monthly proxy from Pink Sheet soybean oil, meal, beans."
     frequency: monthly proxy only
     history_start: "Pink Sheet 1960 (unverified)"
     release_delay: "monthly"
     terms: "inherits the components (World Bank CC BY 4.0)"
-    verdict: "Only a monthly proxy is free, which fails the rule; pending daily or weekly sources for beans and meal (futures, question 1). Decision: pending."
+    verdict: "Only a monthly proxy is free, which fails the rule; daily or weekly meal prices are licensed futures, and H3L uses public data only (Nov 6). Decision: drop."
   - candidate: rapeseed / canola
     source: "EU Agri-food Data Portal, API https://api.tech.ec.europa.eu/agrifood/api/oilseeds/prices (portal page https://agridata.ec.europa.eu/extensions/DataPortal/oilseeds-protein-crops.html)"
     frequency: weekly
     history_start: "2021-01-04 (verified via API); earlier years returned 'No results found' for 2008, 2010, 2012, 2014, 2016, 2018, 2019, 2020"
     release_delay: "weekly; week of 2026-10-19..25 was available on 2026-11-03 (about 1 week lag)"
     terms: "https://agriculture.ec.europa.eu/ and the portal legal notice: EU content under CC BY 4.0 (read via a secondary quote; the legal notice https://agridata.ec.europa.eu/extensions/DataPortal/legal_notice.html not verified). Academic use and publishing allowed with attribution."
-    verdict: "use for Task 2 target (2021+). Not usable for 2008-2015 selection; ICE canola/Euronext rapeseed futures are licensed. Decision: pending."
+    verdict: "use for Task 2 target (2021+). Not usable for 2008-2015 selection; ICE canola/Euronext rapeseed futures are licensed, and H3L uses public data only (Nov 6). Decision: drop."
   - candidate: coconut oil
     source: "World Bank Pink Sheet https://www.worldbank.org/en/research/commodity-markets (monthly xlsx)"
     frequency: monthly
@@ -243,7 +243,7 @@ sources:
     history_start: "1960 (unverified)"
     release_delay: "monthly"
     terms: "CC BY 4.0: allowed"
-    verdict: "Monthly only (ICE #11 is licensed), which fails the rule; pending a daily or weekly source (futures, question 1). Decision: pending."
+    verdict: "Monthly only (ICE #11 is licensed), which fails the rule, and H3L uses public data only (Nov 6). Decision: drop."
   - candidate: fertilizers (urea, DAP, potash)
     source: "USDA AMS Illinois Production Cost Report (report 3195) https://mymarketnews.ams.usda.gov/viewReport/3195, bi-weekly, urea 46%, DAP, white potash. Fallback: World Bank Pink Sheet (monthly)."
     frequency: bi-weekly (AMS) / monthly (WB)
@@ -295,7 +295,7 @@ sources:
     history_start: "1985"
     release_delay: "each London business day"
     terms: "licensed/paid; free sites (Trading Economics, OilPriceAPI) are commercial, latest values only on free tiers"
-    verdict: "Licensed, no free source. Decision: pending."
+    verdict: "Licensed, no free source, and H3L has no licence (Nov 6). Decision: drop."
   - candidate: freight alternative (USDA AMS Grain Transportation Report)
     source: "https://www.ams.usda.gov/services/transportation-analysis/gtr-datasets (weekly xlsx, Gulf/PNW to Japan ocean rate; rates sourced from O'Neil Commodity Consulting)"
     frequency: weekly (ocean rate); some tables monthly

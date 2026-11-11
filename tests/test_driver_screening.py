@@ -1,15 +1,23 @@
 import numpy as np
 import pandas as pd
 import pytest
+from statsmodels.stats.multitest import multipletests
 
 from undercurrent.analysis import driver_screening
 from undercurrent.analysis.driver_screening import (
     HORIZON,
+    JOINT,
+    MV_MAX_LAG,
+    TOO_MANY,
+    TOO_SHORT,
     ccf_table,
     driver_corr_table,
+    driver_granger_table,
     granger_table,
     lagged_corr_table,
+    multivariate_granger_table,
     predictive_h4_table,
+    r2_difference,
 )
 from undercurrent.backtest.evaluate import block_bootstrap_ci, block_indices
 from undercurrent.data.weekly import to_weekly_asof
@@ -301,3 +309,142 @@ def test_names_limit_the_windows_computed():
     assert set(granger_table(returns, "target", SPLIT, names=("selection",))["window"]) == {
         "selection"
     }
+
+
+WEEKS = pd.date_range("2008-01-04", "2019-12-27", freq="W-FRI")
+
+
+def correlated_returns(seed: int = 2) -> pd.DataFrame:
+    """``a`` moves the target one week later; ``b`` moves with ``a`` but has no effect."""
+    rng = np.random.default_rng(seed)
+    a = rng.normal(0, 0.02, len(WEEKS))
+    b = a + rng.normal(0, 0.01, len(WEEKS))
+    target = 0.5 * np.roll(a, 1) + rng.normal(0, 0.01, len(WEEKS))
+    return pd.DataFrame({"target": target, "a": a, "b": b}, index=WEEKS).iloc[1:]
+
+
+def test_multivariate_granger_flags_the_cause_and_not_its_correlated_neighbour():
+    returns = correlated_returns()
+    assert returns["a"].corr(returns["b"]) > 0.8
+    uni = granger_table(returns, "target", SPLIT, names=("selection",))
+    uni = uni[uni["lag_rule"] == "bic"].set_index("driver")
+    assert uni.loc["a", "p_holm"] < 0.05 and uni.loc["b", "p_holm"] < 0.05  # alone, both
+    multi = multivariate_granger_table(returns, "target", ["a", "b"], SPLIT).set_index("driver")
+    assert multi.loc["a", "p_holm"] < 1e-6
+    assert multi.loc["b", "p_holm"] > 0.05  # given a's past, b adds nothing
+    assert multi.loc[JOINT, "p_value"] < 1e-6
+
+
+def test_multivariate_granger_uses_selection_rows_and_holm_across_its_drivers():
+    returns = correlated_returns()
+    returns["noise"] = np.random.default_rng(3).normal(0, 0.02, len(returns))
+    table = multivariate_granger_table(returns, "target", ["a", "b", "noise"], SPLIT)
+    drivers = table[table["driver"] != JOINT]
+    expected = multipletests(drivers["p_value"], method="holm")[1]
+    np.testing.assert_allclose(drivers["p_holm"], expected)
+    assert (drivers["holm_tests"] == 3).all()
+    joint = table[table["driver"] == JOINT].iloc[0]
+    assert np.isnan(joint["p_holm"]) and joint["holm_tests"] == 1
+    # rows before the split with 4 weeks of lags, the same rows for every lag order
+    before = (returns.index < SPLIT).sum()
+    assert (table["n"] == before - MV_MAX_LAG).all()
+
+
+def test_multivariate_granger_picks_the_lag_order_by_bic():
+    rng = np.random.default_rng(4)
+    a = rng.normal(0, 0.02, len(WEEKS))
+    target = 0.6 * np.roll(a, 2) + rng.normal(0, 0.01, len(WEEKS))
+    returns = pd.DataFrame({"target": target, "a": a}, index=WEEKS).iloc[2:]
+    table = multivariate_granger_table(returns, "target", ["a"], SPLIT)
+    assert (table["lags"] == 2).all()  # the effect is at lag 2, so BIC needs p = 2
+    one = multivariate_granger_table(returns, "target", ["a"], SPLIT, max_lag=1)
+    assert one.iloc[0]["p_value"] > table.iloc[0]["p_value"]
+
+
+def test_multivariate_granger_too_short_and_too_many_parameters():
+    returns = correlated_returns()
+    short = multivariate_granger_table(returns.iloc[-250:], "target", ["a", "b"], SPLIT)
+    assert (short["note"] == TOO_SHORT).all() and short["p_value"].isna().all()
+    rng = np.random.default_rng(5)
+    weeks = pd.date_range("2013-06-07", "2015-12-25", freq="W-FRI")  # 134 weeks
+    wide = pd.DataFrame(rng.normal(0, 0.02, (len(weeks), 7)), index=weeks)
+    wide.columns = ["target", *(f"d{i}" for i in range(6))]
+    drivers = [f"d{i}" for i in range(6)]
+    # 1 + 4 x 7 = 29 parameters, so at least 145 rows are needed; 130 are available
+    table = multivariate_granger_table(wide, "target", drivers, SPLIT)
+    assert (table["note"] == TOO_MANY).all() and table["p_value"].isna().all()
+    assert table["params"].iloc[0] == 29
+    assert table["note"].iloc[0] == "too many parameters"
+    fits = multivariate_granger_table(wide, "target", drivers[:3], SPLIT)
+    assert (fits["note"] == "").all()  # 17 parameters, 85 rows needed
+
+
+def test_driver_granger_flags_the_leading_driver_only_and_holm_covers_every_pair():
+    rng = np.random.default_rng(6)
+    a = rng.normal(0, 0.02, len(WEEKS))
+    b = 0.5 * np.roll(a, 1) + rng.normal(0, 0.01, len(WEEKS))
+    c = rng.normal(0, 0.02, len(WEEKS))
+    changes = pd.DataFrame({"a": a, "b": b, "c": c}, index=WEEKS).iloc[1:]
+    start = pd.Timestamp("2009-01-02")
+    table = driver_granger_table(changes, ["a", "b", "c"], start, SPLIT)
+    assert len(table) == 6 and (table["holm_tests"] == 6).all()
+    cell = table.set_index(["cause", "effect"])
+    assert cell.loc[("a", "b"), "p_holm"] < 1e-6
+    assert cell.loc[("b", "a"), "p_holm"] > 0.05
+    assert cell.loc[("c", "b"), "p_holm"] > 0.05
+    window = changes.index[(changes.index >= start) & (changes.index < SPLIT)]
+    assert (table["n"] == len(window)).all()
+    np.testing.assert_allclose(table["p_holm"], multipletests(table["p_value"], method="holm")[1])
+
+
+def test_r2_difference_is_paired_on_the_same_fridays():
+    returns = synthetic_returns()
+    same = r2_difference(returns, "target", "lead", SPLIT, short=8, long=8, n_boot=200)
+    # the same horizon twice: every resample gives the same R², so the difference is 0
+    assert same["diff"] == 0 and same["diff_low"] == 0 and same["diff_high"] == 0
+    d = r2_difference(returns, "target", "lead", SPLIT, n_boot=200)
+    assert d["block"] == 26 and (d["short"], d["long"]) == (8, 13)
+    assert d["diff"] == pytest.approx(d["r2_long"] - d["r2_short"])
+    assert d["diff_low"] <= d["diff"] <= d["diff_high"]
+    rows = {h: driver_screening.regression_rows(returns, "target", "lead", h) for h in (8, 13)}
+    common = rows[8].index.intersection(rows[13].index)
+    common = common[common + pd.Timedelta(weeks=13) < SPLIT]
+    assert d["n"] == len(common)
+    y, x = rows[13].loc[common, "y"], rows[13].loc[common, "x"]
+    assert d["r2_long"] == pytest.approx(y.corr(x) ** 2)
+
+
+def test_driver_granger_lags_skip_a_gap_instead_of_closing_it():
+    rng = np.random.default_rng(7)
+    a = rng.normal(0, 0.02, len(WEEKS))
+    b = 0.5 * np.roll(a, 1) + rng.normal(0, 0.01, len(WEEKS))
+    changes = pd.DataFrame({"a": a, "b": b}, index=WEEKS).iloc[1:]
+    gap = changes.index[(changes.index >= "2012-03-02")][:10]
+    changes.loc[gap, "a"] = np.nan
+    start = pd.Timestamp("2009-01-02")
+    table = driver_granger_table(changes, ["a", "b"], start, SPLIT)
+    cell = table.set_index(["cause", "effect"])
+    window = changes.index[(changes.index >= start) & (changes.index < SPLIT)]
+    # a -> b needs b at t and a at t-1..t-4: the 10 gap weeks knock out t = gap + 1..4 weeks
+    assert cell.loc[("a", "b"), "n"] == len(window) - (len(gap) + 3)
+    # b -> a needs a at t and at t-1..t-4: the gap knocks out t = gap .. gap + 4 weeks
+    assert cell.loc[("b", "a"), "n"] == len(window) - (len(gap) + 4)
+    assert cell.loc[("a", "b"), "p_holm"] < 1e-6
+
+
+def test_granger_lags_skip_a_gap_in_the_driver_instead_of_closing_it():
+    returns = synthetic_returns()
+    full = granger_table(returns, "target", SPLIT, names=("selection",))
+    gap = returns.index[returns.index >= "2012-03-02"][:5]
+    returns.loc[gap, "lead"] = np.nan
+    table = granger_table(returns, "target", SPLIT, names=("selection",))
+
+    def n(t, driver):
+        return t[(t["driver"] == driver) & (t["lag_rule"] == "bic")]["n"].iloc[0]
+
+    # lags 1..13 of lead must all be present: the 5 gap weeks knock out the 5 + 12 weeks
+    # after the gap starts; dropping the gap and then shifting would lose only 5
+    assert n(table, "lead") == n(full, "lead") - (len(gap) + 12)
+    assert n(table, "noise") == n(full, "noise")
+    lead = table[(table["driver"] == "lead") & (table["lag_rule"] == "fixed")]
+    assert lead.loc[lead["lags"] == 1, "p_holm"].iloc[0] < 1e-6

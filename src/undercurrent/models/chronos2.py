@@ -17,11 +17,25 @@ a model name alone can silently point to updated weights.
 
 from __future__ import annotations
 
+import os
 from typing import Any, Literal
 
 import numpy as np
 
 from undercurrent.models.base import Forecaster, ForecastInput
+
+
+def cap_torch_threads(torch: Any) -> int | None:
+    """Set torch's intra-op threads to ``OMP_NUM_THREADS`` when it is set; return the cap.
+
+    torch may start more threads than ``OMP_NUM_THREADS`` asks for, so the cap is applied
+    explicitly (heavy CPU runs must stay at the cap).
+    """
+    value = os.environ.get("OMP_NUM_THREADS", "").strip()
+    if not value.isdigit() or int(value) < 1:
+        return None
+    torch.set_num_threads(int(value))
+    return int(value)
 
 
 class Chronos2(Forecaster):
@@ -64,6 +78,7 @@ class Chronos2(Forecaster):
         import torch
         from chronos import Chronos2Pipeline
 
+        cap_torch_threads(torch)
         if seed is not None:
             torch.manual_seed(seed)
         if deterministic:

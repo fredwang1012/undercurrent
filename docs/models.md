@@ -20,9 +20,20 @@ python -m undercurrent.backtest.run --config configs/poc_bps_palm.yaml  # palm, 
 python -m undercurrent.backtest.evaluate --run poc_bps                  # reports/poc_bps_evaluation.md
 ```
 
+The driver shortlist (`decision: keep` in `configs/driver_shortlist.yaml`) has two configs: `shortlist_bps.yaml` (M0-M5 with every shortlist driver, horizons 1, 2, 4, 8 and 13 weeks) and `shortlist_chronos_each.yaml` (M0, M1 and Chronos-2 with each driver alone). Driver pruning reads origins up to 2020-12-31 only (`--period validation`); the final driver set is reported on origins from 2021-01-01 only (`--period test`). The period is applied before every table, bootstrap and figure, and is added to the file names. Run notes (thread cap, resuming a stopped run from its checkpoints, timings, running on a GPU machine): [`docs/run_backtests.md`](run_backtests.md).
+
+```bash
+export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4   # CPU: cap the threads
+python -m undercurrent.backtest.run --config configs/shortlist_bps.yaml
+python -m undercurrent.backtest.run --config configs/shortlist_chronos_each.yaml
+python -m undercurrent.backtest.evaluate --run shortlist_bps --period validation
+python -m undercurrent.backtest.evaluate --run shortlist_chronos_each --period validation --fans-from shortlist_bps   # pruning
+python -m undercurrent.backtest.evaluate --run shortlist_bps --period test   # reports/shortlist_bps_evaluation_test.md
+```
+
 `poc_bps.yaml` uses `palm_oil_usd` (build it first: `python -m undercurrent.data.palm_oil_usd.prepare_palm_oil_usd`, after `palm_oil` and `usdmyr_bnm`).
 
-The evaluation report gives every number with a 95% confidence interval (moving-block bootstrap over origins, block 4, seed 20261016 as in the frozen design; `all` rows average the two oils at each origin and resample them together). It lists: a headline table at h = 4 (CRPS and 90% coverage per model, ready for the README); per series and horizon, CRPS, 80/90% coverage and PIT tail shares; the primary verdict (M4 vs M2 at h = 4) in its own table; paired CRPS differences, absolute and relative, for M4 vs M2 at every horizon, M4 vs M1, M4 vs M5, M2 vs M1, M1 vs M0 and M3 vs M0, with AR(1) effective sample sizes; paired coverage differences for the same pairs (does one model's interval hold the outcome more often, on the same origins); and CRPS by regime (calm 2018–19, volatile 2020–22, recent 2023–; origins assigned by date) and after the Chronos-2 release (2025-10-20, and 2025-10-30 as an alternative cutoff). Fewer than 8 origins give no interval and no verdict. It holds aggregate scores only, never prices, so it can be committed.
+The evaluation report gives every number with a 95% confidence interval (moving-block bootstrap over origins, block 4, seed 20261016 as in the frozen design; `all` rows average the two oils at each origin and resample them together). It lists: a headline table at h = 4 (CRPS and 90% coverage per model, ready for the README); per series and horizon, CRPS, 80/90% coverage and PIT tail shares; the primary verdict (M4 vs M2 at h = 4) in its own table; paired CRPS differences, absolute and relative, for M4 vs M2 at every horizon, M4 vs M1, M4 vs M5, M2 vs M1, M1 vs M0 and M3 vs M0, with AR(1) effective sample sizes; paired coverage differences for the same pairs (does one model's interval hold the outcome more often, on the same origins); and CRPS by regime (calm 2018–19, volatile 2020–22, recent 2023–; origins assigned by date) and after the Chronos-2 release (2025-10-20, and 2025-10-30 as an alternative cutoff). Fewer than 8 origins give no interval and no verdict. It also ranks the models by mean CRPS per series and horizon, with each model's paired CRPS difference against M1 (Chronos-2 alone) and a verdict, summarizes M1's rank, and gives the mean width of the 80% and 90% intervals by horizon. The markdown holds aggregate scores only, never prices. The forecast figures it writes to `reports/figures/<run>/` (M1 at h = 1, 4 and 13 per series, and M1, M2 and M4 overlaid at h = 4) show h-week log returns only; `--price-figures` also draws price-level copies into the git-ignored `reports/figures/local/`, and `--no-figures` skips them.
 
 Combinations are listed after their agents in `models:` and name them with `agents:`. The runner runs the ordinary models first, then each combination on their forecast table (`run_combination` in `backtest/runner.py`). Rough CPU cost beyond Chronos-2: M3 about 10 s per target, M4 about 50 s per target, M5 a few seconds.
 
@@ -83,5 +94,5 @@ Quantile forecasts are treated as distributions with a quantile function linear 
 
 - **Real-data results.** The first scored run of `poc_bps.yaml` (2026-10-28) is in `reports/poc_bps_evaluation.md`; `poc_bps_palm.yaml` has not been run yet.
 - **Two evaluation implementations.** `backtest/evaluate.py` here and `backtest/comparison.py` on the `yifei` branch share the bootstrap interface (`block_bootstrap_ci`); merge them into one when both reach main.
-- **Horizons 1, 8 and 13 weeks** in `poc_bps.yaml` are a proposal; Task 1 asks for 4 horizons but the design document fixes which. Confirm before any scored run.
+- **Horizons: decided.** H3L asked on Nov 6 for 1, 2, 4, 8 and 13 weeks, and the shortlist configs run all five; 4 weeks stays the primary horizon (the 2026-10-28 Task 1 settings in `docs/decisions.md`). `poc_bps.yaml` (Task 1, 2026-10-28) ran 1, 4, 8 and 13 and is kept as it was run.
 - **Design-doc check.** The priors and sampler settings above are defaults, not values taken from the partner's design document (Sections 3–4). Check them against it, and change them only before scored results are inspected.

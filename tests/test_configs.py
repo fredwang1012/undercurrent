@@ -23,6 +23,7 @@ def stub_chronos(monkeypatch):
     """Fake torch and chronos modules so building a Chronos2 model loads no weights."""
     torch = types.SimpleNamespace(
         manual_seed=lambda seed: None,
+        set_num_threads=lambda n: None,
         use_deterministic_algorithms=lambda flag: None,
         cuda=types.SimpleNamespace(is_available=lambda: False),
     )
