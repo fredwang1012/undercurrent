@@ -231,28 +231,37 @@ def granger_test(y: pd.Series, x: pd.Series, p: int, rows: pd.DatetimeIndex) -> 
     return {"stat": stat, "p_value": p_value, "n": int(fit.nobs), "bic": float(fit.bic)}
 
 
+def _complete_rows(y: pd.Series, x: pd.Series, max_lag: int) -> pd.DatetimeIndex:
+    """Weeks where ``y`` and lags 1..``max_lag`` of ``y`` and ``x`` are all present.
+
+    The lags are taken on the full weekly index before any row is dropped, so a missing week
+    stays a gap: a lag-k value is always the change k weeks earlier, never an older one.
+    """
+    design = pd.concat([y, _lags(y, max_lag, "y"), _lags(x, max_lag, "x")], axis=1)
+    return design.dropna().index
+
+
 def granger_table(
     changes: pd.DataFrame, target: str, split: pd.Timestamp, names: tuple[str, ...] = WINDOWS
 ) -> pd.DataFrame:
     """Granger tests for every driver, window and lag order (fixed and BIC-chosen).
 
-    Each driver is tested on its own pair rows. Within a pair all lag orders use the
-    same rows (those with ``MAX_LAG`` weeks of history), so their BICs are comparable.
-    ``names`` limits the windows computed.
+    Each driver is tested on its own rows: the weeks where the target change and lags
+    1..``MAX_LAG`` of both series are present (:func:`_complete_rows`, lags taken on the full
+    weekly index, so a missing week stays a gap). Within a pair all lag orders use these
+    rows, so their BICs are comparable. ``names`` limits the windows computed.
     """
     rows = []
     for driver in changes.columns.drop(target):
-        pair = _pair(changes, target, driver)
-        for window, index in windows(pair.index[MAX_LAG:], split, names).items():
+        y, x = changes[target], changes[driver]
+        for window, index in windows(_complete_rows(y, x, MAX_LAG), split, names).items():
             base = {"window": window, "driver": driver}
             if len(index) < MIN_WEEKS:
                 nan = {"stat": np.nan, "p_value": np.nan, "n": len(index), "note": TOO_SHORT}
                 rows += [base | {"lag_rule": "fixed", "lags": p} | nan for p in FIXED_LAGS]
                 rows.append(base | {"lag_rule": "bic", "lags": np.nan} | nan)
                 continue
-            by_lag = {
-                p: granger_test(pair[target], pair[driver], p, index) for p in range(1, MAX_LAG + 1)
-            }
+            by_lag = {p: granger_test(y, x, p, index) for p in range(1, MAX_LAG + 1)}
             bic_lag = min(by_lag, key=lambda p: by_lag[p]["bic"])
             chosen = [("fixed", p) for p in FIXED_LAGS] + [("bic", bic_lag)]
             for rule, p in chosen:
@@ -352,8 +361,8 @@ def driver_granger_table(
     rows = []
     for cause, effect in itertools.permutations(drivers, 2):
         y, x = changes[effect], changes[cause]
-        design = pd.concat([y, _lags(y, max_lag, "y"), _lags(x, max_lag, "x")], axis=1).dropna()
-        index = design.index[(design.index >= start) & (design.index < split)]
+        index = _complete_rows(y, x, max_lag)
+        index = index[(index >= start) & (index < split)]
         base = {"cause": cause, "effect": effect, "n": len(index)}
         if len(index) < MIN_WEEKS:
             nan = dict.fromkeys(("lags", "stat", "p_value"), np.nan)

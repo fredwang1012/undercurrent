@@ -430,3 +430,21 @@ def test_driver_granger_lags_skip_a_gap_instead_of_closing_it():
     # b -> a needs a at t and at t-1..t-4: the gap knocks out t = gap .. gap + 4 weeks
     assert cell.loc[("b", "a"), "n"] == len(window) - (len(gap) + 4)
     assert cell.loc[("a", "b"), "p_holm"] < 1e-6
+
+
+def test_granger_lags_skip_a_gap_in_the_driver_instead_of_closing_it():
+    returns = synthetic_returns()
+    full = granger_table(returns, "target", SPLIT, names=("selection",))
+    gap = returns.index[returns.index >= "2012-03-02"][:5]
+    returns.loc[gap, "lead"] = np.nan
+    table = granger_table(returns, "target", SPLIT, names=("selection",))
+
+    def n(t, driver):
+        return t[(t["driver"] == driver) & (t["lag_rule"] == "bic")]["n"].iloc[0]
+
+    # lags 1..13 of lead must all be present: the 5 gap weeks knock out the 5 + 12 weeks
+    # after the gap starts; dropping the gap and then shifting would lose only 5
+    assert n(table, "lead") == n(full, "lead") - (len(gap) + 12)
+    assert n(table, "noise") == n(full, "noise")
+    lead = table[(table["driver"] == "lead") & (table["lag_rule"] == "fixed")]
+    assert lead.loc[lead["lags"] == 1, "p_holm"].iloc[0] < 1e-6
