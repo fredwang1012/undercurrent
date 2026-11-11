@@ -645,7 +645,8 @@ def _final_section(
         else f"The shortlist keeps {', '.join(kept) or 'no grains driver'}, which does not match."
     )
     lines += [
-        "**Rule (set on 2026-11-10, before these results existed; see "
+        "**Rule (set on 2026-11-10 in our notes, before these results existed, and committed "
+        "together with them; not blind to the univariate results above; see "
         "[`docs/decisions.md`](../docs/decisions.md)):** the 2026-11-03 shortlist rule "
         "stands, and the only open choice is the grains member. Using set (a), if exactly "
         f"one of {names} has a multivariate Granger Holm p below {ALPHA} on at least one "
@@ -1087,8 +1088,9 @@ def _horizon_pair_section(
     lines = [
         f"### {R2_LONG} weeks vs {R2_SHORT} weeks",
         "",
-        f"At the Nov 6 meeting H3L said {R2_LONG} weeks is long but worth keeping, that longer "
-        f"horizons have wider intervals, and asked how much better {R2_LONG} weeks is than "
+        f"At the Nov 6 meeting H3L said that {R2_LONG} weeks is on the long side but should "
+        "still be kept, that a longer horizon means more uncertainty and wider intervals, and "
+        f"asked how much better {R2_LONG} weeks is than "
         f"{R2_SHORT}: a small gain might not hold on another sample. For every regression above "
         f"with a Holm p below 0.05 at any horizon: R² at "
         f"{R2_SHORT} and at {R2_LONG} weeks on the same Fridays (those with rows at both "
@@ -1108,9 +1110,10 @@ def _horizon_pair_section(
         "",
         f"In {starred} of {len(rows)} rows the interval of the difference excludes zero. "
         f"Our reading: where the interval includes zero, this window does not show {R2_LONG} "
-        f"weeks to be better than {R2_SHORT}; where it excludes zero, the gain is measured on "
-        "one window only (the selection window), and the Task 2 backtest is the other sample "
-        "on which it has to hold.",
+        f"weeks to be better than {R2_SHORT}; where it excludes zero, the regression is in "
+        "this table because its fit stood out at some horizon, and the horizons other than 4 weeks "
+        "were added after the 4-week results were known, so the difference is not an "
+        "independent test. The Task 2 backtest is that test.",
     ]
     return "\n".join(lines)
 

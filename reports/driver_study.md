@@ -150,7 +150,7 @@ Per kept driver and the other grains candidate, on the selection window: the uni
 | wheat | drop | palm_oil_usd | 0.388 | 0.244 | lag 1: +0.19 [+0.08, +0.29]* | h=1: +0.15 [+0.06, +0.23]*, R² 3.7% [0.7%, 8.3%], Holm p 0.006 |
 | wheat | drop | soybean_oil | 0.472 | 1.000 | lag 1: +0.11 [+0.01, +0.21]* | none |
 
-**Rule (set on 2026-11-10, before these results existed; see [`docs/decisions.md`](../docs/decisions.md)):** the 2026-11-03 shortlist rule stands, and the only open choice is the grains member. Using set (a), if exactly one of corn and wheat has a multivariate Granger Holm p below 0.05 on at least one target, keep that one; otherwise keep corn (rule step 2, the decision of 2026-11-05). No other decision depends on these tests.
+**Rule (set on 2026-11-10 in our notes, before these results existed, and committed together with them; not blind to the univariate results above; see [`docs/decisions.md`](../docs/decisions.md)):** the 2026-11-03 shortlist rule stands, and the only open choice is the grains member. Using set (a), if exactly one of corn and wheat has a multivariate Granger Holm p below 0.05 on at least one target, keep that one; otherwise keep corn (rule step 2, the decision of 2026-11-05). No other decision depends on these tests.
 
 **Selection:** none of corn and wheat has a multivariate Holm p below 0.05 on either target, so the grains member is **corn**. The shortlist decision matches. Kept: brent, usdmyr_bnm, inr_usd, usd_index, nino34, corn, soybeans.
 
@@ -241,7 +241,7 @@ Every regression above with a Holm p below 0.05, refitted on parts of the select
 
 ### 13 weeks vs 8 weeks
 
-At the Nov 6 meeting H3L said 13 weeks is long but worth keeping, that longer horizons have wider intervals, and asked how much better 13 weeks is than 8: a small gain might not hold on another sample. For every regression above with a Holm p below 0.05 at any horizon: R² at 8 and at 13 weeks on the same Fridays (those with rows at both horizons whose 13 forward weeks end inside the selection window, so the values can differ a little from the cards), and the difference in percentage points. Each resample draws one set of moving-block indices and applies it to both horizons (paired; block 26, twice the longer horizon; 5000 resamples, seed 20261016). `*` marks a difference whose interval excludes zero.
+At the Nov 6 meeting H3L said that 13 weeks is on the long side but should still be kept, that a longer horizon means more uncertainty and wider intervals, and asked how much better 13 weeks is than 8: a small gain might not hold on another sample. For every regression above with a Holm p below 0.05 at any horizon: R² at 8 and at 13 weeks on the same Fridays (those with rows at both horizons whose 13 forward weeks end inside the selection window, so the values can differ a little from the cards), and the difference in percentage points. Each resample draws one set of moving-block indices and applies it to both horizons (paired; block 26, twice the longer horizon; 5000 resamples, seed 20261016). `*` marks a difference whose interval excludes zero.
 
 | target | driver | Holm p < 0.05 at h | R² h=8 [95% CI] | R² h=13 [95% CI] | R²(13) − R²(8) [95% CI] | n (weeks) |
 |---|---|---|---|---|---|---|
@@ -250,7 +250,7 @@ At the Nov 6 meeting H3L said 13 weeks is long but worth keeping, that longer ho
 | palm_oil_usd | rain_palm | 13 | 0.3% [0.0%, 2.3%] | 3.3% [0.5%, 9.3%] | +3.0 [-0.3, +8.7] points | 391 |
 | soybean_oil | nino34 | 13 | 3.2% [0.0%, 8.8%] | 18.9% [6.7%, 32.6%] | +15.7 [+6.1, +26.9] points* | 429 |
 
-In 2 of 4 rows the interval of the difference excludes zero. Our reading: where the interval includes zero, this window does not show 13 weeks to be better than 8; where it excludes zero, the gain is measured on one window only (the selection window), and the Task 2 backtest is the other sample on which it has to hold.
+In 2 of 4 rows the interval of the difference excludes zero. Our reading: where the interval includes zero, this window does not show 13 weeks to be better than 8; where it excludes zero, the regression is in this table because its fit stood out at some horizon, and the horizons other than 4 weeks were added after the 4-week results were known, so the difference is not an independent test. The Task 2 backtest is that test.
 
 ## Coverage
 

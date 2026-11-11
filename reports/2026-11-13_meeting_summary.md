@@ -1,6 +1,6 @@
 # Driver selection and shortlist backtest: summary for the Nov 13 meeting
 
-**Bottom line.** On the test period (forecasts made from 2021 to 2026), Chronos-2 zero-shot is not detectably better or worse than the random walk at any horizon from 1 to 13 weeks, on either oil, and its rank among the six models ranges from 1st to 5th. Adding the seven shortlisted drivers does not lower Chronos-2's error at any horizon, whether they go into Chronos-2 directly (M2) or through BPS (M4); the one detectable difference is that BPS is worse than Chronos-2 alone on palm oil at 2 weeks (4.7% higher CRPS [0.1%, 9.2%]). What BPS changes is the intervals: Chronos-2's 90% intervals hold only 79% [69%, 88%] of soybean oil outcomes at 4 weeks, and BPS raises this to 85% [76%, 93%], but on palm oil its 4-week intervals are too wide (97% [93%, 100%]). No driver passes the Granger tests once we correct for testing many drivers, alone or given the other drivers; Niño 3.4 at 13 weeks is still the one strong link in the 2007–2015 data (R² about 19%), but it does not appear as a forecast gain in the backtest. The pruning rule, fixed before any per-driver result, drops corn and leaves a 6-driver "golden set" candidate, which we have not yet run as a set; **we need H3L's answer on 7 questions** (last section).
+**Bottom line.** On the test period (forecasts made from 2021 to 2026), Chronos-2 zero-shot is not detectably better or worse than the random walk at any horizon from 1 to 13 weeks, on either oil, and its rank among the six models ranges from 1st to 5th. Adding the seven shortlisted drivers does not detectably lower Chronos-2's error at any horizon, whether they go into Chronos-2 directly (M2) or through BPS (M4); the point estimates go both ways (BPS is the best model on soybean oil at 1 week, +1.8% [−3.7%, +7.7%] against Chronos-2 alone), and the one detectable difference is that BPS is worse than Chronos-2 alone on palm oil at 2 weeks (4.7% higher CRPS [0.1%, 9.2%]). What BPS changes is the intervals: Chronos-2's 90% intervals hold only 79% [69%, 88%] of soybean oil outcomes at 4 weeks, and BPS raises this to 85% [76%, 93%], but on palm oil its 4-week intervals are too wide (97% [93%, 100%]). No driver passes the Granger tests once we correct for testing many drivers, alone or given the other drivers; Niño 3.4 at 13 weeks is still the stronger of the two links in the 2007–2015 data that survive the strictest adjustment, across all horizons (R² about 19%; the other is wheat on palm at 1 week, R² 3.7%), but it does not appear as a forecast gain in the backtest. The pruning rule, set before the full per-driver run, drops corn and leaves a 6-driver "golden set" candidate, which we have not yet run as a set; **we need H3L's answer on 7 questions** (last section).
 
 Full reports: driver study [`driver_study.md`](driver_study.md); backtest, test period [`shortlist_bps_evaluation_test.md`](shortlist_bps_evaluation_test.md) and [`shortlist_chronos_each_evaluation_test.md`](shortlist_chronos_each_evaluation_test.md); pruning, validation period [`shortlist_chronos_each_evaluation_validation.md`](shortlist_chronos_each_evaluation_validation.md); dated decisions [`docs/decisions.md`](../docs/decisions.md).
 
@@ -11,14 +11,14 @@ Full reports: driver study [`driver_study.md`](driver_study.md); backtest, test 
 | 1 | Select the drivers with the cross-correlation diagram and Granger tests, univariate and multivariate | No driver passes either Granger test after correction; corn stays over wheat by the rule; the Chronos-2 check drops corn, leaving 6 drivers. | [Driver selection](#driver-selection); [`driver_study.md`](driver_study.md#cross-correlation-and-granger-at-a-glance) |
 | 2 | A plot of the Chronos-2 zero-shot forecasts | Fan charts at 1, 4 and 13 weeks for each oil, in returns; the 4-week ones are below. | [Chronos-2 and the other models](#chronos-2-and-the-other-models) |
 | 3 | Run all the other models; where does Chronos-2 rank? | 1st to 5th of 6, depending on oil and horizon; never detectably different from the random walk on the test period. | [Chronos-2 and the other models](#chronos-2-and-the-other-models) |
-| 4 | BPS: do the drivers improve Chronos-2 through Bayesian synthesis? | Not in accuracy at any horizon. BPS fixes Chronos-2's too-narrow soybean oil intervals, but makes palm oil intervals too wide. | [BPS with the drivers](#bps-with-the-drivers) |
-| 5 | Every horizon with a CI; interval width; is 13 weeks better than 8? | All five horizons are reported with CIs. 13 beats 8 for Niño 3.4 in the driver regression, but not in the backtest. | [Horizons and interval width](#horizons-and-interval-width) |
+| 4 | BPS: do the drivers improve Chronos-2 through Bayesian synthesis? | Not detectably in accuracy at any horizon; the point estimates go both ways. BPS widens Chronos-2's too-narrow soybean oil intervals toward 90%, but makes palm oil intervals too wide. | [BPS with the drivers](#bps-with-the-drivers) |
+| 5 | Every horizon with a CI; interval width; is 13 weeks better than 8? | All five horizons are reported with CIs. Niño 3.4 fits better at 13 weeks than at 8 in the driver regression, but that is not an independent test; in the backtest no gain appears at 13 weeks. | [Horizons and interval width](#horizons-and-interval-width) |
 
 ## What we did
 
 - **Drivers:** the 7-driver shortlist from the driver study (Brent, USD/MYR, INR, the dollar index, Niño 3.4, corn, soybeans), chosen on the 2007–2015 selection window only.
-- **Backtest:** forecasts every 4 weeks from 2016, at 1, 2, 4, 8 and 13 weeks. Models: M0 random walk; M1 Chronos-2 alone; M2 Chronos-2 with all 7 drivers; M3 a driver model with all 7; M4 BPS of M1 and M3; M5 a linear pool of M1 and M3. A second run gives Chronos-2 each driver alone.
-- **Two periods, fixed before the runs:** validation, origins up to 2020-12-31 (40 origins), used only to prune drivers; test, origins from 2021-01-01 (72 to 75 origins, by horizon), used for every result below.
+- **Backtest:** forecasts every 4 weeks from 2016, at 1, 2, 4, 8 and 13 weeks. Scoring starts on 2017-12-29, after 26 warm-up origins that M4 and M5 learn from. Models: M0 random walk; M1 Chronos-2 alone; M2 Chronos-2 with all 7 drivers; M3 a driver model with all 7; M4 BPS of M1 and M3; M5 a linear pool of M1 and M3. A second run gives Chronos-2 each driver alone.
+- **Two periods, fixed before the runs:** validation, origins up to 2020-12-31 (40 scored origins, 2017-12-29 to 2020-12-25), used only to prune drivers; test, origins from 2021-01-01 (72 to 75 origins, by horizon), used for every result below.
 - **Scores:** CRPS (lower is better) and coverage of the 90% interval. Each number comes with a 95% CI from a moving-block bootstrap over origins. "Gain" is a paired difference on the same origins: positive means lower CRPS than the reference model.
 
 ## Driver selection
@@ -31,12 +31,12 @@ All on the selection window (each oil's first week to 2015-12-31); details in [`
 - **Univariate Granger** (does the driver's past help predict the oil?). No driver has a Holm-adjusted p below 0.05 on either oil. The smallest are USD/MYR on soybean oil (0.174), and wheat (0.388 palm, 0.472 soybean oil).
 - **Multivariate Granger** (does it still help once the other drivers' past is known?). On the 8-driver set (the shortlist plus wheat), no driver is below 0.05. The smallest are USD/MYR on soybean oil (0.120) and wheat on palm (0.244). The joint test of all drivers gives p 0.158 (palm) and 0.085 (soybean oil). With all 15 studied drivers the result is the same.
 - **Driver-to-driver matrix** (does one driver's past predict another's?). Over the 56 ordered pairs of the shortlist plus wheat, no cell is below 0.05 after Holm (smallest 0.387). So we find no evidence that one kept driver carries another's information with a delay.
-- **Predictive regression** (the oil's next h-week change on the driver's past h-week change). At 4 weeks nothing survives Holm. At 13 weeks Niño 3.4 does for both oils: R² 19.8% [7.9%, 38.0%] for palm and 18.9% [6.7%, 32.6%] for soybean oil. It holds in both halves of the window and without 2008-09. The window holds only a few El Niño and La Niña episodes, so this is a hypothesis to test, not a finding.
-- **Corn vs wheat.** The rule was set on 2026-11-10, before the multivariate test was run: keep wheat only if it alone of the two has a multivariate Holm p below 0.05 on at least one oil; otherwise keep corn. Wheat is 0.244 (palm) and 1.000 (soybean oil), and corn is 1.000 on both. Neither passes, so **corn stays and wheat is dropped.**
+- **Predictive regression** (the oil's next h-week change on the driver's past h-week change). At 4 weeks nothing survives Holm. At 13 weeks Niño 3.4 does for both oils: R² 19.8% [7.9%, 38.0%] for palm and 18.9% [6.7%, 32.6%] for soybean oil. It holds in both halves of the window and without 2008-09. Wheat on palm oil at 1 week also survives, even across all horizons (R² 3.7% [0.7%, 8.3%], weaker from 2012 on); palm-belt rainfall on palm oil at 13 weeks survives within its horizon only. The window holds only a few El Niño and La Niña episodes, so this is a hypothesis to test, not a finding.
+- **Corn vs wheat.** The rule was set on 2026-11-10 in our notes, before the multivariate test was run, but committed at the same time as its results ([`docs/decisions.md`](../docs/decisions.md)); it was not blind to the univariate results above: keep wheat only if it alone of the two has a multivariate Holm p below 0.05 on at least one oil; otherwise keep corn. Wheat is 0.244 (palm) and 1.000 (soybean oil), and corn is 1.000 on both. Neither passes, so **corn stays and wheat is dropped.**
 
 ### Pruning with Chronos-2 (validation period)
 
-**The rule.** It was fixed on 2026-11-10, before any per-driver result existed, and is applied as written. Run Chronos-2 with each driver alone (m2_*driver*). At 4 weeks, on validation origins (up to 2020-12-31), drop the driver if its mean CRPS is higher than Chronos-2 alone (M1) on **both** oils. Point estimates decide.
+**The rule.** It was recorded in our notes on 2026-11-10 before the full per-driver run, and first committed with its outcome (see [`docs/decisions.md`](../docs/decisions.md)). It is applied as written. Run Chronos-2 with each driver alone (m2_*driver*). At 4 weeks, on validation origins (up to 2020-12-31), drop the driver if its mean CRPS is higher than Chronos-2 alone (M1) on **both** oils. Point estimates decide.
 
 **Gain over Chronos-2 alone at 4 weeks**, validation period (40 origins; positive = lower CRPS than M1):
 
@@ -89,7 +89,7 @@ Test period, from [`shortlist_bps_evaluation_test.md`](shortlist_bps_evaluation_
 
 - **The gaps between models are small.** Every interval in this table includes zero. Of the 75 comparisons with Chronos-2 in the report's ranking table, one is detectable (BPS worse on palm at 2 weeks); about 4 would be by chance alone.
 - **Ranks move with the horizon** because the gaps are tiny, so a rank says little on its own.
-- **How reliable is Chronos-2?** On the test period it is no better than the random walk. On the validation period (2018–2020) it was better on palm oil at 1, 2 and 4 weeks: +6.5% [+0.1%, +11.7%], +9.5% [+4.8%, +13.6%] and +7.3% [+3.5%, +10.8%] ([validation report](shortlist_bps_evaluation_validation.md)). That edge did not carry into 2021–2026. This fits your expectation that foundation models are modest on event-driven commodity markets.
+- **How reliable is Chronos-2?** On the test period it is no better than the random walk. On the validation period (2018–2020) it was better on palm oil at 1, 2 and 4 weeks: +6.5% [+0.1%, +11.7%], +9.5% [+4.8%, +13.6%] and +7.3% [+3.5%, +10.8%] ([validation report](shortlist_bps_evaluation_validation.md)). That edge did not carry into 2021–2026. All validation origins and all but the last 13 test origins (from 2025-10-24) come before Chronos-2's release on 2025-10-20, so its pretraining may have seen these prices; that would flatter Chronos-2, not hurt it. The test report's post-release window is too small to check this. This fits your expectation that foundation models are modest on event-driven commodity markets.
 
 **Chronos-2 zero-shot, 4-week forecasts, test period** (median, 80% and 90% bands, realised return as dots; returns only, not prices):
 
@@ -122,9 +122,9 @@ Gain of M4 (BPS of Chronos-2 and the 7-driver model) over Chronos-2 alone (M1) a
 | Soybean oil | 8 | −0.8% [−5.5%, +5.7%] | +1.6% [−4.6%, +7.1%] | −2.4% [−6.7%, +2.9%] |
 | Soybean oil | 13 | −5.4% [−14.2%, +4.8%] | −2.7% [−11.6%, +5.9%] | −2.6% [−6.7%, +2.7%] |
 
-- **BPS does not make Chronos-2 more accurate.** On palm oil every point estimate is negative (BPS a little worse), and at 2 weeks the difference is detectable. On soybean oil they range from +1.8% to −5.4%, and every interval includes zero.
+- **BPS does not make Chronos-2 detectably more accurate.** On palm oil every point estimate is negative (BPS a little worse), and at 2 weeks the difference is detectable. On soybean oil they range from +1.8% to −5.4%, and every interval includes zero.
 - **The project's primary comparison, M4 vs M2 at 4 weeks, is undecided:** palm −2.6% [−8.4%, +1.6%], soybean oil +3.3% [−2.2%, +7.9%]. Neither route for the drivers beats the other.
-- **Feeding the drivers straight into Chronos-2 (M2) does not help either.** Every M2 vs M1 interval includes zero, and 9 of the 10 point estimates are negative.
+- **Feeding the drivers straight into Chronos-2 (M2) does not detectably help either.** Every M2 vs M1 interval includes zero, and 9 of the 10 point estimates are negative. M2 gives Chronos-2 the drivers as log levels (Niño 3.4 as it is); whether to switch to log returns, per your rule 5, is still open ([README](../README.md#questions-for-h3l), question 7).
 - **Where BPS does help is calibration** (next section). On soybean oil, Chronos-2's intervals are too narrow at 4 and 8 weeks, and BPS widens them to intervals whose coverage CIs include 0.90. On palm oil, Chronos-2's coverage intervals already include 0.90 at every horizon, and BPS makes the intervals too wide. Intervals wider than needed raise CRPS, which is the likely reason M4 trails M1 on palm.
 - **Why there is little for BPS to work with.** BPS can only add what the driver model (M3) knows, and M3 is not detectably better than the random walk at any horizon on either oil. It is detectably worse on palm at 2 weeks: −3.2% [−5.9%, −0.3%]. The same pattern appeared in Task 1 with Brent alone ([`poc_bps_evaluation.md`](poc_bps_evaluation.md)).
 
@@ -151,8 +151,8 @@ Gain of M4 (BPS of Chronos-2 and the 7-driver model) over Chronos-2 alone (M1) a
 
 **Is 13 weeks significantly better than 8?**
 
-- **In the driver regression (2007–2015): yes, for Niño 3.4 only.** Its R² is higher at 13 weeks than at 8 by +16.4 [+6.6, +31.5] points (palm) and +15.7 [+6.1, +26.9] (soybean oil), paired on the same weeks. For the other links that survive adjustment, the interval includes zero: wheat on palm −0.4 [−1.7, +12.7], palm-belt rainfall on palm +3.0 [−0.3, +8.7]. This is one sample only ([driver study, "13 weeks vs 8 weeks"](driver_study.md#13-weeks-vs-8-weeks)).
-- **In the backtest (2021–2026): no.** Neither horizon shows skill over the random walk:
+- **In the driver regression (2007–2015): the interval excludes zero for Niño 3.4, but this is not an independent test.** Its R² is higher at 13 weeks than at 8 by +16.4 [+6.6, +31.5] points (palm) and +15.7 [+6.1, +26.9] (soybean oil), paired on the same weeks. For the other links that survive adjustment, the interval includes zero: wheat on palm −0.4 [−1.7, +12.7], palm-belt rainfall on palm +3.0 [−0.3, +8.7]. Niño 3.4 is in this comparison because its 13-week fit stood out, and the horizons other than 4 weeks were added after the 4-week results were known, so the same data chose the comparison and scored it ([driver study, "13 weeks vs 8 weeks"](driver_study.md#13-weeks-vs-8-weeks)). The backtest is the independent test.
+- **In the backtest (2021–2026): no gain appears.** Neither horizon shows skill over the random walk:
 
   | Model, gain over the random walk | Palm, 8 weeks | Palm, 13 weeks | Soybean oil, 8 weeks | Soybean oil, 13 weeks |
   |---|---|---|---|---|
@@ -164,7 +164,7 @@ Gain of M4 (BPS of Chronos-2 and the 7-driver model) over Chronos-2 alone (M1) a
 
 ## Data
 
-**Decisions from Nov 6.** H3L has no data licences, and the project uses public data only. Freight is dropped, because the Baltic Dry Index is licensed. Soybean meal, rapeseed/canola and sugar are dropped too, because none has a free public weekly series before 2018 ([`docs/decisions.md`](../docs/decisions.md), 2026-11-06).
+**Decisions from Nov 6.** H3L has no data licences, and the project uses public data only. Freight is dropped, because the Baltic Dry Index is licensed. Soybean meal, rapeseed/canola and sugar are dropped too, because by Nov 6 we had found no free public weekly series for any of them before 2018 ([`docs/decisions.md`](../docs/decisions.md), 2026-11-06).
 
 **Data search since then.** We searched for free daily or weekly sources that start in 2014 or earlier.
 
@@ -172,15 +172,15 @@ Gain of M4 (BPS of Chronos-2 and the 7-driver model) over Chronos-2 alone (M1) a
 |---|---|---|---|---|
 | **The other group's "2014" data**: most likely Statista's monthly price charts, which most likely repackage the World Bank Pink Sheet | palm oil, soybean oil, soybeans; sugar on a separate chart | monthly; Statista's charts start January 2014 | Statista: paid licence, second-hand. Pink Sheet: CC BY 4.0, free | We read the chart titles. That the group used Statista, and that Statista resells the Pink Sheet, are our inferences. |
 | **Argentina, Secretaría de Agricultura (MAGyP), official FOB prices** | soybean oil, soybean meal, soybeans | daily (working days) from 1993, still updated; public JSON API | Argentina's government site is CC BY 4.0 "except where stated otherwise"; no terms page found for the MAGyP domain | We fetched the API on dates from 1993 to Nov 2026. **Terms for that domain not confirmed.** These are official reference prices for export duties, so they need checking against market prices. |
-| **Zhengzhou (CZCE) and Dalian (DCE) commodity exchanges** | Zhengzhou: rapeseed, rapeseed oil and meal, sugar. Dalian: soybean oil, meal, soybeans, palm olein | daily settlement prices per contract; yearly history files | **non-commercial** browsing and download only; no redistribution | We downloaded and read the 2014 files and the terms. Earlier years are listed but not downloaded. |
+| **Zhengzhou (CZCE) and Dalian (DCE) commodity exchanges** | Zhengzhou: rapeseed, rapeseed oil and meal, sugar. Dalian: soybean oil, meal, soybeans, palm olein | daily settlement prices per contract; yearly history files (Dalian's stop at 2024) | **non-commercial** browsing and download only; no redistribution | We downloaded and read the 2014 files and the terms. Earlier years are listed but not downloaded. How to get Dalian's 2025–26 data is not verified. |
 | **CEPEA/ESALQ** (University of São Paulo) | soybeans (Paranaguá), crystal sugar (São Paulo) | daily | CC BY-NC 4.0 (**non-commercial**); no retransmitting the price series | We downloaded both series and read the terms. |
 
-MAGyP would fill the soybean meal gap. The Chinese exchanges and CEPEA would fill the rapeseed and sugar gaps, but only if their non-commercial terms cover a project with Unilever. Nothing from this search is in the pipeline yet.
+So the later search found candidates for the three dropped series: MAGyP for soybean meal, and the Chinese exchanges and CEPEA for rapeseed and sugar. Their terms are open (questions 5 and 6), and the Chinese exchanges and CEPEA would count only if their non-commercial terms cover a project with Unilever. The Nov 6 drops stand until then, and nothing from this search is in the pipeline yet.
 
 ## Next steps
 
 1. **Run M2, M3 and M4 with the pruned 6-driver set**, scored on the test period only, and compare with the 7-driver results above.
-2. **Events** from H3L's list (COVID, conflicts, tariffs, Indonesia's export policy), as a later addition.
+2. **Events** (from the Nov 6 discussion: COVID, conflicts, tariffs, Indonesia's export policy), as a later addition.
 3. **Train our own simple model**, as a later step and kept simple.
 4. **A MAGyP fetcher** for soybean oil, meal and soybeans, if H3L approves the source.
 
@@ -192,7 +192,7 @@ MAGyP would fill the soybean meal gap. The Chinese exchanges and CEPEA would fil
 4. **The "2014" data.** Was the other group's source Statista? If so, we would use the free World Bank original, which is monthly.
 5. **Non-commercial terms.** Do the Zhengzhou and Dalian exchanges' and CEPEA's non-commercial terms cover this project with Unilever?
 6. **MAGyP.** Is Argentina's official FOB price series acceptable as a public source while its terms for that domain are unconfirmed?
-7. **Price-level figures.** May the repo show forecast figures in prices? Until the data terms are settled, we show returns only; price copies stay on our machines.
+7. **Price-level figures and derived series.** May the repo show forecast figures in prices? Until the data terms are settled, we show returns only; price copies stay on our machines. Returns avoid showing price levels, but the realised returns can be chained into the relative price path, so do the sources' terms also cover such derived series?
 
 ## Appendix: your notes from Nov 6, mapped
 
