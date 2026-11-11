@@ -3,6 +3,8 @@
 Synthetic tables and a counting random walk, so no torch and no data.
 """
 
+import json
+import subprocess
 import types
 
 import numpy as np
@@ -107,6 +109,10 @@ def test_interrupted_run_resumes_without_recomputing(setup):
     assert sorted(scored["horizon"].unique()) == [1, 4]
     assert scored["crps"].notna().all()
 
+    # identical to a run that was never interrupted
+    run_module.main([*write(CONFIG), "--fresh"])
+    pd.testing.assert_frame_equal(pd.read_parquet(out / "forecasts.parquet"), scored)
+
 
 def test_combination_reads_its_agents_from_checkpoints(setup):
     out, write = setup
@@ -124,7 +130,7 @@ def test_changed_config_or_commit_is_refused_and_fresh_recomputes(setup, monkeyp
     out, write = setup
     run_module.main(write(CONFIG))
     changed = {**CONFIG, "warmup_origins": 5}
-    with pytest.raises(RuntimeError, match="different config hash.*--fresh"):
+    with pytest.raises(RuntimeError, match="config hash was .*--fresh"):
         run_module.main(write(changed))
     monkeypatch.setattr(run_module, "git_commit", lambda: "def456")
     with pytest.raises(RuntimeError, match="git commit"):
@@ -135,6 +141,70 @@ def test_changed_config_or_commit_is_refused_and_fresh_recomputes(setup, monkeyp
     assert Counted.calls == {"m0_random_walk": 2, "m1_counted": 2}
     scored = pd.read_parquet(out / "forecasts.parquet")
     assert scored.loc[scored["scored"], "origin_index"].min() == 5
+
+
+def test_changed_data_file_is_refused(setup, tmp_path):
+    out, write = setup
+    run_module.main(write(CONFIG))
+    meta = json.loads((out / "partial" / "meta.json").read_text(encoding="utf-8"))
+    assert set(meta["data_sha256"]) == {"data/clean/a.parquet", "data/clean/b.parquet"}
+    assert meta["origins"] == {"first": "2016-01-01", "last": "2017-06-16", "count": 20}
+    path = tmp_path / "data" / "clean" / "b.parquet"
+    table = pd.read_parquet(path)
+    table.loc[table.index[-1], "value"] *= 1.01  # one revised price
+    table.to_parquet(path, index=False)
+    with pytest.raises(RuntimeError, match="data files changed: data/clean/b.parquet"):
+        run_module.main(write(CONFIG))
+
+
+def test_changed_origin_grid_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_module, "git_commit", lambda: "abc123")
+    grid = pd.date_range("2016-01-01", periods=10, freq="28D")
+    ckpt = run_module.Checkpoints(tmp_path / "partial", CONFIG)
+    ckpt.begin(grid, {"f": "1"}, {"a": grid})
+    later = run_module.Checkpoints(tmp_path / "partial", CONFIG)
+    with pytest.raises(RuntimeError, match="origins was .*count': 10.*count': 11"):
+        later.begin(pd.date_range("2016-01-01", periods=11, freq="28D"), {"f": "1"}, {"a": grid})
+
+
+def test_unreadable_or_mismatched_tables_are_recomputed(setup, capsys):
+    out, write = setup
+    run_module.main(write(CONFIG))
+    first = pd.read_parquet(out / "forecasts.parquet")
+    partial = out / "partial"
+    (partial / "m1_counted_h4.parquet").write_bytes(b"not a parquet file")
+    m0_table = (partial / "m0_random_walk_h1.parquet").read_bytes()
+    (partial / "m1_counted_h1.parquet").write_bytes(m0_table)
+    Counted.calls = {}
+    run_module.main(write(CONFIG))
+    assert Counted.calls == {"m1_counted": 2}
+    printed = capsys.readouterr().out
+    assert "cannot read m1_counted_h4.parquet" in printed
+    assert "m1_counted_h1.parquet holds model ['m0_random_walk']" in printed
+    pd.testing.assert_frame_equal(pd.read_parquet(out / "forecasts.parquet"), first)
+    assert not list(partial.glob("*.tmp"))
+
+
+def test_dirty_flag_ignores_untracked_files_and_hashes_the_diff(tmp_path, monkeypatch):
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    (tmp_path / "f.txt").write_text("one", encoding="utf-8")
+    git("add", "f.txt")
+    git("commit", "-q", "-m", "c")
+    monkeypatch.setattr(run_module, "REPO_ROOT", tmp_path)
+    clean = run_module.git_commit()
+    (tmp_path / "untracked.md").write_text("x", encoding="utf-8")
+    assert run_module.git_commit() == clean and "dirty" not in clean
+    (tmp_path / "f.txt").write_text("two", encoding="utf-8")
+    first = run_module.git_commit()
+    (tmp_path / "f.txt").write_text("three", encoding="utf-8")
+    second = run_module.git_commit()
+    assert first.startswith(f"{clean}-dirty-") and second.startswith(f"{clean}-dirty-")
+    assert first != second
 
 
 def test_tables_without_meta_are_refused(setup):

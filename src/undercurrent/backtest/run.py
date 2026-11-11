@@ -9,8 +9,10 @@ Checkpoints: each (model, horizon) forecast table is written to
 stops (crash, power cut) resumes where it stopped: re-run the same command and every
 finished table is loaded instead of recomputed (combinations read their agents from these
 files too). ``partial/meta.json`` holds the config hash and git commit the checkpoints were
-made with; if either differs, the run refuses to resume, and ``--fresh`` deletes the
-checkpoints and starts again.
+made with, the origin grid and the SHA-256 of every data file the run reads; if any of
+them differs, the run refuses to resume, and ``--fresh`` deletes the checkpoints and starts
+again. A saved table that cannot be read, or whose model, horizon or origins do not match,
+is recomputed.
 
 Usage
 -----
@@ -37,6 +39,7 @@ import yaml
 
 from undercurrent.backtest.metrics import score, summarize
 from undercurrent.backtest.runner import make_origins, run_backtest, run_combination
+from undercurrent.data import weekly as weekly_data
 from undercurrent.data.weekly import load_registry, load_weekly
 from undercurrent.models import COMBINATION_TYPES, build_model
 from undercurrent.paths import REPO_ROOT, RESULTS_DIR
@@ -49,17 +52,24 @@ def quantile_grid(spec: dict[str, float]) -> np.ndarray:
 
 
 def git_commit() -> str:
-    """Current commit hash, marked dirty if the tree has changes."""
+    """Current commit hash; with changes to tracked files, ``-dirty-`` and a hash of the diff.
+
+    Untracked files (new reports, scratch files) do not count. Two different sets of
+    uncommitted changes give two different strings.
+    """
     try:
         sha = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True
         ).strip()
         dirty = subprocess.check_output(
-            ["git", "status", "--porcelain"], cwd=REPO_ROOT, text=True
+            ["git", "status", "--porcelain", "--untracked-files=no"], cwd=REPO_ROOT, text=True
         ).strip()
+        if not dirty:
+            return sha
+        diff = subprocess.check_output(["git", "diff", "HEAD"], cwd=REPO_ROOT)
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
-    return f"{sha}{'-dirty' if dirty else ''}"
+    return f"{sha}-dirty-{hashlib.sha256(diff).hexdigest()[:12]}"
 
 
 def config_hash(config: dict[str, Any]) -> str:
@@ -68,26 +78,85 @@ def config_hash(config: dict[str, Any]) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def file_sha256(path: Path) -> str:
+    """SHA-256 of a file's bytes."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def data_hashes(series_ids: list[str], registry: dict[str, dict[str, Any]]) -> dict[str, str]:
+    """SHA-256 of every data/clean file the run reads, keyed by its registry path."""
+    paths = sorted({registry[sid]["path"] for sid in series_ids})
+    return {rel: file_sha256(weekly_data.REPO_ROOT / rel) for rel in paths}
+
+
+def write_atomic(path: Path, write) -> None:
+    """``write(tmp)``, flush it to disk, then rename over ``path``: never a half file."""
+    tmp = path.with_name(path.name + ".tmp")
+    write(tmp)
+    with open(tmp, "rb+") as fh:
+        os.fsync(fh.fileno())
+    os.replace(tmp, path)
+
+
+def _describe_change(key: str, before: Any, now: Any) -> str:
+    if key == "data_sha256":
+        before, now = before or {}, now or {}
+        files = sorted(f for f in {*before, *now} if before.get(f) != now.get(f))
+        return f"data files changed: {', '.join(files)}"
+    return f"{key.replace('_', ' ')} was {before}, now {now}"
+
+
 class Checkpoints:
-    """Per (model, horizon) forecast tables of one run, kept in ``directory``."""
+    """Per (model, horizon) forecast tables of one run, kept in ``directory``.
+
+    :meth:`begin` checks (or writes) ``meta.json``: the config hash, git commit, origin
+    grid and the SHA-256 of every data file the run reads. Saved tables are used only
+    when all of these match.
+    """
 
     def __init__(self, directory: Path, config: dict[str, Any], fresh: bool = False):
         self.directory = Path(directory)
-        meta = {"config_hash": config_hash(config), "git_commit": git_commit()}
-        meta_path = self.directory / "meta.json"
+        self.config = config
+        self.meta_path = self.directory / "meta.json"
+        self.expected: dict[str, pd.DatetimeIndex] = {}
         if fresh and self.directory.exists():
-            for path in [*self.directory.glob("*.parquet"), meta_path]:
-                path.unlink(missing_ok=True)
+            for path in [*self.directory.glob("*.parquet"), *self.directory.glob("*.tmp")]:
+                path.unlink()
+            self.meta_path.unlink(missing_ok=True)
+
+    def begin(
+        self,
+        origins: pd.DatetimeIndex,
+        data_files: dict[str, str],
+        expected: dict[str, pd.DatetimeIndex],
+    ) -> None:
+        """Refuse checkpoints made under different conditions; record the current ones.
+
+        ``expected`` maps each target to the origins its tables must hold.
+        """
+        meta = {
+            "config_hash": config_hash(self.config),
+            "git_commit": git_commit(),
+            "origins": {
+                "first": str(origins[0].date()),
+                "last": str(origins[-1].date()),
+                "count": len(origins),
+            },
+            "data_sha256": data_files,
+        }
         tables = list(self.directory.glob("*.parquet")) if self.directory.exists() else []
-        if meta_path.exists():
-            saved = json.loads(meta_path.read_text(encoding="utf-8"))
+        if self.meta_path.exists():
+            saved = json.loads(self.meta_path.read_text(encoding="utf-8"))
             changed = [k for k in meta if saved.get(k) != meta[k]]
             if changed:
                 raise RuntimeError(
-                    f"Checkpoints in {self.directory} were made with a different "
-                    f"{' and '.join(k.replace('_', ' ') for k in changed)} "
-                    f"({', '.join(f'{k}: {saved.get(k)} now {meta[k]}' for k in changed)}). "
-                    "Re-run with --fresh to delete them and start again."
+                    f"Checkpoints in {self.directory} were made under different conditions ("
+                    + "; ".join(_describe_change(k, saved.get(k), meta[k]) for k in changed)
+                    + "). Re-run with --fresh to delete them and start again."
                 )
         elif tables:
             raise RuntimeError(
@@ -95,21 +164,46 @@ class Checkpoints:
                 "matched to this config. Re-run with --fresh to delete them and start again."
             )
         self.directory.mkdir(parents=True, exist_ok=True)
-        meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+        text = json.dumps(meta, indent=2) + "\n"
+        write_atomic(self.meta_path, lambda tmp: tmp.write_text(text, encoding="utf-8"))
+        self.expected = expected
 
     def path(self, model: str, horizon: int) -> Path:
         return self.directory / f"{model}_h{horizon}.parquet"
 
     def load(self, model: str, horizon: int) -> pd.DataFrame | None:
+        """The saved table, or None if there is none or it cannot be used (then recomputed)."""
         path = self.path(model, horizon)
-        return pd.read_parquet(path) if path.exists() else None
+        if not path.exists():
+            return None
+        try:
+            table = pd.read_parquet(path)
+        except Exception as err:  # noqa: BLE001 - any unreadable file is recomputed
+            print(f"  warning: cannot read {path.name} ({err}); recomputing it")
+            return None
+        problem = self._mismatch(table, model, horizon)
+        if problem:
+            print(f"  warning: {path.name} {problem}; recomputing it")
+            return None
+        return table
+
+    def _mismatch(self, table: pd.DataFrame, model: str, horizon: int) -> str | None:
+        needed = {"series_id", "model", "horizon", "origin"}
+        if not needed <= set(table.columns):
+            return f"lacks columns {sorted(needed - set(table.columns))}"
+        if set(table["model"]) != {model} or set(table["horizon"]) != {horizon}:
+            return f"holds model {sorted(set(table['model']))}, h {sorted(set(table['horizon']))}"
+        if set(table["series_id"]) != set(self.expected):
+            return f"holds series {sorted(set(table['series_id']))}"
+        for series_id, dates in self.expected.items():
+            got = pd.DatetimeIndex(table.loc[table["series_id"] == series_id, "origin"])
+            if not got.sort_values().equals(dates.sort_values()):
+                return f"does not hold the current origin grid for {series_id}"
+        return None
 
     def save(self, table: pd.DataFrame, model: str, horizon: int) -> None:
         """Write atomically: a crash mid-write leaves no half file behind."""
-        path = self.path(model, horizon)
-        tmp = path.with_suffix(".parquet.tmp")
-        table.to_parquet(tmp, index=False)
-        os.replace(tmp, path)
+        write_atomic(self.path(model, horizon), lambda tmp: table.to_parquet(tmp, index=False))
 
 
 def run(config: dict[str, Any], checkpoints: Checkpoints | None = None) -> pd.DataFrame:
@@ -138,6 +232,10 @@ def run(config: dict[str, Any], checkpoints: Checkpoints | None = None) -> pd.Da
         f"h={', '.join(map(str, horizons))}, warm-up {config['warmup_origins']}, "
         f"{len(levels)} quantile levels"
     )
+    if checkpoints is not None:
+        used = [*config["targets"], *(config.get("drivers") or [])]
+        expected = {sid: origins[origins.isin(p.dropna().index)] for sid, p in weekly.items()}
+        checkpoints.begin(origins, data_hashes(used, registry), expected)
 
     tables = []
     for model_spec in config["models"]:
