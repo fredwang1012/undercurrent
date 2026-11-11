@@ -1,5 +1,7 @@
 """Evaluation report: bootstrap, effective n, comparisons, regimes (synthetic, no data)."""
 
+from statistics import NormalDist
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -211,3 +213,200 @@ def test_readme_without_markers_is_refused(tmp_path):
     readme.write_text("no markers\n", encoding="utf-8")
     with pytest.raises(ValueError, match="needs exactly one"):
         evaluate.update_readme(readme, _scored(), "demo", n_boot=200)
+
+
+# --------------------------------------------------------------------------- ranking and widths
+
+
+def _ranked(seed=0):
+    """Five models with known order: m4 < m1 = m5 < m2 < m0 in CRPS at every origin."""
+    scored = _scored(seed)
+    base = scored[scored["model"] == "m1_chronos2"]
+    extra = [
+        base.assign(model="m0_random_walk", crps=base["crps"] + 0.01),
+        base.assign(model="m5_linear_pool"),  # ties m1 exactly
+    ]
+    scored = pd.concat([scored, *extra], ignore_index=True)
+    is_m2 = scored["model"] == "m2_chronos2"
+    scored.loc[is_m2, "crps"] = scored.loc[is_m2, "crps"] + 0.002
+    return scored
+
+
+def test_ranking_sorts_by_crps_and_checks_each_model_against_m1():
+    table = evaluate.ranking_table(_ranked(), n_boot=300)
+    assert set(table["series_id"]) == {"palm_oil_usd", "soybean_oil", "all"}
+    for _, g in table.groupby(["series_id", "horizon"]):
+        assert list(g["rank"]) == list(range(1, len(g) + 1))
+        assert g["crps"].is_monotonic_increasing
+        assert list(g["model"]) == [
+            "m4_bps",
+            "m1_chronos2",
+            "m5_linear_pool",
+            "m2_chronos2",
+            "m0_random_walk",
+        ]
+    by_model = table.groupby("model")["verdict"].unique().map(list).to_dict()
+    assert by_model == {
+        "m4_bps": ["better"],
+        "m1_chronos2": ["reference"],
+        "m5_linear_pool": ["no detectable difference"],
+        "m2_chronos2": ["worse"],
+        "m0_random_walk": ["worse"],
+    }
+    m4 = table[table["model"] == "m4_bps"]
+    assert ((m4["vs_ref"] > 0) & (m4["vs_ref_lo"] > 0)).all()  # positive = lower CRPS than m1
+    m1 = table[table["model"] == "m1_chronos2"]
+    assert m1["vs_ref"].isna().all()
+
+
+def test_m1_rank_summary():
+    table = evaluate.ranking_table(_ranked(), n_boot=200)
+    ranks = evaluate.reference_rank_table(table, "m1_chronos2")
+    assert list(ranks["series_id"]) == ["palm_oil_usd", "soybean_oil", "all"]
+    assert list(ranks.columns) == ["series_id", "h = 4", "h = 8"]
+    assert (ranks[["h = 4", "h = 8"]] == "2 of 5").all().all()
+
+
+def test_ranking_without_m1_has_no_paired_column():
+    scored = _scored()
+    scored = scored[scored["model"] != "m1_chronos2"]
+    table = evaluate.ranking_table(scored, n_boot=200)
+    assert (table["verdict"] == "").all() and table["vs_ref"].isna().all()
+    text = evaluate.build_report(scored, "demo", n_boot=100)
+    assert "## Model ranking" in text and "## Chronos-2's rank" not in text
+
+
+def _with_quantiles(scored):
+    """Add the 0.05 / 0.1 / 0.9 / 0.95 columns: widths 0.04 (80%) and 0.06 (90%) for m1,
+    and widths growing with the horizon for m4 (0.01 per week, 80%; 1.5 times that, 90%)."""
+    scored = scored.copy()
+    half80 = np.where(scored["model"] == "m1_chronos2", 0.02, 0.005 * scored["horizon"])
+    scored["q0.1"], scored["q0.9"] = -half80, half80
+    scored["q0.05"], scored["q0.95"] = -1.5 * half80, 1.5 * half80
+    return scored
+
+
+def test_interval_width_by_horizon():
+    widths = evaluate.interval_width_table(_with_quantiles(_scored()), n_boot=300)
+    assert set(widths["interval"]) == {"80%", "90%"}
+    assert "all" not in set(widths["series_id"])
+    w = widths.set_index(["series_id", "model", "interval", "horizon"])["width"]
+    assert w[("palm_oil_usd", "m1_chronos2", "80%", 4)] == pytest.approx(0.04)
+    assert w[("palm_oil_usd", "m1_chronos2", "90%", 8)] == pytest.approx(0.06)
+    assert w[("soybean_oil", "m4_bps", "80%", 8)] == pytest.approx(0.08)
+    assert w[("soybean_oil", "m4_bps", "90%", 4)] == pytest.approx(0.06)
+    assert (widths["width_lo"] <= widths["width"] + 1e-12).all()
+    assert (widths["width"] <= widths["width_hi"] + 1e-12).all()
+    # only scored origins count
+    scored = _with_quantiles(_scored())
+    scored.loc[scored["origin"] < "2020-01-01", "scored"] = False
+    fewer = evaluate.interval_width_table(scored, n_boot=100)
+    assert (fewer["n"] == (scored["scored"] & (scored["model"] == "m4_bps")).sum() / 4).all()
+
+
+def test_report_has_ranking_rank_and_width_sections():
+    text = evaluate.build_report(_with_quantiles(_ranked()), "demo", n_boot=200)
+    for section in ["## Chronos-2's rank", "## Model ranking", "## Interval width by horizon"]:
+        assert section in text
+    width = text.split("## Interval width by horizon")[1].split("## CRPS comparisons")[0]
+    assert "| palm_oil_usd | m1_chronos2 | 80% | 0.0400 [0.0400, 0.0400] |" in width
+    assert "Not available" in evaluate.build_report(_scored(), "demo", n_boot=100)
+
+
+def test_cli_writes_forecast_figures_and_links_them(tmp_path, monkeypatch):
+    pytest.importorskip("matplotlib")
+    from undercurrent.backtest.metrics import quantile_columns
+    from undercurrent.data import weekly
+
+    weeks = pd.date_range("2015-01-02", "2027-01-01", freq="W-FRI")
+    rng = np.random.default_rng(3)
+    prices = {
+        sid: pd.Series(100 * np.exp(np.cumsum(rng.normal(0, 0.02, len(weeks)))), index=weeks)
+        for sid in ["palm_oil_usd", "soybean_oil"]
+    }
+    levels = np.round(np.arange(0.01, 0.995, 0.01), 4)
+    z = np.array([NormalDist().inv_cdf(v) for v in levels])
+    frames = []
+    for horizon in [1, 4, 13]:
+        part = _ranked()
+        part = part[part["horizon"] == 4].assign(horizon=horizon)
+        q = pd.DataFrame(0.03 * np.sqrt(horizon) * z[None, :].repeat(len(part), 0))
+        q.columns = quantile_columns(levels)
+        part = pd.concat([part.reset_index(drop=True), q], axis=1)
+        for sid, p in prices.items():
+            rows = part["series_id"] == sid
+            origins = pd.DatetimeIndex(part.loc[rows, "origin"])
+            later = origins + pd.Timedelta(weeks=horizon)
+            part.loc[rows, "y_true"] = np.log(p.reindex(later).to_numpy()) - np.log(
+                p.reindex(origins).to_numpy()
+            )
+        frames.append(part)
+    scored = pd.concat(frames, ignore_index=True)
+    scored = scored[scored["model"] != "m2_chronos2"]  # comparison: m1 and m4 only
+    run_dir = tmp_path / "results" / "demo"
+    run_dir.mkdir(parents=True)
+    scored.to_parquet(run_dir / "forecasts.parquet")
+    monkeypatch.setattr(evaluate, "RESULTS_DIR", tmp_path / "results")
+    monkeypatch.setattr(weekly, "load_registry", lambda: {s: {"unit": "USD"} for s in prices})
+    monkeypatch.setattr(
+        weekly, "load_weekly", lambda sid, reg: pd.DataFrame({"value": prices[sid]})
+    )
+
+    out = evaluate.main(["--run", "demo", "--n-boot", "100", "--out", str(tmp_path / "r.md")])
+    fig_dir = tmp_path / "figures" / "demo"
+    names = sorted(p.name for p in fig_dir.glob("*.png"))
+    assert names == [
+        "compare_palm_oil_usd_h4.png",
+        "compare_soybean_oil_h4.png",
+        *(f"m1_chronos2_{s}_h{h}.png" for s in ["palm_oil_usd", "soybean_oil"] for h in [1, 13, 4]),
+    ]
+    text = out.read_text(encoding="utf-8")
+    assert "## Forecast figures" in text
+    assert "(figures/demo/m1_chronos2_palm_oil_usd_h4.png)" in text
+    assert "(figures/demo/compare_soybean_oil_h4.png)" in text
+
+    skipped = evaluate.main(
+        ["--run", "demo", "--n-boot", "100", "--out", str(tmp_path / "s.md"), "--no-figures"]
+    )
+    assert "## Forecast figures" not in skipped.read_text(encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- periods
+
+
+def test_period_filter_changes_n_and_the_bootstrap_sample():
+    scored = _scored()
+    full = evaluate.score_table(scored, n_boot=200)
+    val = evaluate.score_table(evaluate.restrict_period(scored, "validation"), n_boot=200)
+    test = evaluate.score_table(evaluate.restrict_period(scored, "test"), n_boot=200)
+    origins = pd.Series(scored["origin"].unique())
+    n_val = int((origins <= "2020-12-31").sum())
+    n_test = int((origins >= "2021-01-01").sum())
+    assert (val["n"] == n_val).all() and (test["n"] == n_test).all()
+    assert (full["n"] == n_val + n_test).all()
+    assert not np.allclose(val["crps_lo"], full["crps_lo"])
+    with pytest.raises(ValueError, match="period"):
+        evaluate.restrict_period(scored, "train")
+
+
+def test_validation_report_has_no_origin_after_2020(tmp_path, monkeypatch):
+    scored = _with_quantiles(_ranked())
+    run_dir = tmp_path / "results" / "demo"
+    run_dir.mkdir(parents=True)
+    scored.to_parquet(run_dir / "forecasts.parquet")
+    monkeypatch.setattr(evaluate, "RESULTS_DIR", tmp_path / "results")
+    monkeypatch.setattr(evaluate, "REPO_ROOT", tmp_path)
+    out = evaluate.main(["--run", "demo", "--n-boot", "100", "--period", "validation"])
+    assert out == tmp_path / "reports" / "demo_evaluation_validation.md"
+    text = out.read_text(encoding="utf-8")
+    assert text.startswith("# Evaluation: demo (validation period: origins up to 2020-12-31)")
+    last = scored.loc[scored["origin"] <= "2020-12-31", "origin"].max().date()
+    assert f"to {last}." in text
+    for year in range(2021, 2027):
+        assert f"{year}-" not in text.split("Scored origins")[1].split("Target:")[0]
+    for window in ["recent 2023-", "post Chronos-2 release", "volatile 2020-22"]:
+        rows = [line for line in text.splitlines() if f"| {window} |" in line]
+        assert window == "volatile 2020-22" or not rows  # nothing after 2020
+    test_text = evaluate.build_report(scored, "demo", n_boot=100, period="test")
+    assert "test period: origins from 2021-01-01" in test_text
+    assert "| calm 2018-19 |" not in test_text

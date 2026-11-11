@@ -1,9 +1,10 @@
 """Figures for the notebook and report, drawn from a scored forecast table.
 
 Each model keeps one colour everywhere (by its M-number, never by rank), and every
-mark is labelled with the model name, so no figure relies on colour alone. Figures
-show scores only, never prices. matplotlib is imported lazily, so the rest of the package
-imports without it.
+mark is labelled with the model name, so no figure relies on colour alone. The score
+figures show scores only; the forecast figures (``forecast_fan``, ``forecast_compare``) show
+the target price and the forecasts converted to prices. matplotlib is imported lazily, so the
+rest of the package imports without it.
 """
 
 from __future__ import annotations
@@ -203,4 +204,191 @@ def cumulative_difference(
         loc="left",
     )
     ax.legend(frameon=False, labelcolor=MUTED)
+    return fig
+
+
+# --------------------------------------------------------------------------- forecast figures
+
+#: Plain names for figure titles and legends, by M-number.
+MODEL_LABELS = {
+    "m0": "random walk",
+    "m1": "Chronos-2 zero-shot (no drivers)",
+    "m2": "Chronos-2 with drivers as covariates",
+    "m3": "driver model",
+    "m4": "BPS of Chronos-2 and the driver model",
+    "m5": "linear pool of Chronos-2 and the driver model",
+}
+SERIES_LABELS = {
+    "palm_oil_usd": "palm oil",
+    "palm_oil": "palm oil (MYR)",
+    "soybean_oil": "soybean oil",
+}
+#: Quantile levels drawn: the median and the central 80% and 90% intervals.
+BAND_LEVELS = {"q05": 0.05, "q10": 0.1, "q50": 0.5, "q90": 0.9, "q95": 0.95}
+
+
+def model_label(model: str) -> str:
+    """Plain name of a model; models sharing an M-number keep their id in brackets."""
+    prefix = model.split("_")[0]
+    label = MODEL_LABELS.get(prefix)
+    if label is None:
+        return model
+    standard = {"m0_random_walk", "m1_chronos2", "m3_driver", "m4_bps", "m5_linear_pool"}
+    return label if model in standard else f"{label} ({model})"
+
+
+def price_quantiles(
+    scored: pd.DataFrame, prices: pd.Series, series_id: str, model: str, horizon: int
+) -> pd.DataFrame:
+    """One row per scored origin: the forecast quantiles as returns and as prices at t + h.
+
+    Columns ``target_week`` (t + h), ``p_origin`` (P_t), ``realised`` (P_{t+h}), ``y_true``,
+    the return quantiles ``q05 ... q95`` and the prices ``price_q05 ... price_q95``, where
+    ``price_q = P_t * exp(q)`` (the forecast is of ``log P[t+h] - log P[t]``).
+    """
+    from undercurrent.backtest.metrics import quantile_columns
+
+    rows = scored[
+        scored["scored"]
+        & (scored["series_id"] == series_id)
+        & (scored["model"] == model)
+        & (scored["horizon"] == horizon)
+    ].sort_values("origin")
+    if rows.empty:
+        raise ValueError(f"no scored forecasts for {model}, {series_id}, h = {horizon}")
+    origins = pd.DatetimeIndex(rows["origin"])
+    target_week = origins + pd.Timedelta(weeks=horizon)
+    out = pd.DataFrame(
+        {
+            "target_week": target_week,
+            "p_origin": prices.reindex(origins).to_numpy(),
+            "realised": prices.reindex(target_week).to_numpy(),
+            "y_true": rows["y_true"].to_numpy(),
+        },
+        index=origins,
+    )
+    columns = quantile_columns(np.array(list(BAND_LEVELS.values())))
+    for name, column in zip(BAND_LEVELS, columns, strict=True):
+        out[name] = rows[column].to_numpy()
+        out[f"price_{name}"] = out["p_origin"] * np.exp(out[name])
+    out.index.name = "origin"
+    return out
+
+
+def _draw_bands(ax, x, frame: pd.DataFrame, prefix: str, color: str, label: str, both=True):
+    """Median line and 80% (and 90%) bands of ``frame`` columns ``<prefix>q..``."""
+    if both:
+        ax.fill_between(
+            x,
+            frame[f"{prefix}q05"],
+            frame[f"{prefix}q95"],
+            color=color,
+            alpha=0.15,
+            linewidth=0,
+            label=f"{label}: 90% interval",
+        )
+    ax.fill_between(
+        x,
+        frame[f"{prefix}q10"],
+        frame[f"{prefix}q90"],
+        color=color,
+        alpha=0.35 if both else 0.18,
+        linewidth=0,
+        label=f"{label}: 80% interval",
+    )
+    ax.plot(x, frame[f"{prefix}q50"], color=color, linewidth=1.4, label=f"{label}: median")
+
+
+def _price_line(ax, prices: pd.Series, start, end, unit: str | None):
+    shown = prices.loc[start:end]
+    ax.plot(shown.index, shown.to_numpy(), color=MUTED, linewidth=0.8, label="weekly price")
+    ax.set_ylabel(f"price ({unit})" if unit else "price")
+    ax.grid(axis="y", color=GRID, linewidth=0.6)
+
+
+def _return_axis(ax, horizon: int):
+    ax.axhline(0, color=MUTED, linewidth=0.8)
+    ax.set_ylabel(f"{horizon}-week log return")
+    ax.set_xlabel("forecast origin t")
+    ax.grid(axis="y", color=GRID, linewidth=0.6)
+
+
+def forecast_fan(
+    scored: pd.DataFrame,
+    prices: pd.Series,
+    series_id: str,
+    model: str,
+    horizon: int,
+    unit: str | None = None,
+    title: str | None = None,
+):
+    """One model's forecasts for one series and horizon, as prices (top) and returns (bottom).
+
+    Top: the weekly target price, and at each scored origin t the forecast for t + h as a
+    price, ``P_t * exp(quantile)``: median, 80% and 90% bands, drawn at t + h, with the
+    realised price as dots. Bottom: the forecast median and bands of the h-week log return
+    by origin, with the realised return.
+    """
+    plt = pyplot()
+    frame = price_quantiles(scored, prices, series_id, model, horizon)
+    color = model_color(model)
+    fig, (top, bottom) = plt.subplots(2, 1, figsize=(9.0, 6.4), layout="constrained")
+    _price_line(top, prices, frame.index.min(), frame["target_week"].max(), unit)
+    _draw_bands(top, frame["target_week"], frame, "price_", color, "forecast")
+    top.scatter(
+        frame["target_week"], frame["realised"], s=9, color=INK, zorder=3, label="realised price"
+    )
+    top.set_xlabel(f"target week t + {horizon}")
+    top.legend(frameon=False, labelcolor=MUTED, fontsize=7, ncols=3, loc="upper left")
+
+    _draw_bands(bottom, frame.index, frame, "", color, "forecast")
+    bottom.scatter(frame.index, frame["y_true"], s=9, color=INK, zorder=3, label="realised")
+    _return_axis(bottom, horizon)
+
+    name = SERIES_LABELS.get(series_id, series_id)
+    fig.suptitle(
+        title or f"{model_label(model)}, {name}, {horizon}-week forecasts",
+        color=INK,
+        x=0.01,
+        ha="left",
+    )
+    return fig
+
+
+def forecast_compare(
+    scored: pd.DataFrame,
+    prices: pd.Series,
+    series_id: str,
+    models: list[str],
+    horizon: int,
+    unit: str | None = None,
+    title: str | None = None,
+):
+    """Several models' medians and 80% bands overlaid, as prices (top) and returns (bottom)."""
+    plt = pyplot()
+    frames = {m: price_quantiles(scored, prices, series_id, m, horizon) for m in models}
+    fig, (top, bottom) = plt.subplots(2, 1, figsize=(9.0, 6.4), layout="constrained")
+    start = min(f.index.min() for f in frames.values())
+    end = max(f["target_week"].max() for f in frames.values())
+    _price_line(top, prices, start, end, unit)
+    for model, frame in frames.items():
+        color, label = model_color(model), model
+        _draw_bands(top, frame["target_week"], frame, "price_", color, label, both=False)
+        _draw_bands(bottom, frame.index, frame, "", color, label, both=False)
+    first = next(iter(frames.values()))
+    top.scatter(
+        first["target_week"], first["realised"], s=9, color=INK, zorder=3, label="realised price"
+    )
+    bottom.scatter(first.index, first["y_true"], s=9, color=INK, zorder=3, label="realised")
+    top.set_xlabel(f"target week t + {horizon}")
+    top.legend(frameon=False, labelcolor=MUTED, fontsize=7, ncols=3, loc="upper left")
+    _return_axis(bottom, horizon)
+    name = SERIES_LABELS.get(series_id, series_id)
+    fig.suptitle(
+        title
+        or f"{name}, {horizon}-week forecasts: medians and 80% intervals of {', '.join(models)}",
+        color=INK,
+        x=0.01,
+        ha="left",
+    )
     return fig
