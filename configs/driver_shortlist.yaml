@@ -72,11 +72,11 @@ drivers:
   - id: soybean_meal_crush_margin
     family: oilseed/crush
     decision: drop
-    reason: "No free public weekly series before 2018, and H3L confirmed on Nov 6 that the project uses public data only (H3L has no data licences). Soybeans have a weekly series (USDA Grain Transportation Report, from 2004), but a crush margin also needs soybean meal, and no free daily or weekly meal series reaches back to 2008: USDA's Iowa Soybean Processor Report is archived only from 2018-11-27 (ESMIS) and the MARS feedstuff report (AMS_3511) from 2022-02-07 (both verified 2026-11-05); EU weekly from 2021-01-04; monthly otherwise."
+    reason: "By Nov 6 no free public weekly series before 2018 had been found, and H3L confirmed on Nov 6 that the project uses public data only (H3L has no data licences). Soybeans have a weekly series (USDA Grain Transportation Report, from 2004), but a crush margin also needs soybean meal, and no free daily or weekly meal series reaches back to 2008: USDA's Iowa Soybean Processor Report is archived only from 2018-11-27 (ESMIS) and the MARS feedstuff report (AMS_3511) from 2022-02-07 (both verified 2026-11-05); EU weekly from 2021-01-04; monthly otherwise. Candidates found since (daily, terms open): docs/decisions.md, 2026-11-11."
   - id: rapeseed_canola
     family: oilseed/crush
     decision: drop
-    reason: "No free public weekly series before 2018, and H3L confirmed on Nov 6 that the project uses public data only (H3L has no data licences). The EU agri-food API has weekly rapeseed and crude rape oil, but only from 2021-01-04 (earlier years return no results), too short for the selection window (which ends 2015-12-31). ICE canola and Euronext rapeseed futures are licensed. USDA's daily canola report (MARS AMS_2887) starts 2020-02-26 (verified 2026-11-05). The EU series is usable as a Task 2 target from 2021."
+    reason: "By Nov 6 no free public weekly series before 2018 had been found, and H3L confirmed on Nov 6 that the project uses public data only (H3L has no data licences). The EU agri-food API has weekly rapeseed and crude rape oil, but only from 2021-01-04 (earlier years return no results), too short for the selection window (which ends 2015-12-31). ICE canola and Euronext rapeseed futures are licensed. USDA's daily canola report (MARS AMS_2887) starts 2020-02-26 (verified 2026-11-05). The EU series is usable as a Task 2 target from 2021. Candidates found since (daily, terms open): docs/decisions.md, 2026-11-11."
   - id: coconut_oil
     family: oilseed/crush
     decision: drop
@@ -84,7 +84,7 @@ drivers:
   - id: sugar
     family: grains
     decision: drop
-    reason: "No free public weekly series before 2018: only monthly World Bank data is free (ICE #11 is licensed), and the rule drops monthly series. H3L confirmed on Nov 6 that the project uses public data only (H3L has no data licences)."
+    reason: "By Nov 6 no free public weekly series before 2018 had been found: only monthly World Bank data (ICE #11 is licensed), and the rule drops monthly series. H3L confirmed on Nov 6 that the project uses public data only (H3L has no data licences). Candidates found since (daily, terms open): docs/decisions.md, 2026-11-11."
   - id: fertilizers
     family: grains
     decision: drop
