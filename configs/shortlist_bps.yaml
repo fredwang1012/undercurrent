@@ -1,0 +1,90 @@
+# Task 2 backtest with the final driver shortlist: can the drivers improve Chronos-2, either
+# as native covariates (M2) or through Bayesian Predictive Synthesis with a driver model (M4)?
+# Same protocol as configs/poc_bps.yaml; only the drivers and the 2-week horizon are new.
+#
+#   M0  random walk                              M3  hierarchical Bayesian driver model
+#   M1  Chronos-2 zero-shot, target only         M4  BPS of M1 and M3
+#   M2  Chronos-2 + every shortlist driver       M5  linear pool of M1 and M3 (learned weights)
+#
+# Drivers: the `decision: keep` entries of configs/driver_shortlist.yaml (rule and evidence in
+# docs/decisions.md and reports/driver_study.md). tests/test_shortlist_configs.py checks that this
+# list matches the shortlist, and that each transform matches the `positive` flag in series.yaml.
+#
+# Caution: palm_oil_usd is the ringgit price divided by the same-day USD/MYR rate (usdmyr_bnm),
+# so its USD returns contain that rate mechanically. A palm gain from usdmyr_bnm is partly this
+# link, not evidence of an economic effect. Soybean oil has no such link.
+#
+# Run (CPU: cap the threads at 4 first; a stopped run resumes when re-run; docs/run_backtests.md):
+#   python -m undercurrent.backtest.run --config configs/shortlist_bps.yaml
+#   python -m undercurrent.backtest.evaluate --run shortlist_bps --period test        # final report
+#   python -m undercurrent.backtest.evaluate --run shortlist_bps --period validation  # pruning
+
+run_name: shortlist_bps
+
+targets: [soybean_oil, palm_oil_usd]
+drivers: [brent, usdmyr_bnm, inr_usd, usd_index, nino34, corn, soybeans]
+
+horizon: [4, 1, 2, 8, 13]     # weeks; 4 = primary
+
+origins:
+  start: 2016-01-01
+  end: null
+  step_weeks: 4
+
+warmup_origins: 26
+
+quantile_levels: {start: 0.01, stop: 0.99, step: 0.01}
+
+models:
+  - type: random_walk
+    name: m0_random_walk
+
+  - type: chronos2
+    name: m1_chronos2
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda              # falls back to the CPU when there is no GPU
+    batch_size: 64
+    drivers: []               # target only
+
+  # Every shortlist driver as a past-only covariate. Prices, exchange rates and the dollar
+  # index as log levels; the Nino 3.4 anomaly (can be zero or negative) as it is.
+  - type: chronos2
+    name: m2_chronos2_shortlist
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda
+    batch_size: 64
+    use_covariates: true
+    covariate_transform:
+      brent: log
+      usdmyr_bnm: log
+      inr_usd: log
+      usd_index: log
+      nino34: none
+      corn: log
+      soybeans: log
+
+  # Each driver's past h-week move: log change for positive series, plain change for Nino 3.4.
+  # One coefficient per driver and commodity, pooled toward a shared mean.
+  - type: driver_model
+    name: m3_driver
+    features:
+      brent: log_change
+      usdmyr_bnm: log_change
+      inr_usd: log_change
+      usd_index: log_change
+      nino34: change
+      corn: log_change
+      soybeans: log_change
+    own_lag: false
+
+  - type: bps
+    name: m4_bps
+    agents: [m1_chronos2, m3_driver]
+    beta: 0.99                # state discount (weights drift slowly)
+    delta: 0.95               # volatility discount
+
+  - type: linear_pool
+    name: m5_linear_pool
+    agents: [m1_chronos2, m3_driver]
