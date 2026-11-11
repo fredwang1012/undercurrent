@@ -343,23 +343,23 @@ def driver_granger_table(
     :func:`granger_test` (HC3 Wald, lag order p chosen by BIC in 1..``max_lag`` on the same
     rows), on the weeks from ``start`` to the last week before ``split``. ``changes`` comes
     from :func:`observation_week_changes`, so each driver sits in the week its values
-    describe, as for the driver-to-driver correlations. Each pair uses the weeks where both
-    have a change and ``max_lag`` weeks of history; a pair with fewer than ``MIN_WEEKS`` of
-    them is NaN with ``note == "too short"``. ``p_holm`` adjusts across all ordered pairs.
+    describe, as for the driver-to-driver correlations. Lags are taken on the full weekly
+    index, so a missing week stays a gap instead of pairing changes further apart than their
+    lag. Each pair uses the weeks where ``effect`` and lags 1..``max_lag`` of both drivers are
+    present; a pair with fewer than ``MIN_WEEKS`` of them is NaN with ``note == "too short"``.
+    ``p_holm`` adjusts across all ordered pairs.
     """
     rows = []
     for cause, effect in itertools.permutations(drivers, 2):
-        pair = changes[[effect, cause]].dropna()
-        index = pair.index[max_lag:]
-        index = index[(index >= start) & (index < split)]
+        y, x = changes[effect], changes[cause]
+        design = pd.concat([y, _lags(y, max_lag, "y"), _lags(x, max_lag, "x")], axis=1).dropna()
+        index = design.index[(design.index >= start) & (design.index < split)]
         base = {"cause": cause, "effect": effect, "n": len(index)}
         if len(index) < MIN_WEEKS:
             nan = dict.fromkeys(("lags", "stat", "p_value"), np.nan)
             rows.append(base | nan | {"note": TOO_SHORT})
             continue
-        by_lag = {
-            p: granger_test(pair[effect], pair[cause], p, index) for p in range(1, max_lag + 1)
-        }
+        by_lag = {p: granger_test(y, x, p, index) for p in range(1, max_lag + 1)}
         p = min(by_lag, key=lambda lag: by_lag[lag]["bic"])
         result = {"lags": p, "stat": by_lag[p]["stat"], "p_value": by_lag[p]["p_value"]}
         rows.append(base | result | {"note": ""})

@@ -569,8 +569,9 @@ def _glance_section(
     weeks = pairwise["n"]
     lines += [
         f"For the kept drivers and the other grains candidate: each cell is the Holm p of a "
-        "Granger test (as above, univariate; lag order by BIC from 1 to "
-        f"{MV_MAX_LAG}, HC3) of whether the row driver's past weekly changes help predict the "
+        f"Granger test (the univariate test above, but with lag order by BIC from 1 to "
+        f"{MV_MAX_LAG} rather than 1 to {ds.MAX_LAG}; HC3) of whether the row driver's past "
+        "weekly changes help predict the "
         f"column driver's weekly change. Holm adjusts across {family}; "
         f"`*` marks a Holm p below {ALPHA}. Drivers sit in the "
         "week their values describe, as for the driver-to-driver correlations "
@@ -1086,8 +1087,10 @@ def _horizon_pair_section(
     lines = [
         f"### {R2_LONG} weeks vs {R2_SHORT} weeks",
         "",
-        f"H3L asked whether {R2_LONG} weeks is significantly better than {R2_SHORT} or only "
-        f"marginally. For every regression above with a Holm p below 0.05 at any horizon: R² at "
+        f"At the Nov 6 meeting H3L said {R2_LONG} weeks is long but worth keeping, that longer "
+        f"horizons have wider intervals, and asked how much better {R2_LONG} weeks is than "
+        f"{R2_SHORT}: a small gain might not hold on another sample. For every regression above "
+        f"with a Holm p below 0.05 at any horizon: R² at "
         f"{R2_SHORT} and at {R2_LONG} weeks on the same Fridays (those with rows at both "
         f"horizons whose {R2_LONG} forward weeks end inside the selection window, so the values "
         "can differ a little from the cards), and the difference in percentage points. Each "
@@ -1104,11 +1107,10 @@ def _horizon_pair_section(
         markdown_table(pd.DataFrame(rows)),
         "",
         f"In {starred} of {len(rows)} rows the interval of the difference excludes zero. "
-        f"A difference whose interval includes zero means this window does not show "
-        f"{R2_LONG} weeks to be better than {R2_SHORT}, only that it may be. For the "
-        f"backtest, a {R2_LONG}-week horizon has fewer non-overlapping periods than an "
-        f"{R2_SHORT}-week one, so its intervals are wider, as H3L noted: a gain at "
-        f"{R2_LONG} weeks has to be larger to be detected there.",
+        f"Our reading: where the interval includes zero, this window does not show {R2_LONG} "
+        f"weeks to be better than {R2_SHORT}; where it excludes zero, the gain is measured on "
+        "one window only (the selection window), and the Task 2 backtest is the other sample "
+        "on which it has to hold.",
     ]
     return "\n".join(lines)
 

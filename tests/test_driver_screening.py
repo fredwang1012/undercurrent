@@ -412,3 +412,21 @@ def test_r2_difference_is_paired_on_the_same_fridays():
     assert d["n"] == len(common)
     y, x = rows[13].loc[common, "y"], rows[13].loc[common, "x"]
     assert d["r2_long"] == pytest.approx(y.corr(x) ** 2)
+
+
+def test_driver_granger_lags_skip_a_gap_instead_of_closing_it():
+    rng = np.random.default_rng(7)
+    a = rng.normal(0, 0.02, len(WEEKS))
+    b = 0.5 * np.roll(a, 1) + rng.normal(0, 0.01, len(WEEKS))
+    changes = pd.DataFrame({"a": a, "b": b}, index=WEEKS).iloc[1:]
+    gap = changes.index[(changes.index >= "2012-03-02")][:10]
+    changes.loc[gap, "a"] = np.nan
+    start = pd.Timestamp("2009-01-02")
+    table = driver_granger_table(changes, ["a", "b"], start, SPLIT)
+    cell = table.set_index(["cause", "effect"])
+    window = changes.index[(changes.index >= start) & (changes.index < SPLIT)]
+    # a -> b needs b at t and a at t-1..t-4: the 10 gap weeks knock out t = gap + 1..4 weeks
+    assert cell.loc[("a", "b"), "n"] == len(window) - (len(gap) + 3)
+    # b -> a needs a at t and at t-1..t-4: the gap knocks out t = gap .. gap + 4 weeks
+    assert cell.loc[("b", "a"), "n"] == len(window) - (len(gap) + 4)
+    assert cell.loc[("a", "b"), "p_holm"] < 1e-6

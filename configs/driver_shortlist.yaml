@@ -10,7 +10,7 @@ drivers:
   - id: brent
     family: energy
     decision: keep
-    reason: "Energy member. Free daily source from 1987 (rule step 1; release dates come from ALFRED where its archive covers the series, otherwise from the fallback: observation date + 90th-percentile measured lag), and the clearest story: crude drives biodiesel blending demand for both oils. Selection-window evidence is null: h=4 beta palm +0.03 [-0.14, +0.26], soybean +0.08 [-0.07, +0.23]; Granger Holm p 1.000 for both. Kept as the energy member to carry into Task 2, not because it helps."
+    reason: "Energy member. Free daily source from 1987 (rule step 1; release dates come from ALFRED where its archive covers the series, otherwise from the fallback: observation date + 90th-percentile measured lag), and the clearest story: crude drives biodiesel blending demand for both oils. h=4 beta palm +0.03 [-0.14, +0.26], soybean +0.08 [-0.07, +0.23]; Granger Holm p 1.000 for both. 2 of its 26 lag correlations exclude zero, both with soybean oil (lag 11, -0.111 [-0.218, -0.003]; lag 13, +0.09 [+0.01, +0.18]), of opposite signs and about what chance alone gives (1.3 per card). Kept as the energy member to carry into Task 2, not because it helps."
   - id: ulsd_nyh_fred
     family: energy
     decision: drop
@@ -30,7 +30,7 @@ drivers:
   - id: brl_usd
     family: producer FX
     decision: drop
-    reason: "Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (question for Nov 6). 5 of its 26 lag correlations are starred (chance alone gives about 1.3 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.520); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000)."
+    reason: "Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (open question for H3L). 5 of its 26 lag correlations are starred (chance alone gives about 1.3 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.520); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000)."
   - id: cad_usd
     family: producer FX
     decision: drop

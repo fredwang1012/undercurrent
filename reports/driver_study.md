@@ -112,7 +112,7 @@ soybean_oil (17 parameters, 26.5 rows per parameter):
 
 ### Driver-to-driver Granger
 
-For the kept drivers and the other grains candidate: each cell is the Holm p of a Granger test (as above, univariate; lag order by BIC from 1 to 4, HC3) of whether the row driver's past weekly changes help predict the column driver's weekly change. Holm adjusts across all 56 off-diagonal cells; `*` marks a Holm p below 0.05. Drivers sit in the week their values describe, as for the driver-to-driver correlations (390 to 417 weeks per pair).
+For the kept drivers and the other grains candidate: each cell is the Holm p of a Granger test (the univariate test above, but with lag order by BIC from 1 to 4 rather than 1 to 13; HC3) of whether the row driver's past weekly changes help predict the column driver's weekly change. Holm adjusts across all 56 off-diagonal cells; `*` marks a Holm p below 0.05. Drivers sit in the week their values describe, as for the driver-to-driver correlations (353 to 417 weeks per pair).
 
 How to read it: a starred cell means one driver's moves tend to precede the other's in this window, so the two carry partly the same information with a delay; it does not show that one causes the other.
 
@@ -122,10 +122,10 @@ How to read it: a starred cell means one driver's moves tend to precede the othe
 | usdmyr_bnm | 1.000 |  | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
 | inr_usd | 1.000 | 1.000 |  | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
 | usd_index | 1.000 | 0.391 | 1.000 |  | 1.000 | 1.000 | 1.000 | 1.000 |
-| nino34 | 1.000 | 1.000 | 0.391 | 1.000 |  | 1.000 | 1.000 | 1.000 |
-| corn | 0.902 | 1.000 | 1.000 | 1.000 | 1.000 |  | 1.000 | 1.000 |
-| soybeans | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0.391 |  | 1.000 |
-| wheat | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0.598 | 1.000 |  |
+| nino34 | 1.000 | 1.000 | 0.387 | 1.000 |  | 1.000 | 1.000 | 1.000 |
+| corn | 0.919 | 1.000 | 1.000 | 1.000 | 1.000 |  | 1.000 | 1.000 |
+| soybeans | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0.387 |  | 1.000 |
+| wheat | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |  |
 
 ## Final driver selection
 
@@ -160,12 +160,12 @@ Every candidate with its decision and reason, including candidates that have no 
 
 | id | family | decision | reason |
 |---|---|---|---|
-| brent | energy | keep | Energy member. Free daily source from 1987 (rule step 1; release dates come from ALFRED where its archive covers the series, otherwise from the fallback: observation date + 90th-percentile measured lag), and the clearest story: crude drives biodiesel blending demand for both oils. Selection-window evidence is null: h=4 beta palm +0.03 [-0.14, +0.26], soybean +0.08 [-0.07, +0.23]; Granger Holm p 1.000 for both. Kept as the energy member to carry into Task 2, not because it helps. |
+| brent | energy | keep | Energy member. Free daily source from 1987 (rule step 1; release dates come from ALFRED where its archive covers the series, otherwise from the fallback: observation date + 90th-percentile measured lag), and the clearest story: crude drives biodiesel blending demand for both oils. h=4 beta palm +0.03 [-0.14, +0.26], soybean +0.08 [-0.07, +0.23]; Granger Holm p 1.000 for both. 2 of its 26 lag correlations exclude zero, both with soybean oil (lag 11, -0.111 [-0.218, -0.003]; lag 13, +0.09 [+0.01, +0.18]), of opposite signs and about what chance alone gives (1.3 per card). Kept as the energy member to carry into Task 2, not because it helps. |
 | ulsd_nyh_fred | energy | drop | Near-duplicate of Brent: same-week correlation +0.83 [+0.79, +0.87] (0.7 or more), and +0.93 [+0.90, +0.96] with diesel_gulf. One energy member is kept. h=4 beta palm +0.00 [-0.16, +0.23], soybean +0.06 [-0.09, +0.22]. Still used inside the POGO ratio. |
 | diesel_gulf | energy | drop | Near-duplicate of Brent (+0.83 [+0.79, +0.87]) and of NY Harbor diesel (+0.93 [+0.90, +0.96]). h=4 beta palm +0.00 [-0.16, +0.22], soybean +0.05 [-0.10, +0.20]. One lag-7 correlation with soybean oil excludes zero (+0.12 [+0.03, +0.20]), among 26 lag correlations on this card, so it is not read as a signal. |
 | natural_gas | energy | drop | Second energy member and not a near-duplicate (+0.19 [+0.11, +0.28] with Brent), so it is dropped on the one-per-family step: Brent has the clearer story for both oils. Its story is fertilizer cost, and no free weekly fertilizer series exists (see fertilizers). h=4 beta palm +0.04 [-0.07, +0.13], soybean +0.06 [-0.02, +0.15]. One of its 26 lag correlations excludes zero (soybean oil lag 13, -0.089 [-0.175, -0.002]), about what chance alone gives (1.3 per card). |
 | usdmyr_bnm | producer FX | keep | Only producer FX member, for palm (Malaysia is the producer). Free daily BNM source from 2003, released the next day. Caution: palm_oil_usd is built by dividing the ringgit price by this same-day rate, so its correlation with the rate is partly mechanical and is not evidence of an economic effect on palm. Not a near-duplicate of the kept dollar index (+0.61 [+0.56, +0.67], below 0.7). Palm h=4 beta -0.25 [-0.95, +0.35] (h=4 Holm p 1.000). On soybean oil, where there is no mechanical link, h=4 beta -0.59 [-1.21, -0.11]* (h=4 p 0.020, h=4 Holm p 0.294) and Granger p 0.012 (Granger Holm p 0.174): neither is significant after adjusting across the 15 drivers. |
-| brl_usd | producer FX | drop | Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (question for Nov 6). 5 of its 26 lag correlations are starred (chance alone gives about 1.3 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.520); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000). |
+| brl_usd | producer FX | drop | Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (open question for H3L). 5 of its 26 lag correlations are starred (chance alone gives about 1.3 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.520); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000). |
 | cad_usd | producer FX | drop | Canada is the largest canola exporter, but no canola series is available, and producer FX keeps one member (USD/MYR). Near-duplicate of the dollar index: +0.81 [+0.75, +0.87]. h=4 beta palm -0.11 [-0.61, +0.39], soybean -0.18 [-0.57, +0.27]. |
 | cny_usd | buyer FX | drop | Buyer FX keeps one member, and India has the clearer story for both oils (largest vegetable oil importer); China matters mainly for soybeans, and the yuan is a managed rate, so weekly moves are small. Not a near-duplicate of the dollar index (+0.29 [+0.21, +0.38]). h=4 beta palm +0.89 [-1.47, +3.48], soybean -0.75 [-2.71, +1.13]: intervals too wide to say anything. |
 | inr_usd | buyer FX | keep | Buyer FX member. Free daily FRED H.10 source from 1973. India is the largest vegetable oil importer, so the story covers both oils. Not a near-duplicate of the dollar index (+0.58 [+0.50, +0.64]) or of USD/MYR (+0.49 [+0.41, +0.58]). h=4 beta palm -0.44 [-1.16, +0.26], soybean -0.46 [-1.04, +0.08] (h=4 Holm p 1.000 for both). |
@@ -241,7 +241,7 @@ Every regression above with a Holm p below 0.05, refitted on parts of the select
 
 ### 13 weeks vs 8 weeks
 
-H3L asked whether 13 weeks is significantly better than 8 or only marginally. For every regression above with a Holm p below 0.05 at any horizon: R² at 8 and at 13 weeks on the same Fridays (those with rows at both horizons whose 13 forward weeks end inside the selection window, so the values can differ a little from the cards), and the difference in percentage points. Each resample draws one set of moving-block indices and applies it to both horizons (paired; block 26, twice the longer horizon; 5000 resamples, seed 20261016). `*` marks a difference whose interval excludes zero.
+At the Nov 6 meeting H3L said 13 weeks is long but worth keeping, that longer horizons have wider intervals, and asked how much better 13 weeks is than 8: a small gain might not hold on another sample. For every regression above with a Holm p below 0.05 at any horizon: R² at 8 and at 13 weeks on the same Fridays (those with rows at both horizons whose 13 forward weeks end inside the selection window, so the values can differ a little from the cards), and the difference in percentage points. Each resample draws one set of moving-block indices and applies it to both horizons (paired; block 26, twice the longer horizon; 5000 resamples, seed 20261016). `*` marks a difference whose interval excludes zero.
 
 | target | driver | Holm p < 0.05 at h | R² h=8 [95% CI] | R² h=13 [95% CI] | R²(13) − R²(8) [95% CI] | n (weeks) |
 |---|---|---|---|---|---|---|
@@ -250,7 +250,7 @@ H3L asked whether 13 weeks is significantly better than 8 or only marginally. Fo
 | palm_oil_usd | rain_palm | 13 | 0.3% [0.0%, 2.3%] | 3.3% [0.5%, 9.3%] | +3.0 [-0.3, +8.7] points | 391 |
 | soybean_oil | nino34 | 13 | 3.2% [0.0%, 8.8%] | 18.9% [6.7%, 32.6%] | +15.7 [+6.1, +26.9] points* | 429 |
 
-In 2 of 4 rows the interval of the difference excludes zero. A difference whose interval includes zero means this window does not show 13 weeks to be better than 8, only that it may be. For the backtest, a 13-week horizon has fewer non-overlapping periods than an 8-week one, so its intervals are wider, as H3L noted: a gain at 13 weeks has to be larger to be detected there.
+In 2 of 4 rows the interval of the difference excludes zero. Our reading: where the interval includes zero, this window does not show 13 weeks to be better than 8; where it excludes zero, the gain is measured on one window only (the selection window), and the Task 2 backtest is the other sample on which it has to hold.
 
 ## Coverage
 
@@ -317,7 +317,7 @@ Driver decisions are in the Shortlist above.
 
 ### brent
 
-**Decision: keep.** Energy member. Free daily source from 1987 (rule step 1; release dates come from ALFRED where its archive covers the series, otherwise from the fallback: observation date + 90th-percentile measured lag), and the clearest story: crude drives biodiesel blending demand for both oils. Selection-window evidence is null: h=4 beta palm +0.03 [-0.14, +0.26], soybean +0.08 [-0.07, +0.23]; Granger Holm p 1.000 for both. Kept as the energy member to carry into Task 2, not because it helps.
+**Decision: keep.** Energy member. Free daily source from 1987 (rule step 1; release dates come from ALFRED where its archive covers the series, otherwise from the fallback: observation date + 90th-percentile measured lag), and the clearest story: crude drives biodiesel blending demand for both oils. h=4 beta palm +0.03 [-0.14, +0.26], soybean +0.08 [-0.07, +0.23]; Granger Holm p 1.000 for both. 2 of its 26 lag correlations exclude zero, both with soybean oil (lag 11, -0.111 [-0.218, -0.003]; lag 13, +0.09 [+0.01, +0.18]), of opposite signs and about what chance alone gives (1.3 per card). Kept as the energy member to carry into Task 2, not because it helps.
 
 - **Story:** Vegetable oils are blended into biodiesel. When crude rises, blending pays more and demand for oil rises. Brent and WTI move almost together, so only one of them is used.
 - **Family:** energy
@@ -607,7 +607,7 @@ By horizon: soybean_oil's next h-week change on usdmyr_bnm's past h-week change
 
 ### brl_usd
 
-**Decision: drop.** Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (question for Nov 6). 5 of its 26 lag correlations are starred (chance alone gives about 1.3 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.520); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000).
+**Decision: drop.** Near-duplicate of the kept dollar index: same-week correlation +0.73 [+0.64, +0.79] (0.7 or more). Brazil is the largest soybean exporter, so this is the soybean producer currency, and it could replace the dollar index if H3L prefers commodity-specific FX (open question for H3L). 5 of its 26 lag correlations are starred (chance alone gives about 1.3 per card, and stars cluster): soybean lags 3, 5 and 7, all negative, which is the story's sign (a weaker real encourages Brazilian sales), and palm lags 5 (negative) and 6 (positive). Soybean h=4 beta -0.24 [-0.54, +0.08] (h=4 p 0.149, h=4 Holm p 1.000) and Granger p 0.040 (Granger Holm p 0.520); palm h=4 beta -0.24 [-0.65, +0.17] (h=4 Holm p 1.000).
 
 - **Story:** Brazil is the largest soybean exporter. A weak producer currency pushes exports and lowers USD prices, so a weaker real encourages Brazilian sales, which weighs on soybean prices.
 - **Family:** producer FX

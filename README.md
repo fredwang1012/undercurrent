@@ -76,7 +76,7 @@ Which drivers: answered by H3L's Oct 23 list. The shortlist from it is in the dr
 3. **Freight.** Answered on Nov 6: H3L has no Baltic Dry Index licence, so freight is dropped and reported as a limitation.
 4. **Weather.** Is H3L sending a dataset, or are NASA POWER rain and Niño 3.4 enough?
 5. **Terms.** Are MPOB and CARD/USDA acceptable for academic use and publishing?
-6. **Horizons.** 4 weeks primary, with 1, 8 and 13?
+6. **Horizons.** Answered on Nov 6: H3L asked for 1, 2, 4, 8 and 13 weeks (the business usually wants 1 and 2 weeks); 13 weeks is kept. The driver study now runs all five.
 7. **M2 covariates.** Switch from log levels to log returns, per H3L's rule 5 ("Use log returns, not levels.")?
 8. **Dollar index or BRL.** We keep the dollar index and drop USD/BRL as a near-duplicate (+0.73 [+0.64, +0.79]). Would H3L rather have BRL, the soybean producer currency, in its place?
 9. **Corn or wheat.** Decided by a rule set on Nov 10 before the multivariate Granger test was run: keep wheat only if it alone of the two has a multivariate Holm p below 0.05 on at least one oil, otherwise corn. Neither does (wheat 0.244 on palm and 1.000 on soybean oil; corn 1.000 on both), so corn is kept and wheat dropped.
