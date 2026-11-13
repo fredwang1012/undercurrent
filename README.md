@@ -126,6 +126,7 @@ python -m undercurrent.backtest.evaluate --run poc_bps           # writes report
 configs/            run configs (targets, drivers, horizons, models) and series.yaml
 data/               raw/ and clean/, gitignored (data/README.md)
 docs/               pipeline.md, models.md, drivers.md, brent.md
+explore/            exploration runs, not deliverables (explore/README.md)
 notebooks/          deliverable notebook
 reports/            results
 src/undercurrent/   data/ (one folder per series), models/, backtest/

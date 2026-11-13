@@ -2,6 +2,12 @@
 
 Sandbox for exploratory models and runs. **Nothing outside this folder is changed**: code here imports the main `undercurrent` package read-only, and any main-package code that needs changes is copied into `explore/src/` first. Deleting `explore/` returns the project to exactly its previous state.
 
+**What is in the repository.** The code of the 2026-11-11 runs on the rate signal, the same-day futures and the no-driver average: `src/driver_universe.py`, `src/futures_data.py`, `src/rate_signal.py`, `src/futures_signal.py`, `src/random_walk_ewma.py` and `src/no_driver_average.py`. The other files named below (`src/experiment.py`, the other `src/` modules, `configs/` and `tests/`) are not committed; those experiments are reported here as notes only.
+
+**Data rule.** The futures prices come from Yahoo Finance, whose terms do not allow automated download. The project uses public data only, so every result below that uses the futures is exploration and does not go into a deliverable. The no-driver average and the rate signal use public data only.
+
+**Check against main (2026-11-12).** The four-weekly rows of the no-driver average table were recomputed from main's `shortlist_bps` run (M0 and M1) and `src/random_walk_ewma.py`: the gains agree within 0.1 percentage points and the interval ends within 0.2. The futures results could not be rerun, because the futures data is not in the repository.
+
 ```
 explore/
 ├── src/            exploration code (models, conformal recalibration, runner)
@@ -14,7 +20,18 @@ explore/
 
 ## Run
 
-From the repository root, with the project environment (`pip install -e .` done once):
+From the repository root, with the project environment (`pip install -e .` done once). The code for these runs is in the repository:
+
+```bash
+python explore/src/driver_universe.py                 # wide-search drivers and the palm target in USD (needs FRED_API_KEY)
+python explore/src/futures_data.py                    # same-day futures (Yahoo Finance; exploration only)
+python explore/src/rate_signal.py                     # rate signal backtest
+python explore/src/futures_signal.py --grid 4weekly   # futures through both routes
+python explore/src/futures_signal.py --grid weekly
+python explore/src/no_driver_average.py               # after the futures and rate runs
+```
+
+The commands of the earlier experiments (their code is not committed):
 
 ```bash
 python explore/src/experiment.py --config explore/configs/volatility_baselines.yaml

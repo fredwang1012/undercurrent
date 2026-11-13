@@ -14,6 +14,8 @@ Usage (from the repository root, after ``explore/src/driver_universe.py``)::
     python explore/src/rate_signal.py --placebo 104   # negative control: yield shifted 104 weeks
 """
 
+# ruff: noqa: B023  (each lambda is called inside ``cached`` before the loop moves on)
+
 from __future__ import annotations
 
 import argparse

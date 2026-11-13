@@ -221,7 +221,7 @@ def fetch_fred(key: str, universe: pd.DataFrame) -> tuple[list[pd.DataFrame], li
     status = dict.fromkeys(paths, "ok")
     with ThreadPoolExecutor(max_workers=2) as pool:
         for n, (fid, result) in enumerate(
-            zip(todo, pool.map(lambda f: _fetch_one(key, f, paths[f]), todo)), 1
+            zip(todo, pool.map(lambda f: _fetch_one(key, f, paths[f]), todo), strict=True), 1
         ):
             status[fid] = result
             if n % 25 == 0:
