@@ -1,0 +1,46 @@
+# Earlier results: Task 1 and the first driver screening
+
+Results from before the driver study and the Nov 13 shortlist backtest, moved here from the README on 2026-11-12. The current results are in the [README](../README.md) and the [Nov 13 summary](2026-11-13_meeting_summary.md).
+
+## Task 1 findings (Oct 30)
+
+Run of 2026-10-28: 115 scored origins (Dec 2017 to Sep 2026), every 4 weeks, horizons 1, 4, 8, 13 weeks, Brent as the driver. Full tables: [`reports/poc_bps_evaluation.md`](poc_bps_evaluation.md).
+
+4-week horizon (CRPS, lower is better; coverage of the 90% interval, nominal 0.90). Every value on this page comes with its 95% CI in brackets, from a moving-block bootstrap over forecast origins (block 4, 5000 resamples, seed 20261016). Relative differences are the CRPS change as a share of the reference model's CRPS.
+
+_4-week horizon, value [95% CI] (moving-block bootstrap over origins). Generated from `results/poc_bps`._
+
+| Model | Palm (USD) CRPS | Palm (USD) cover 90% | Soybean CRPS | Soybean cover 90% |
+|---|---|---|---|---|
+| M0 random walk | 0.0464 [0.0379, 0.0577] | 0.90 [0.83, 0.96] | 0.0448 [0.0376, 0.0534] | 0.85 [0.77, 0.91] |
+| M1 Chronos-2 | 0.0449 [0.0363, 0.0565] | 0.84 [0.76, 0.91] | 0.0443 [0.0369, 0.0530] | 0.80 [0.71, 0.87] |
+| M2 Chronos-2 + Brent (Path A) | 0.0445 [0.0358, 0.0564] | 0.88 [0.80, 0.94] | 0.0452 [0.0375, 0.0540] | 0.83 [0.76, 0.90] |
+| M3 driver model | 0.0469 [0.0384, 0.0582] | 0.91 [0.85, 0.97] | 0.0445 [0.0375, 0.0529] | 0.86 [0.79, 0.91] |
+| M4 BPS of M1 + M3 (Path B) | 0.0468 [0.0385, 0.0583] | 0.91 [0.83, 0.97] | 0.0445 [0.0374, 0.0525] | 0.87 [0.79, 0.93] |
+| M5 linear pool of M1 + M3 | 0.0452 [0.0367, 0.0567] | 0.87 [0.79, 0.93] | 0.0441 [0.0367, 0.0525] | 0.82 [0.73, 0.89] |
+
+1. **No informative driver yet, so Path A vs Path B is not decided.** Brent adds nothing detectable by either route: as a covariate (M2 vs M1) or in the driver model (M3 never beats the random walk). With a driver that carries no signal, neither path can add value, so the comparison says little about which path is better. That test needs a driver that helps (Task 2).
+2. **Head to head with Brent (primary, M4 vs M2 at 4 weeks):** palm, M2 is 5.1% better than M4 [1.0%, 8.5%]; soybean, M4 is 1.5% better [−2.3%, +6.0%] and pooled M2 is 1.8% better [−1.8%, +4.8%], both no detectable difference.
+3. **BPS fixes Chronos-2's overconfidence.** Chronos-2's 90% intervals cover 84% [76%, 91%] of outcomes on palm and 80% [71%, 87%] on soybean, below nominal; M4's cover 91% [83%, 97%] and 87% [79%, 93%], consistent with 90%. Paired on the same dates, M4 covers 7 points more often than M1 on both oils (palm +7.0 [+2.6, +12.2], soybean +7.0 [+2.6, +12.2]). This comes from recalibrating Chronos-2, not from Brent. The wider intervals cost CRPS on palm, where M4 also loses to M1 (4.2% worse [1.1%, 7.0%]) and M5 (3.4% worse [0.9%, 5.9%]).
+4. **Chronos-2 beats the random walk only on palm at 4 weeks** (3.3% better [0.2%, 6.1%]). Nothing differs at 1, 8 or 13 weeks except M3 losing to M0 on palm at 8 weeks (2.4% worse [0.1%, 4.6%]). Of the 72 CRPS comparisons in the report (6 pairs × 4 horizons × palm, soybean, pooled), 6 exclude 0; about 4 would by chance, so only the pre-specified primary comparison carries weight on its own.
+5. Earlier work agrees: the Oct 15 baselines ([`2026-10-15_baselines.md`](2026-10-15_baselines.md)) and the driver screening below found no driver that helps.
+
+## Drivers tested before the driver study (Oct 15 to Oct 30)
+
+Targets: palm oil (main focus) and soybean oil. Every driver enters at its release date. "Change" is the CRPS change against Chronos-2 alone (M1) at 4 weeks with its 95% block-bootstrap CI; positive = the driver helps. Task 1 values are exact; the screening and Oct 15 values are derived from those reports' 4-decimal CIs, so their bounds are good to about 0.1 point.
+
+| Driver | Group | What it is | Tested on | Change vs M1 [95% CI] |
+|---|---|---|---|---|
+| Brent crude | energy | FRED `DCOILBRENTEU`, first-release values | palm and soybean (Oct 15, Task 1) | Task 1 (USD): palm +0.8% [−1.4%, +2.7%], soybean −1.9% [−5.1%, +0.7%]; earlier runs, palm: +0.6% [−2.5%, +3.8%] (screening), +1.2% [−2.0%, +4.5%] (Oct 15) |
+| POGO | energy | palm price / NY Harbor diesel price, both in USD/t | palm | +0.1% [−2.2%, +2.5%] |
+| Brent + POGO | energy | both together | palm | +1.3% [−2.2%, +5.1%] |
+| Niño 3.4 | weather | NOAA sea-surface temperature anomaly | palm | +0.6% [−1.8%, +3.3%] |
+| Niño 3.4 lagged 26 / 52 weeks | weather | El Niño hits palm yields months later | palm | +0.9% [−2.2%, +4.2%] |
+| Palm-belt rainfall | weather | NASA POWER, mean of 5 Malaysian / Indonesian points | palm | +2.0% [−0.2%, +4.2%] |
+| Freight PPI | freight | US deep-sea freight producer price index, monthly | palm | 0.0% [−3.3%, +3.6%] |
+| Soybean oil price (IMF, monthly) | substitute | FRED `PSOILUSDM` | palm | +0.2% [−2.5%, +2.7%] |
+| Soybean oil price (Iowa, weekly) | substitute | USDA, from 2018-11 only | palm | +0.3% [−0.9%, +1.6%] |
+| All of the above | | together | palm | +1.5% [−2.7%, +6.0%] |
+| Palm oil exports | demand | MPOB monthly export tonnes | palm and soybean | smoke test only (7 origins), not scored |
+
+With about ten drivers tested, one landing near the edge of its interval is what chance alone would produce, so rainfall is a hypothesis to retest in Task 2 (on new data, chosen before looking at results), not evidence. The palm screening used 114 scored origins (2018–2026) with MYR prices; shuffled and shifted versions of POGO (negative controls) scored the same as the real one, as expected. Full tables are on the `data/drivers` branch (`reports/drivers_results.md`).
