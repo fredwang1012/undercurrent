@@ -13,10 +13,10 @@ We forecast palm oil and soybean oil prices 1 to 13 weeks ahead, and ask one que
 
 So far neither path helps, because the drivers we can get publicly don't tell us much about where prices go next.
 
-- **Chronos-2 is no better than assuming the price won't change.** That holds at every horizon, for both oils.
+- **Chronos-2 is no better than assuming the price won't change.** That holds at every horizon, for both oils. By average error it ranks anywhere from 1st to 5th of the six models, depending on the oil and the horizon.
 - **Adding our 7 drivers doesn't help,** by either path. So we can't yet say which path is better.
 - **BPS does make the forecast ranges more honest on soybean oil.** Chronos-2's 90% ranges held the real outcome only 79% of the time; with BPS it is 85%. On palm oil BPS overdoes it (97%).
-- **No driver passes a Granger test,** which asks whether a driver's past helps predict the price. No driver predicts another driver either.
+- **No driver passes a Granger test,** which asks whether a driver's past helps predict the price. We tested each driver alone and all of them together. No driver predicts another driver either.
 - **Forecasting 13 weeks ahead is not shown to be better than 8.** A weather index, Niño 3.4, looked promising at 13 weeks in the 2007–2015 data, but it didn't hold up in the backtest.
 - **The further ahead we forecast, the wider the range:** about 4 times wider at 13 weeks than at 1 week.
 
@@ -55,7 +55,7 @@ The next table compares two models on the same forecast dates. A positive number
 | Drivers through BPS (M4 vs M1) | −3.9% [−8.2%, +0.3%] | +0.4% [−3.2%, +5.1%] |
 | Path B vs Path A (M4 vs M2) | −2.6% [−8.4%, +1.6%] | +3.3% [−2.2%, +7.9%] |
 
-Every interval here includes zero. Across all five horizons we found one clear difference: BPS is worse than Chronos-2 alone on palm oil at 2 weeks (−4.7% [−9.2%, −0.1%]).
+Every interval here includes zero. Across all five horizons, the only clear differences are on palm oil at 2 weeks, where the driver model and BPS do worse: BPS against Chronos-2 alone is −4.7% [−9.2%, −0.1%], and the driver model against the random walk is −3.2% [−5.9%, −0.3%].
 
 ## Figures
 
@@ -97,18 +97,6 @@ Yifei tried ideas outside the project's design, in [`explore/`](explore/README.m
 - **A driver known the same day helps a little at 1 week.** Giving Chronos-2 each oil's own futures price lowers the error by 0.8% [0.0%, 1.6%] on soybean oil and 1.5% [0.6%, 2.4%] on palm. Part of that is simply a fresher price. **The futures data comes from Yahoo Finance, which the project can't use.**
 - **Averaging Chronos-2 with a random walk, no drivers,** beats Chronos-2 alone at 1 week by 3.3% [1.2%, 6.1%] and 2.3% [0.5%, 4.0%], but it doesn't beat the random walk itself. This uses public data, and we reproduced it.
 - **At 4 weeks or longer, nothing helped.**
-
-## Open questions for H3L
-
-1. **Data terms.** Can we use MPOB, CARD and USDA data for academic work and publishing?
-2. **Dollar index or BRL?** We kept the dollar index, since the two move together.
-3. **Niño 3.4 at 13 weeks.** Should Task 2 keep testing it? Is there a longer weather history?
-4. **The "2014" data.** Was the other group's source Statista? It's paid and monthly.
-5. **Non-commercial terms.** Do the Chinese exchanges' and CEPEA's terms cover this project? They have canola and sugar.
-6. **Argentina's official export prices (MAGyP).** Can we use them? They go back daily to 1993.
-7. **Price figures.** Can the repo show prices, not only price changes?
-
-Still open from earlier: which commodities to add in Task 2, whether H3L is sending weather data, and whether M2 should take the drivers as changes, not levels.
 
 ## What's next
 
