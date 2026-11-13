@@ -1,29 +1,43 @@
 # Undercurrent
 
-CSC2701 project with Unilever Horizon3 AI Labs (H3L). Team: The Unsupervised.
+A CSC2701 project with Unilever Horizon3 AI Labs (H3L). Team: The Unsupervised.
 
-**Question.** Should commodity price drivers go straight into a foundation model, or into a separate model that is then combined with it?
+We forecast palm oil and soybean oil prices 1 to 13 weeks ahead, and ask one question:
 
-- **Path A:** Chronos-2 with the drivers as covariates (M2).
-- **Path B:** a Bayesian driver model (M3) combined with Chronos-2 by Bayesian Predictive Synthesis (M4).
+**When outside information might move a price (oil, exchange rates, weather), is it better to give it straight to a foundation model, or to a separate model and then combine the two?**
 
-Targets: palm oil and soybean oil, in USD. Primary comparison: **M4 vs M2 at 4 weeks**, by CRPS.
+- **Path A:** give the drivers straight to Chronos-2, Amazon's pretrained forecasting model.
+- **Path B:** build a small model on the drivers, then combine it with Chronos-2 using Bayesian Predictive Synthesis (BPS).
 
-## Findings (Nov 13)
+## What we found (Nov 13)
 
-- **Chronos-2 vs random walk:** no detectable difference at any horizon, on either oil.
-- **Adding the 7 drivers:** no detectable gain, as covariates (M2) or through BPS (M4).
-- **Path A vs Path B:** undecided.
-- **BPS:** changes interval width, not accuracy. Soybean oil coverage 0.79 to 0.85; palm too wide (0.97).
-- **Granger tests:** no driver passes, alone or given the others. No driver predicts another.
-- **13 weeks vs 8:** not shown to be better. Niño 3.4 stands out at 13 weeks in 2007–2015 (R² about 19%), with no gain in the backtest.
-- **Interval width:** about 4 times wider at 13 weeks than at 1 week.
+So far neither path helps, because the drivers we can get publicly don't tell us much about where prices go next.
 
-Test period: 2021–2026, one forecast every 4 weeks, 72 to 75 per horizon. Brackets are 95% CIs. Positive = the first model is better.
+- **Chronos-2 is no better than assuming the price won't change.** That holds at every horizon, for both oils.
+- **Adding our 7 drivers doesn't help,** by either path. So we can't yet say which path is better.
+- **BPS does make the forecast ranges more honest on soybean oil.** Chronos-2's 90% ranges held the real outcome only 79% of the time; with BPS it is 85%. On palm oil BPS overdoes it (97%).
+- **No driver passes a Granger test,** which asks whether a driver's past helps predict the price. No driver predicts another driver either.
+- **Forecasting 13 weeks ahead is not shown to be better than 8.** A weather index, Niño 3.4, looked promising at 13 weeks in the 2007–2015 data, but it didn't hold up in the backtest.
+- **The further ahead we forecast, the wider the range:** about 4 times wider at 13 weeks than at 1 week.
 
-## Results at 4 weeks (test period)
+These results use forecasts made from 2021 to 2026, one every 4 weeks. On 2018–2020, Chronos-2 did beat the no-change forecast on palm oil (7.3% lower error at 4 weeks [3.5%, 10.8%]); that edge is gone in 2021–2026.
 
-| Model | Palm CRPS | Palm 90% coverage | Soybean oil CRPS | Soybean oil 90% coverage |
+## The models
+
+| | Model | In plain words |
+|---|---|---|
+| M0 | Random walk | Assumes no change. The baseline to beat |
+| M1 | Chronos-2 | The pretrained model, used as it comes, on the price history alone |
+| M2 | Chronos-2 + drivers | **Path A** |
+| M3 | Driver model | Our own regression of the price change on the drivers |
+| M4 | BPS of M1 + M3 | **Path B** |
+| M5 | Linear pool of M1 + M3 | A simpler way to combine the two |
+
+## Results at 4 weeks
+
+CRPS is the forecast error: lower is better. Coverage is how often the real outcome fell inside the model's 90% range, so it should be close to 0.90.
+
+| Model | Palm CRPS | Palm coverage | Soybean oil CRPS | Soybean oil coverage |
 |---|---|---|---|---|
 | M0 random walk | 0.0456 | 0.91 | 0.0519 | 0.80 |
 | M1 Chronos-2 | 0.0451 | 0.87 | 0.0519 | 0.79 |
@@ -32,22 +46,24 @@ Test period: 2021–2026, one forecast every 4 weeks, 72 to 75 per horizon. Brac
 | M4 BPS of M1 + M3 (Path B) | 0.0469 | 0.97 | 0.0517 | 0.85 |
 | M5 linear pool of M1 + M3 | 0.0452 | 0.88 | 0.0517 | 0.80 |
 
-| Comparison at 4 weeks | Palm | Soybean oil |
+The next table compares two models on the same forecast dates. A positive number means the first model had the lower error. The brackets are the 95% confidence interval: if it includes zero, the difference could be chance.
+
+| Comparison | Palm | Soybean oil |
 |---|---|---|
 | Chronos-2 vs random walk (M1 vs M0) | +1.1% [−2.9%, +5.1%] | −0.1% [−7.0%, +6.1%] |
-| Drivers as covariates (M2 vs M1) | −1.2% [−4.1%, +3.2%] | −3.0% [−6.5%, +2.3%] |
+| Drivers fed to Chronos-2 (M2 vs M1) | −1.2% [−4.1%, +3.2%] | −3.0% [−6.5%, +2.3%] |
 | Drivers through BPS (M4 vs M1) | −3.9% [−8.2%, +0.3%] | +0.4% [−3.2%, +5.1%] |
 | Path B vs Path A (M4 vs M2) | −2.6% [−8.4%, +1.6%] | +3.3% [−2.2%, +7.9%] |
 
-Every interval includes zero. Across all horizons, one difference is detectable: M4 worse than M1 on palm at 2 weeks (−4.7% [−9.2%, −0.1%]).
+Every interval here includes zero. Across all five horizons we found one clear difference: BPS is worse than Chronos-2 alone on palm oil at 2 weeks (−4.7% [−9.2%, −0.1%]).
 
 ## Figures
 
-**Cross-correlation diagram** (lags 1 to 13, 2007–2015):
+**How each driver lines up with later price moves** (lags of 1 to 13 weeks, 2007–2015 data):
 
 ![Cross-correlation diagram](reports/figures/driver_study/cross_correlation_overview.png)
 
-**Chronos-2 zero-shot, 4 weeks, test period** (returns, not prices):
+**What Chronos-2 forecasts on its own, 4 weeks ahead.** The line is its middle forecast, the bands are its 80% and 90% ranges, and the dots are what happened. These show price changes, not prices.
 
 ![Chronos-2 zero-shot, palm oil, 4 weeks](reports/figures/shortlist_bps_test/m1_chronos2_palm_oil_usd_h4.png)
 
@@ -55,75 +71,75 @@ Every interval includes zero. Across all horizons, one difference is detectable:
 
 ## Reports
 
-- Every horizon, more figures, the data search: [`reports/2026-11-13_meeting_summary.md`](reports/2026-11-13_meeting_summary.md)
-- Models and BPS: [`reports/shortlist_bps_evaluation_test.md`](reports/shortlist_bps_evaluation_test.md)
-- Chronos-2 with each driver alone: [`reports/shortlist_chronos_each_evaluation_test.md`](reports/shortlist_chronos_each_evaluation_test.md)
-- Driver selection: [`reports/driver_study.md`](reports/driver_study.md)
+- Every horizon, more figures and the data search: [`reports/2026-11-13_meeting_summary.md`](reports/2026-11-13_meeting_summary.md)
+- All six models: [`reports/shortlist_bps_evaluation_test.md`](reports/shortlist_bps_evaluation_test.md)
+- Chronos-2 with each driver on its own: [`reports/shortlist_chronos_each_evaluation_test.md`](reports/shortlist_chronos_each_evaluation_test.md)
+- How we chose the drivers: [`reports/driver_study.md`](reports/driver_study.md)
 
-## Decisions
+## Decisions so far
 
-| Date | Decision |
-|---|---|
-| Nov 6 | **Public data only:** H3L has no licences. Freight, soybean meal, canola and sugar dropped. |
-| Nov 6 | **Horizons:** 1, 2, 4, 8 and 13 weeks. |
-| Nov 6 | **7 drivers,** chosen on 2007–2015 data: Brent, USD/MYR, INR, dollar index, Niño 3.4, corn, soybeans. |
-| Nov 10 | **Corn kept over wheat,** by a rule set before the test. |
-| Nov 10 | **Validation to 2020, test from 2021.** |
-| Nov 10 | **Pruning drops corn** (near-tie): a 6-driver "golden set" candidate, not yet run as a set. |
-| Nov 11 | **Figures show returns only,** until the data terms are settled. |
+| Date | What we decided | Why |
+|---|---|---|
+| Nov 6 | Use public data only | H3L has no data licences. That rules out freight, soybean meal, canola and sugar |
+| Nov 6 | Forecast 1, 2, 4, 8 and 13 weeks ahead | The business mostly wants 1 and 2; 13 is long, but H3L asked to keep it |
+| Nov 6 | Shortlist 7 drivers: Brent, USD/MYR, INR, the dollar index, Niño 3.4, corn, soybeans | Chosen on 2007–2015 data only, so the backtest years stay untouched |
+| Nov 10 | Keep corn, not wheat | We set the rule before running the test. Neither passed, so corn stayed |
+| Nov 10 | Prune drivers on 2018–2020, report results on 2021–2026 | So we never choose and score on the same years |
+| Nov 10 | Pruning drops corn, leaving 6 drivers | It lost by a near-tie. The results above still use all 7 |
+| Nov 11 | Show price changes, not prices, in figures | Until the data terms are settled |
 
-Reasons and rules: [`docs/decisions.md`](docs/decisions.md).
+The full log, with each rule as written: [`docs/decisions.md`](docs/decisions.md).
 
-## Exploration (not a deliverable)
+## Side exploration (not a deliverable)
 
-Yifei's runs in [`explore/`](explore/README.md):
+Yifei tried ideas outside the project's design, in [`explore/`](explore/README.md):
 
-- **Same-day futures in Chronos-2:** +0.8% [0.0%, 1.6%] (soybean oil) and +1.5% [0.6%, 2.4%] (palm) at 1 week. Partly a fresher price. **Yahoo data: the project cannot use it.**
-- **Chronos-2 averaged with a random walk, no drivers:** +3.3% [1.2%, 6.1%] and +2.3% [0.5%, 4.0%] over Chronos-2 at 1 week; no better than the random walk itself. Public data, reproduced on main.
-- **4 weeks or longer:** nothing detectable.
+- **A driver known the same day helps a little at 1 week.** Giving Chronos-2 each oil's own futures price lowers the error by 0.8% [0.0%, 1.6%] on soybean oil and 1.5% [0.6%, 2.4%] on palm. Part of that is simply a fresher price. **The futures data comes from Yahoo Finance, which the project can't use.**
+- **Averaging Chronos-2 with a random walk, no drivers,** beats Chronos-2 alone at 1 week by 3.3% [1.2%, 6.1%] and 2.3% [0.5%, 4.0%], but it doesn't beat the random walk itself. This uses public data, and we reproduced it.
+- **At 4 weeks or longer, nothing helped.**
 
 ## Open questions for H3L
 
-1. **Data terms:** are MPOB, CARD and USDA fine for academic use and publishing?
-2. **Dollar index or BRL?** We keep the dollar index.
-3. **Niño 3.4 at 13 weeks:** keep scoring it in Task 2? Any longer weather history?
-4. **"2014" data:** was the other group's source Statista (monthly)?
-5. **Non-commercial terms:** do the Chinese exchanges' and CEPEA's terms cover this project? They have canola and sugar.
-6. **Argentina's official export prices (MAGyP):** acceptable source? Daily from 1993.
-7. **Price-level figures:** may the repo show prices, not only returns?
+1. **Data terms.** Can we use MPOB, CARD and USDA data for academic work and publishing?
+2. **Dollar index or BRL?** We kept the dollar index, since the two move together.
+3. **Niño 3.4 at 13 weeks.** Should Task 2 keep testing it? Is there a longer weather history?
+4. **The "2014" data.** Was the other group's source Statista? It's paid and monthly.
+5. **Non-commercial terms.** Do the Chinese exchanges' and CEPEA's terms cover this project? They have canola and sugar.
+6. **Argentina's official export prices (MAGyP).** Can we use them? They go back daily to 1993.
+7. **Price figures.** Can the repo show prices, not only price changes?
 
-Also open: Task 2 targets, a weather dataset from H3L, log returns for M2's drivers.
+Still open from earlier: which commodities to add in Task 2, whether H3L is sending weather data, and whether M2 should take the drivers as changes, not levels.
 
-## Next steps
+## What's next
 
-1. Run M2, M3 and M4 with the pruned 6-driver set.
-2. Add events (COVID, conflicts, tariffs, Indonesia's export policy).
-3. Train our own simple model.
-4. Add the MAGyP series, if H3L approves the source.
+1. Rerun Path A and Path B with the 6 drivers left after pruning.
+2. Add events: COVID, conflicts, tariffs, Indonesia's export policy.
+3. Train a simple model of our own.
+4. Add Argentina's price series, if H3L approves.
 
 ## Milestones
 
 | Milestone | Status |
 |---|---|
-| Data pipeline with release dates, baselines M0–M2 (Oct 15) | done: [`reports/2026-10-15_baselines.md`](reports/2026-10-15_baselines.md) |
-| Task 1: M0–M5 on both oils with Brent; first screening of 9 drivers (Oct 30) | done: [`reports/earlier_results.md`](reports/earlier_results.md) |
+| Data pipeline and first models (Oct 15) | done: [`reports/2026-10-15_baselines.md`](reports/2026-10-15_baselines.md) |
+| Task 1: all six models with Brent; first look at 9 drivers (Oct 30) | done: [`reports/earlier_results.md`](reports/earlier_results.md) |
 | Driver study: 15 candidates, shortlist of 7 (Nov 6) | done: [`reports/driver_study.md`](reports/driver_study.md) |
-| Driver selection and shortlist backtest (Nov 13) | done: [`reports/2026-11-13_meeting_summary.md`](reports/2026-11-13_meeting_summary.md) |
+| Driver selection and the 7-driver backtest (Nov 13) | done: [`reports/2026-11-13_meeting_summary.md`](reports/2026-11-13_meeting_summary.md) |
 | Task 2: more commodities, calm vs shock periods (Nov 27) | started |
 | Final notebook and report (Dec 7) | not started |
 
-## Limitations
+## Limits
 
-- **Small sample:** 72 to 75 test forecasts per horizon, about 25 independent ones at 13 weeks.
-- **Chronos-2 may have seen these prices:** released 2025-10-20, after most of the test period.
-- **No vintages** for Niño 3.4, rainfall and MPOB data: today's values with a release lag.
+- **The sample is small.** There are 72 to 75 test forecasts per horizon, and only about 25 independent ones at 13 weeks, so differences of a few percent can't be told apart from chance.
+- **Chronos-2 may have seen these prices.** It was released in October 2025, after most of the test period. That would make it look better, not worse.
+- **Some series have no revision history** (Niño 3.4, rainfall, MPOB). We use today's values with a cautious release delay.
 
 ## How it works
 
-- **Data.** Every series is stored with its release date. A forecast made on a Friday sees only values released by that day: [`docs/pipeline.md`](docs/pipeline.md).
-- **Targets.** Palm oil: MPOB daily price in USD. Soybean oil: USDA Iowa crude soybean oil.
-- **Models.** Each outputs 99 quantiles of the h-week log return: [`docs/models.md`](docs/models.md).
-- **Leakage tests.** Changing any data released after a cutoff leaves every earlier forecast identical.
+- **Data.** Every value is stored with the date it became public. A forecast made on a Friday uses only what was public by that day: [`docs/pipeline.md`](docs/pipeline.md).
+- **Prices.** Palm oil: the Malaysian Palm Oil Board's daily price, in USD. Soybean oil: USDA's Iowa crude soybean oil price.
+- **Forecasts.** Each model gives a range for the price change over the next h weeks, as 99 quantiles: [`docs/models.md`](docs/models.md).
+- **No peeking at the future.** A test changes all data released after a cutoff and checks that every earlier forecast stays the same.
 
 ## Run
 
