@@ -227,7 +227,7 @@ sources:
     frequency: daily (business days)
     history_start: "2007-01-05 (verified 2026-11-05: 4971 business days to 2026-10-30, no missing values, longest gap 11 days)"
     release_delay: "not stated; CARD posts about weekly (on 2026-11-05 the newest row was 2026-10-30). Conservative rule: observation date + 7 days; no vintage archive"
-    terms: "CARD states no data terms on the page; the same open question as the soybean oil target (README question 5). The underlying source of the price is not named."
+    terms: "CARD states no data terms on the page; the same open question as the soybean oil target (README, open question 1). The underlying source of the price is not named."
     verdict: "Source is free, daily, from 2007; no vintages and terms not confirmed. Decision: keep."
   - id: wheat
     candidate: wheat (USDA Grain Transportation Report, weekly Kansas HRW cash price)

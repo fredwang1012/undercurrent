@@ -1,0 +1,37 @@
+# Exploration series registry, merged over configs/series.yaml by explore/src/experiment.py.
+# Same fields as the main registry. Written by explore/src/futures_data.py.
+
+soybean_oil_fut:
+  path: explore/data/clean/soybean_oil_fut.parquet
+  weekly_agg: last
+  positive: true
+  unit: US cents/lb
+  source: CBOT soybean oil futures (ZL=F), front month, Yahoo Finance; released on its trading day
+
+soybean_meal_fut:
+  path: explore/data/clean/soybean_meal_fut.parquet
+  weekly_agg: last
+  positive: true
+  unit: USD/short ton
+  source: CBOT soybean meal futures (ZM=F), front month, Yahoo Finance; released on its trading day
+
+soybeans_fut:
+  path: explore/data/clean/soybeans_fut.parquet
+  weekly_agg: last
+  positive: true
+  unit: US cents/bushel
+  source: CBOT soybean futures (ZS=F), front month, Yahoo Finance; released on its trading day
+
+heating_oil_fut:
+  path: explore/data/clean/heating_oil_fut.parquet
+  weekly_agg: last
+  positive: true
+  unit: USD/gallon
+  source: NYMEX NY Harbor ULSD futures (HO=F), front month, Yahoo Finance; released on its trading day
+
+palm_oil_fut:
+  path: explore/data/clean/palm_oil_fut.parquet
+  weekly_agg: last
+  positive: true
+  unit: USD/tonne
+  source: CME USD Malaysian crude palm oil calendar futures (CPO=F), Yahoo Finance; thin in 2016; released on its trading day
