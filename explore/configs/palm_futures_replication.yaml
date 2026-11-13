@@ -1,0 +1,62 @@
+# PRE-REGISTERED REPLICATION (written 2026-10-17, before running this config).
+#
+# Finding to replicate: on soybean oil, a regression of the 4-week cash return on the
+# futures price's last-week log change (driver_regression_futures_lag_only) beat the
+# EWMA (26) random walk by 1.4% CRPS on weekly origins (not significant, chosen post hoc).
+#
+# Replication on palm oil: target MPOB crude palm oil cash price (MYR/t, Thursday's price
+# public on Friday), driver CME USD Malaysian palm oil futures (CPO=F, Friday close).
+# Same model, same spread, same origins, same horizon; nothing tuned on palm oil.
+#
+# H1 (primary): driver_regression_futures_lag_only has lower mean CRPS than
+#     random_walk_ewma_hl26; supported if the 95% block-bootstrap interval (block 13
+#     weeks) of the CRPS difference lies above zero.
+# H2 (secondary): the slope on the futures' last-week change is positive.
+# Caveats known in advance: futures in USD, cash in MYR (currency moves add noise);
+# CPO=F is thin in 2016; a one-day timing gap (Thursday cash vs Friday futures) gives the
+# futures a mechanical head start; a weekly correlation of about 0.30 between cash and
+# last week's futures change was seen during a data-quality check before registration.
+#
+# Run: python explore/src/experiment.py --config explore/configs/palm_futures_replication.yaml
+
+run_name: palm_futures_replication
+
+targets: [palm_oil]
+drivers: [palm_oil_fut]
+
+horizon: 4
+
+origins:
+  start: 2016-01-01
+  end: null
+  step_weeks: 1
+
+warmup_origins: 104
+
+quantile_levels: {start: 0.01, stop: 0.99, step: 0.01}
+
+models:
+  - type: random_walk
+    name: random_walk
+
+  - type: random_walk_ewma
+    name: random_walk_ewma_hl26
+    halflife: 26
+
+  - type: driver_regression
+    name: driver_regression_futures_lag_only
+    halflife: 26
+    features: [fut_ret_1w]
+    futures_column: palm_oil_fut
+
+compare:
+  - [random_walk_ewma_hl26, driver_regression_futures_lag_only]
+  - [random_walk, driver_regression_futures_lag_only]
+  - [random_walk, random_walk_ewma_hl26]
+
+bootstrap_block: 13
+
+periods:
+  2018-19: [2018-01-01, 2019-12-31]
+  2020-22: [2020-01-01, 2022-12-31]
+  2023-26: [2023-01-01, 2026-12-31]

@@ -1,0 +1,101 @@
+# Bayesian predictive synthesis (simplified, explore/src/synthesis.py) of the models with
+# distinct information, 4-week horizon, weekly origins:
+#   spread    EWMA (26) random walk
+#   mean      futures lag-only regression (cash lags futures; chosen post hoc on soybean oil,
+#             replicated in direction on palm oil), Chronos-2 univariate median
+# Also: equal-weight quantile average (simple combination baseline, project arm 4) and the
+# project's primary comparison, synthesis vs Chronos-2 with covariates.
+# Discount factors set once (delta 0.99, beta 0.97), not tuned.
+# Run: python explore/src/experiment.py --config explore/configs/synthesis_h4.yaml
+
+run_name: synthesis_h4
+
+targets: [soybean_oil]
+drivers: [soybean_oil_fut, soybean_meal_fut, heating_oil_fut, palm_oil]
+
+horizon: 4
+
+origins:
+  start: 2016-01-01
+  end: null
+  step_weeks: 1
+
+warmup_origins: 104
+
+quantile_levels: {start: 0.01, stop: 0.99, step: 0.01}
+
+models:
+  - type: random_walk
+    name: random_walk
+
+  - type: random_walk_ewma
+    name: random_walk_ewma_hl13
+    halflife: 13
+
+  - type: random_walk_ewma
+    name: random_walk_ewma_hl26
+    halflife: 26
+
+  - type: chronos2
+    name: chronos2_univariate
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda
+    batch_size: 64
+
+  - type: chronos2
+    name: chronos2_markets
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda
+    batch_size: 64
+    use_covariates: true
+    covariate_transform: log
+
+  - type: driver_regression
+    name: driver_regression_futures_lag_only
+    halflife: 26
+    features: [fut_ret_1w]
+
+  - type: foundation_median
+    name: timesfm_median_ewma_spread
+    backend: timesfm
+
+  - type: foundation_median
+    name: tirex_median_ewma_spread
+    backend: tirex
+
+combinations:
+  - name: chronos2_univariate_median_ewma_spread
+    median_from: chronos2_univariate
+    spread_from: random_walk_ewma_hl26
+
+syntheses:
+  - name: bps
+    method: bps
+    mean_agents: [driver_regression_futures_lag_only, chronos2_univariate]
+    scale_agent: random_walk_ewma_hl26
+
+  - name: quantile_average
+    method: quantile_average
+    agents: [random_walk_ewma_hl26, driver_regression_futures_lag_only, chronos2_univariate_median_ewma_spread]
+
+compare:
+  - [random_walk, bps]
+  - [random_walk_ewma_hl26, bps]
+  - [random_walk_ewma_hl13, bps]
+  - [chronos2_markets, bps]
+  - [chronos2_univariate, bps]
+  - [driver_regression_futures_lag_only, bps]
+  - [random_walk_ewma_hl26, quantile_average]
+  - [quantile_average, bps]
+  - [random_walk_ewma_hl26, timesfm_median_ewma_spread]
+  - [random_walk_ewma_hl26, tirex_median_ewma_spread]
+  - [random_walk_ewma_hl26, chronos2_univariate_median_ewma_spread]
+
+bootstrap_block: 13
+
+periods:
+  2018-19: [2018-01-01, 2019-12-31]
+  2020-22: [2020-01-01, 2022-12-31]
+  2023-26: [2023-01-01, 2026-12-31]

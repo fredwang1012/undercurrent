@@ -1,0 +1,76 @@
+# GARCH(1,1) random walks and conformal recalibration of Chronos-2, against the
+# volatility-scaled random walk (explore/configs/volatility_baselines.yaml).
+# Same targets, origins, horizon, warm-up and quantile grid as configs/chronos2_univariate.yaml.
+# Run: python explore/src/experiment.py --config explore/configs/garch_conformal.yaml
+
+run_name: garch_conformal
+
+targets: [soybean_oil]
+
+horizon: 4
+
+origins:
+  start: 2016-01-01
+  end: null
+  step_weeks: 4
+
+warmup_origins: 26
+
+quantile_levels: {start: 0.01, stop: 0.99, step: 0.01}
+
+models:
+  - type: random_walk
+    name: random_walk
+
+  - type: chronos2
+    name: chronos2_univariate
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda
+    batch_size: 64
+
+  - type: random_walk_ewma
+    name: random_walk_ewma_hl13
+    halflife: 13
+
+  - type: random_walk_ewma
+    name: random_walk_ewma_hl26
+    halflife: 26
+
+  - type: garch
+    name: garch_t
+    innovations: t
+
+  - type: garch
+    name: garch_fhs
+    innovations: fhs
+
+# Chronos-2 recalibrated with its own past errors (explore/src/conformal.py).
+# gamma 0: split conformal on an expanding window; gamma 0.02: adaptive conformal inference.
+# gamma was set once, not tuned.
+calibrations:
+  - name: chronos2_conformal
+    base: chronos2_univariate
+    gamma: 0.0
+
+  - name: chronos2_adaptive_conformal
+    base: chronos2_univariate
+    gamma: 0.02
+
+compare:
+  - [random_walk, random_walk_ewma_hl13]
+  - [random_walk, garch_t]
+  - [random_walk, garch_fhs]
+  - [random_walk_ewma_hl13, garch_t]
+  - [random_walk_ewma_hl13, garch_fhs]
+  - [chronos2_univariate, chronos2_conformal]
+  - [chronos2_univariate, chronos2_adaptive_conformal]
+  - [random_walk_ewma_hl13, chronos2_conformal]
+  - [random_walk_ewma_hl13, chronos2_adaptive_conformal]
+
+bootstrap_block: 4           # origins; same as the main runner
+
+periods:
+  2018-19: [2018-01-01, 2019-12-31]
+  2020-22: [2020-01-01, 2022-12-31]
+  2023-26: [2023-01-01, 2026-12-31]
