@@ -9,19 +9,17 @@ CSC2701 project with Unilever Horizon3 AI Labs (H3L). Team: The Unsupervised.
 
 Targets: palm oil and soybean oil, in USD. Primary comparison: **M4 vs M2 at 4 weeks**, by CRPS.
 
-## Where we are (Nov 13)
+## Findings (Nov 13)
 
-Walk-through for the meeting: [`reports/2026-11-13_meeting_summary.md`](reports/2026-11-13_meeting_summary.md).
+- **Chronos-2 vs random walk:** no detectable difference at any horizon, on either oil.
+- **Adding the 7 drivers:** no detectable gain, as covariates (M2) or through BPS (M4).
+- **Path A vs Path B:** undecided.
+- **BPS:** changes interval width, not accuracy. Soybean oil coverage 0.79 to 0.85; palm too wide (0.97).
+- **Granger tests:** no driver passes, alone or given the others. No driver predicts another.
+- **13 weeks vs 8:** not shown to be better. Niño 3.4 stands out at 13 weeks in 2007–2015 (R² about 19%), with no gain in the backtest.
+- **Interval width:** about 4 times wider at 13 weeks than at 1 week.
 
-1. **Chronos-2 zero-shot is not detectably better or worse than the random walk** at 1, 2, 4, 8 or 13 weeks, on either oil. Its rank among the 6 models runs from 1st to 5th.
-2. **The 7 drivers do not detectably improve Chronos-2**, as covariates (M2) or through BPS (M4), at any horizon.
-3. **Path A vs Path B is undecided.** M4 vs M2 at 4 weeks: palm −2.6% [−8.4%, +1.6%], soybean oil +3.3% [−2.2%, +7.9%].
-4. **BPS changes the intervals, not the accuracy.** On soybean oil it widens Chronos-2's too-narrow 90% intervals (coverage 0.79 to 0.85). On palm oil it makes them too wide (0.97).
-5. **No driver passes the Granger tests** after correcting for many tests, alone or given the other drivers. Niño 3.4 at 13 weeks stands out in the 2007–2015 data (R² about 19%), but gives no gain in the backtest.
-6. **No driver's past predicts another driver's.** Over the 56 ordered pairs of the 7 shortlisted drivers and wheat, no Granger test passes after correction (smallest adjusted p 0.387).
-7. **13 weeks is not shown to be better than 8.** Niño 3.4 fits better at 13 weeks than at 8 in the 2007–2015 data (R² higher by about 16 points), but that comparison was chosen after seeing the data. In the backtest, neither Chronos-2 nor the driver model detectably beats the random walk at 8 or at 13 weeks. Intervals widen with the horizon: Chronos-2's 90% interval for palm oil is about 4 times wider at 13 weeks than at 1 week.
-
-Test period: forecasts made from 2021 to 2026, every 4 weeks, 72 to 75 forecasts per horizon. Every number has a 95% CI from a block bootstrap. A positive difference means the first model has lower CRPS.
+Test period: 2021–2026, one forecast every 4 weeks, 72 to 75 per horizon. Brackets are 95% CIs. Positive = the first model is better.
 
 ## Results at 4 weeks (test period)
 
@@ -41,62 +39,60 @@ Test period: forecasts made from 2021 to 2026, every 4 weeks, 72 to 75 forecasts
 | Drivers through BPS (M4 vs M1) | −3.9% [−8.2%, +0.3%] | +0.4% [−3.2%, +5.1%] |
 | Path B vs Path A (M4 vs M2) | −2.6% [−8.4%, +1.6%] | +3.3% [−2.2%, +7.9%] |
 
-Every interval includes zero. Across all 5 horizons the one detectable difference is M4 worse than M1 on palm at 2 weeks (−4.7% [−9.2%, −0.1%]).
+Every interval includes zero. Across all horizons, one difference is detectable: M4 worse than M1 on palm at 2 weeks (−4.7% [−9.2%, −0.1%]).
 
-## Figures H3L asked for
+## Figures
 
-**Cross-correlation diagram** (lags 1 to 13, every driver and oil, 2007–2015):
+**Cross-correlation diagram** (lags 1 to 13, 2007–2015):
 
 ![Cross-correlation diagram](reports/figures/driver_study/cross_correlation_overview.png)
 
-**Chronos-2 zero-shot, 4-week forecasts, test period** (median, 80% and 90% bands, realised return as dots; returns, not prices):
+**Chronos-2 zero-shot, 4 weeks, test period** (returns, not prices):
 
 ![Chronos-2 zero-shot, palm oil, 4 weeks](reports/figures/shortlist_bps_test/m1_chronos2_palm_oil_usd_h4.png)
 
 ![Chronos-2 zero-shot, soybean oil, 4 weeks](reports/figures/shortlist_bps_test/m1_chronos2_soybean_oil_h4.png)
 
-The 1- and 13-week charts, and Chronos-2 against M2 and M4, are in the [Nov 13 summary](reports/2026-11-13_meeting_summary.md#chronos-2-and-the-other-models).
+## Reports
 
-## Full reports
-
-
-- Models and BPS: [`reports/shortlist_bps_evaluation_test.md`](reports/shortlist_bps_evaluation_test.md).
-- Chronos-2 with each driver alone: [`reports/shortlist_chronos_each_evaluation_test.md`](reports/shortlist_chronos_each_evaluation_test.md).
-- Driver selection, with the cross-correlation diagram and the Granger tests: [`reports/driver_study.md`](reports/driver_study.md).
+- Every horizon, more figures, the data search: [`reports/2026-11-13_meeting_summary.md`](reports/2026-11-13_meeting_summary.md)
+- Models and BPS: [`reports/shortlist_bps_evaluation_test.md`](reports/shortlist_bps_evaluation_test.md)
+- Chronos-2 with each driver alone: [`reports/shortlist_chronos_each_evaluation_test.md`](reports/shortlist_chronos_each_evaluation_test.md)
+- Driver selection: [`reports/driver_study.md`](reports/driver_study.md)
 
 ## Decisions
 
 | Date | Decision |
 |---|---|
-| Nov 6 | **Public data only.** H3L has no data licences, so freight, soybean meal, canola and sugar are dropped. |
-| Nov 6 | **Horizons: 1, 2, 4, 8 and 13 weeks.** The business mostly wants 1 and 2; 13 is kept. |
-| Nov 6 | **Shortlist of 7 drivers,** chosen on 2007–2015 data only: Brent, USD/MYR, INR, the dollar index, Niño 3.4, corn, soybeans. |
-| Nov 10 | **Corn over wheat,** by a rule set before the multivariate Granger test. Neither passes it. |
-| Nov 10 | **Validation to 2020, test from 2021.** Drivers are pruned on validation only; results are reported on test only. |
-| Nov 10 | **Pruning drops corn,** by a near-tie, leaving a 6-driver "golden set" candidate. M2, M3 and M4 above still use all 7. |
-| Nov 11 | **Figures in the repo show returns only,** until the data terms are settled. |
+| Nov 6 | **Public data only:** H3L has no licences. Freight, soybean meal, canola and sugar dropped. |
+| Nov 6 | **Horizons:** 1, 2, 4, 8 and 13 weeks. |
+| Nov 6 | **7 drivers,** chosen on 2007–2015 data: Brent, USD/MYR, INR, dollar index, Niño 3.4, corn, soybeans. |
+| Nov 10 | **Corn kept over wheat,** by a rule set before the test. |
+| Nov 10 | **Validation to 2020, test from 2021.** |
+| Nov 10 | **Pruning drops corn** (near-tie): a 6-driver "golden set" candidate, not yet run as a set. |
+| Nov 11 | **Figures show returns only,** until the data terms are settled. |
 
-Dates, reasons and rules: [`docs/decisions.md`](docs/decisions.md).
+Reasons and rules: [`docs/decisions.md`](docs/decisions.md).
 
 ## Exploration (not a deliverable)
 
-Yifei's runs in [`explore/`](explore/README.md), outside the project's design:
+Yifei's runs in [`explore/`](explore/README.md):
 
-- **A driver known the same day helps a little at 1 week.** Each oil's own futures price, fed to Chronos-2, lowers CRPS by 0.8% [0.0%, 1.6%] (soybean oil) and 1.5% [0.6%, 2.4%] (palm). Part of this is a fresher price, not prediction. **The futures data is from Yahoo Finance, which the project cannot use.**
-- **Chronos-2 averaged with a volatility-scaled random walk, no drivers,** beats Chronos-2 alone at 1 week by 3.3% [1.2%, 6.1%] and 2.3% [0.5%, 4.0%]. It does not beat the random walk itself. This uses public data only, and we reproduced it on main's data.
-- **Nothing is detectable at 4 weeks or longer.**
+- **Same-day futures in Chronos-2:** +0.8% [0.0%, 1.6%] (soybean oil) and +1.5% [0.6%, 2.4%] (palm) at 1 week. Partly a fresher price. **Yahoo data: the project cannot use it.**
+- **Chronos-2 averaged with a random walk, no drivers:** +3.3% [1.2%, 6.1%] and +2.3% [0.5%, 4.0%] over Chronos-2 at 1 week; no better than the random walk itself. Public data, reproduced on main.
+- **4 weeks or longer:** nothing detectable.
 
 ## Open questions for H3L
 
-1. **Data terms.** Are MPOB, CARD (Iowa State) and USDA acceptable for academic use and publishing?
-2. **Dollar index or BRL.** We keep the dollar index and drop the Brazilian real as a near-duplicate. Would H3L rather have BRL?
-3. **Niño 3.4 at 13 weeks.** Should Task 2 keep scoring weather drivers at 13 weeks? Does H3L have a longer weather history?
-4. **The "2014" data.** Was the other group's source Statista? If so, we would use the free original, the World Bank Pink Sheet, which is monthly.
-5. **Non-commercial terms.** Do the Zhengzhou and Dalian exchanges' and CEPEA's terms cover a project with Unilever? They would fill the canola and sugar gaps.
-6. **Argentina's official export prices (MAGyP).** Daily from 1993 for soybean oil, meal and soybeans. Acceptable as a public source?
-7. **Price-level figures.** May the repo show forecasts in prices, not only returns?
+1. **Data terms:** are MPOB, CARD and USDA fine for academic use and publishing?
+2. **Dollar index or BRL?** We keep the dollar index.
+3. **Niño 3.4 at 13 weeks:** keep scoring it in Task 2? Any longer weather history?
+4. **"2014" data:** was the other group's source Statista (monthly)?
+5. **Non-commercial terms:** do the Chinese exchanges' and CEPEA's terms cover this project? They have canola and sugar.
+6. **Argentina's official export prices (MAGyP):** acceptable source? Daily from 1993.
+7. **Price-level figures:** may the repo show prices, not only returns?
 
-Also open from earlier: which Task 2 targets (the EU oilseed series start only in 2021), whether H3L is sending a weather dataset, and whether M2 should take the drivers as log returns.
+Also open: Task 2 targets, a weather dataset from H3L, log returns for M2's drivers.
 
 ## Next steps
 
@@ -118,9 +114,9 @@ Also open from earlier: which Task 2 targets (the EU oilseed series start only i
 
 ## Limitations
 
-- **Small sample.** 72 to 75 test forecasts per horizon; about 25 independent ones at 13 weeks. Differences of a few percent cannot be detected.
-- **Chronos-2 may have seen these prices.** It was released on 2025-10-20, after most of the test period. That would flatter it, not hurt it.
-- **No vintages** for Niño 3.4, rainfall and MPOB data: we use today's values with a conservative release lag.
+- **Small sample:** 72 to 75 test forecasts per horizon, about 25 independent ones at 13 weeks.
+- **Chronos-2 may have seen these prices:** released 2025-10-20, after most of the test period.
+- **No vintages** for Niño 3.4, rainfall and MPOB data: today's values with a release lag.
 
 ## How it works
 
