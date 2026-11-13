@@ -80,7 +80,8 @@ def main() -> None:
         p, rest = sub[sub.passed], sub[~sub.passed]
         print(
             f"  {label:13s} passes {len(p):3d}: hold {p.holds.sum():3d} ({p.holds.mean():.0%}), "
-            f"same sign {p.same_sign.mean():.0%} | other tests {len(rest)}: hold {rest.holds.mean():.0%}, "
+            f"same sign {p.same_sign.mean():.0%} | other tests {len(rest)}: "
+            f"hold {rest.holds.mean():.0%}, "
             f"same sign {rest.same_sign.mean():.0%}"
         )
 

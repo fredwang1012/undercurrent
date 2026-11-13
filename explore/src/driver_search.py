@@ -10,7 +10,7 @@ Usage (from the repository root, after ``explore/src/driver_universe.py``)::
 
     python explore/src/driver_search.py
     python explore/src/driver_search.py --drop-crises    # robustness, added after the first run
-    python explore/src/driver_search.py --common-shift   # stricter placebo, added after the first run
+    python explore/src/driver_search.py --common-shift   # stricter placebo, added afterwards
 """
 
 from __future__ import annotations

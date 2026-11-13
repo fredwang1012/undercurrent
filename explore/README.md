@@ -2,11 +2,11 @@
 
 Sandbox for exploratory models and runs. **Nothing outside this folder is changed**: code here imports the main `undercurrent` package read-only, and any main-package code that needs changes is copied into `explore/src/` first. Deleting `explore/` returns the project to exactly its previous state.
 
-**What is in the repository.** The code of the 2026-11-11 runs on the rate signal, the same-day futures and the no-driver average: `src/driver_universe.py`, `src/futures_data.py`, `src/rate_signal.py`, `src/futures_signal.py`, `src/random_walk_ewma.py` and `src/no_driver_average.py`. The other files named below (`src/experiment.py`, the other `src/` modules, `configs/` and `tests/`) are not committed; those experiments are reported here as notes only.
+**What runs on main.** All the code named below is in `src/`, with its configs and tests. The scripts of the 2026-11-11 and 2026-11-12 runs import the current `undercurrent` package and run as they are. The October runner, `src/experiment.py`, imports the package layout from before the October restructuring and does not run on the current main; its configs are kept as the record of those runs. The tests in `tests/` run on main and pass.
 
 **Data rule.** The futures prices come from Yahoo Finance, whose terms do not allow automated download. The project uses public data only, so every result below that uses the futures is exploration and does not go into a deliverable. The no-driver average and the rate signal use public data only.
 
-**Check against main (2026-11-12).** The four-weekly rows of the no-driver average table were recomputed from main's `shortlist_bps` run (M0 and M1) and `src/random_walk_ewma.py`: the gains agree within 0.1 percentage points and the interval ends within 0.2. The futures results could not be rerun, because the futures data is not in the repository.
+**Check against main (2026-11-12).** The four-weekly rows of the no-driver average table were recomputed from main's `shortlist_bps` run (M0 and M1) and `src/random_walk_ewma.py`: the gains agree within 0.1 percentage points and the interval ends within 0.2. The future-data tests in `tests/` pass on main (10 tests). The futures results and the weekly-grid results were not rerun: the futures data and the run outputs are not in the repository.
 
 ```
 explore/
@@ -29,9 +29,19 @@ python explore/src/rate_signal.py                     # rate signal backtest
 python explore/src/futures_signal.py --grid 4weekly   # futures through both routes
 python explore/src/futures_signal.py --grid weekly
 python explore/src/no_driver_average.py               # after the futures and rate runs
+python explore/src/driver_search.py                   # wide driver search (then driver_search_test.py)
+python explore/src/market_data.py                     # more same-day markets (Yahoo Finance; exploration only)
+python explore/src/unrestricted.py                    # any data, any model
+python explore/src/new_models_predict.py --model kronos   # Kronos forecasts; Time-MoE needs its own environment (then new_models.py)
 ```
 
-The commands of the earlier experiments (their code is not committed):
+The future-data tests:
+
+```bash
+python -m pytest -p no:cacheprovider explore/tests
+```
+
+The October runs, through `src/experiment.py` (does not run on the current main, see above):
 
 ```bash
 python explore/src/experiment.py --config explore/configs/volatility_baselines.yaml
@@ -45,7 +55,6 @@ python explore/src/experiment.py --config explore/configs/same_day_markets_h13.y
 python explore/src/experiment.py --config explore/configs/palm_futures_replication.yaml
 python explore/src/experiment.py --config explore/configs/synthesis_h4.yaml
 python explore/src/experiment.py --config explore/configs/synthesis_h13.yaml
-python -m pytest -p no:cacheprovider explore/tests
 ```
 
 Exploration series (`explore/configs/series.yaml`) are merged over the main registry by the runner.

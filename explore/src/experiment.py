@@ -39,11 +39,11 @@ from foundation_models import FoundationMedianEWMA
 from garch import GarchRandomWalk
 from random_walk_ewma import RandomWalkEWMA, median_plus_spread
 from synthesis import bps_synthesis, quantile_average
-
 from undercurrent.backtest.comparison import compare_models
 from undercurrent.backtest.experiment import git_commit, load_aligned_drivers, quantile_grid
 from undercurrent.backtest.rolling_origin import forecast_all_origins, origin_dates
 from undercurrent.backtest.scoring import add_scores, mean_scores, quantile_columns
+
 from undercurrent.data.weekly import load_registry, load_weekly
 from undercurrent.models import Forecaster, build_model
 

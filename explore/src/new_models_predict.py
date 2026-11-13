@@ -72,7 +72,7 @@ def kronos_forecasts(contexts: list[pd.DataFrame]) -> np.ndarray:
 
 
 def time_moe_forecasts(contexts: list[pd.DataFrame]) -> np.ndarray:
-    """Point forecast of the price, steps 1..STEPS, on the context standardised as the authors ask."""
+    """Point forecast of the price, steps 1..STEPS; context standardised as its authors ask."""
     from transformers import AutoModelForCausalLM
 
     if not hasattr(time_moe_forecasts, "model"):
@@ -110,7 +110,7 @@ def main() -> None:
     done = set()  # a stopped run resumes: finished origins are appended to the file as it goes
     if path_out.exists():
         saved = pd.read_csv(path_out, parse_dates=["origin"])
-        done = set(zip(saved.series_id, saved.origin))
+        done = set(zip(saved.series_id, saved.origin, strict=True))
     for series, table in candles.groupby("series_id"):
         table = table.set_index("week").sort_index()
         origins = table.loc[ORIGIN_START:last].index
@@ -126,7 +126,7 @@ def main() -> None:
                 prices = forecast([contexts[t] for t in chunk])
                 rows = [
                     {"series_id": series, "origin": t, "step": k + 1, "price": float(p)}
-                    for t, path in zip(chunk, prices)
+                    for t, path in zip(chunk, prices, strict=True)
                     for k, p in enumerate(path)
                 ]
                 pd.DataFrame(rows).to_csv(

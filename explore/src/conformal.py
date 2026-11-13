@@ -31,7 +31,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from undercurrent.backtest.scoring import quantile_columns
+from undercurrent.backtest.metrics import quantile_columns
 
 
 def conformal_recalibrate(

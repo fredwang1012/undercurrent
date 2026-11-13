@@ -14,8 +14,8 @@ from conformal import conformal_recalibrate
 from garch import GarchRandomWalk
 from random_walk_ewma import RandomWalkEWMA
 
-from undercurrent.backtest.rolling_origin import forecast_all_origins
-from undercurrent.backtest.scoring import quantile_columns
+from undercurrent.backtest.metrics import quantile_columns
+from undercurrent.backtest.runner import run_backtest
 
 LEVELS = np.round(np.arange(0.01, 1.0, 0.01), 2)
 QCOLS = quantile_columns(LEVELS)
@@ -41,8 +41,8 @@ def test_models_ignore_prices_after_cutoff(model):
     altered = prices.copy()
     altered[altered.index > cutoff] *= 3.0
 
-    a = forecast_all_origins(model, {"x": prices}, origins, H, LEVELS, 0)
-    b = forecast_all_origins(model, {"x": altered}, origins, H, LEVELS, 0)
+    a = run_backtest(model, {"x": prices}, origins, H, LEVELS, 0)
+    b = run_backtest(model, {"x": altered}, origins, H, LEVELS, 0)
     before = a["origin"] <= cutoff
     np.testing.assert_array_equal(a.loc[before, QCOLS], b.loc[before, QCOLS])
 
@@ -106,8 +106,8 @@ def test_driver_regression_ignores_data_after_cutoff():
     cov_b.loc[late] *= 0.5
 
     model = DriverRegressionEWMA()
-    a = forecast_all_origins(model, {"x": prices}, origins, H, LEVELS, 0, {"x": covariates})
-    b = forecast_all_origins(model, {"x": prices_b}, origins, H, LEVELS, 0, {"x": cov_b})
+    a = run_backtest(model, {"x": prices}, origins, H, LEVELS, 0, {"x": covariates})
+    b = run_backtest(model, {"x": prices_b}, origins, H, LEVELS, 0, {"x": cov_b})
     before = a["origin"] <= cutoff
     np.testing.assert_array_equal(a.loc[before, QCOLS], b.loc[before, QCOLS])
 

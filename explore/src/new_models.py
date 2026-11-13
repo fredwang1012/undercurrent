@@ -69,7 +69,9 @@ def main() -> None:
         return
 
     origins = make_origins(rs.ORIGIN_START, min(s.index.max() for s in weekly.values()), 1)
-    files = [f"{m}_predictions" for m in MODELS] + [f for f in POST_HOC if (OUT / f"{f}.csv").exists()]
+    files = [f"{m}_predictions" for m in MODELS] + [
+        f for f in POST_HOC if (OUT / f"{f}.csv").exists()
+    ]
     preds = {
         f.replace("_predictions", ""): pd.read_csv(OUT / f"{f}.csv", parse_dates=["origin"])
         for f in files
@@ -86,7 +88,7 @@ def main() -> None:
             out = ewma.copy()
             out["model"] = model
             price = step.reindex(pd.MultiIndex.from_frame(out[["series_id", "origin"]])).to_numpy()
-            now = np.array([weekly[s][t] for s, t in zip(out.series_id, out.origin)])
+            now = np.array([weekly[s][t] for s, t in zip(out.series_id, out.origin, strict=True)])
             shift = np.log(np.clip(price, 1e-9, None)) - np.log(now)
             out[rs.COLS] = out[rs.COLS].to_numpy() + shift[:, None]
             tables.append(out)
@@ -106,9 +108,9 @@ def main() -> None:
                 row[f"gain_{tag}"] = 100 * diff.mean() / base_crps.mean()
                 row[f"lo_{tag}"] = 100 * lo / base_crps.mean()
                 row[f"hi_{tag}"] = 100 * hi / base_crps.mean()
-            row["r2_oos"] = 1 - ((table.y_true - table["q0.5"]) ** 2).sum() / (
-                table.y_true**2
-            ).sum()
+            row["r2_oos"] = (
+                1 - ((table.y_true - table["q0.5"]) ** 2).sum() / (table.y_true**2).sum()
+            )
             rows.append(row)
     out = pd.DataFrame(rows)
     out.to_csv(OUT / "comparisons.csv", index=False)

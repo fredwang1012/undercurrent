@@ -113,7 +113,9 @@ def predict_returns(
         u, s, vt = np.linalg.svd(xs, full_matrices=False)
         uty = u.T @ (yv[rows] - y_mean)
         for j, alpha in enumerate(ALPHAS):
-            ridge[first : first + REFIT_WEEKS, j] = y_mean + xb @ (vt.T @ (s / (s**2 + alpha) * uty))
+            ridge[first : first + REFIT_WEEKS, j] = y_mean + xb @ (
+                vt.T @ (s / (s**2 + alpha) * uty)
+            )
         model = HistGradientBoostingRegressor(**TREES, random_state=SEED)
         trees[first : first + REFIT_WEEKS] = model.fit(xv[rows], yv[rows]).predict(xv[batch])
     return ridge, trees, x.shape[1]
@@ -150,7 +152,9 @@ def main() -> None:
             for set_name, x in features[name].items():
                 print(f"h = {h}, {name}, {set_name} ...", flush=True)
                 # the wide panel starts in 2007, so set C trains from the same week as set B
-                start = first_complete_week(x if set_name == "A_own" else features[name]["B_markets"])
+                start = first_complete_week(
+                    x if set_name == "A_own" else features[name]["B_markets"]
+                )
                 ridge, trees, width = predict_returns(x, y, origins, h, start)
                 errors = ((ridge - actual[:, None]) ** 2)[in_validation].mean(axis=0)
                 best = int(np.argmin(errors))
@@ -187,9 +191,9 @@ def main() -> None:
                 row[f"gain_{tag}"] = 100 * diff.mean() / base_crps.mean()
                 row[f"lo_{tag}"] = 100 * lo / base_crps.mean()
                 row[f"hi_{tag}"] = 100 * hi / base_crps.mean()
-            row["r2_oos"] = 1 - ((table.y_true - table["q0.5"]) ** 2).sum() / (
-                table.y_true**2
-            ).sum()
+            row["r2_oos"] = (
+                1 - ((table.y_true - table["q0.5"]) ** 2).sum() / (table.y_true**2).sum()
+            )
             rows.append(row)
     out = pd.DataFrame(rows).merge(
         pd.DataFrame(notes), on=["series_id", "horizon", "model"], how="left"

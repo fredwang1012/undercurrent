@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import t as student_t
 
-from undercurrent.backtest.scoring import quantile_columns
+from undercurrent.backtest.metrics import quantile_columns
 
 
 def _spread_sd(q: np.ndarray, levels: np.ndarray) -> np.ndarray:
