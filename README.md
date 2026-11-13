@@ -18,6 +18,8 @@ Walk-through for the meeting: [`reports/2026-11-13_meeting_summary.md`](reports/
 3. **Path A vs Path B is undecided.** M4 vs M2 at 4 weeks: palm −2.6% [−8.4%, +1.6%], soybean oil +3.3% [−2.2%, +7.9%].
 4. **BPS changes the intervals, not the accuracy.** On soybean oil it widens Chronos-2's too-narrow 90% intervals (coverage 0.79 to 0.85). On palm oil it makes them too wide (0.97).
 5. **No driver passes the Granger tests** after correcting for many tests, alone or given the other drivers. Niño 3.4 at 13 weeks stands out in the 2007–2015 data (R² about 19%), but gives no gain in the backtest.
+6. **No driver's past predicts another driver's.** Over the 56 ordered pairs of the 7 shortlisted drivers and wheat, no Granger test passes after correction (smallest adjusted p 0.387).
+7. **13 weeks is not shown to be better than 8.** Niño 3.4 fits better at 13 weeks than at 8 in the 2007–2015 data (R² higher by about 16 points), but that comparison was chosen after seeing the data. In the backtest, neither Chronos-2 nor the driver model detectably beats the random walk at 8 or at 13 weeks. Intervals widen with the horizon: Chronos-2's 90% interval for palm oil is about 4 times wider at 13 weeks than at 1 week.
 
 Test period: forecasts made from 2021 to 2026, every 4 weeks, 72 to 75 forecasts per horizon. Every number has a 95% CI from a block bootstrap. A positive difference means the first model has lower CRPS.
 
@@ -41,7 +43,22 @@ Test period: forecasts made from 2021 to 2026, every 4 weeks, 72 to 75 forecasts
 
 Every interval includes zero. Across all 5 horizons the one detectable difference is M4 worse than M1 on palm at 2 weeks (−4.7% [−9.2%, −0.1%]).
 
-All horizons, CIs and figures:
+## Figures H3L asked for
+
+**Cross-correlation diagram** (lags 1 to 13, every driver and oil, 2007–2015):
+
+![Cross-correlation diagram](reports/figures/driver_study/cross_correlation_overview.png)
+
+**Chronos-2 zero-shot, 4-week forecasts, test period** (median, 80% and 90% bands, realised return as dots; returns, not prices):
+
+![Chronos-2 zero-shot, palm oil, 4 weeks](reports/figures/shortlist_bps_test/m1_chronos2_palm_oil_usd_h4.png)
+
+![Chronos-2 zero-shot, soybean oil, 4 weeks](reports/figures/shortlist_bps_test/m1_chronos2_soybean_oil_h4.png)
+
+The 1- and 13-week charts, and Chronos-2 against M2 and M4, are in the [Nov 13 summary](reports/2026-11-13_meeting_summary.md#chronos-2-and-the-other-models).
+
+## Full reports
+
 
 - Models and BPS: [`reports/shortlist_bps_evaluation_test.md`](reports/shortlist_bps_evaluation_test.md).
 - Chronos-2 with each driver alone: [`reports/shortlist_chronos_each_evaluation_test.md`](reports/shortlist_chronos_each_evaluation_test.md).
@@ -56,7 +73,7 @@ All horizons, CIs and figures:
 | Nov 6 | **Shortlist of 7 drivers,** chosen on 2007–2015 data only: Brent, USD/MYR, INR, the dollar index, Niño 3.4, corn, soybeans. |
 | Nov 10 | **Corn over wheat,** by a rule set before the multivariate Granger test. Neither passes it. |
 | Nov 10 | **Validation to 2020, test from 2021.** Drivers are pruned on validation only; results are reported on test only. |
-| Nov 10 | **Pruning drops corn,** by a near-tie, leaving 6 drivers. M2, M3 and M4 above still use all 7. |
+| Nov 10 | **Pruning drops corn,** by a near-tie, leaving a 6-driver "golden set" candidate. M2, M3 and M4 above still use all 7. |
 | Nov 11 | **Figures in the repo show returns only,** until the data terms are settled. |
 
 Dates, reasons and rules: [`docs/decisions.md`](docs/decisions.md).
