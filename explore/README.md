@@ -6,7 +6,7 @@ Sandbox for exploratory models and runs. **Nothing outside this folder is change
 
 **Data rule.** The futures prices come from Yahoo Finance, whose terms do not allow automated download. The project uses public data only, so every result below that uses the futures is exploration and does not go into a deliverable. The no-driver average and the rate signal use public data only.
 
-**Check against main (2026-11-12).** The four-weekly rows of the no-driver average table were recomputed from main's `shortlist_bps` run (M0 and M1) and `src/random_walk_ewma.py`: the gains agree within 0.1 percentage points and the interval ends within 0.2. The future-data tests in `tests/` pass on main (10 tests). The futures results and the weekly-grid results were not rerun: the futures data and the run outputs are not in the repository.
+**Check against main (2026-11-12).** The four-weekly rows of the no-driver average table were recomputed from main's `shortlist_bps` run (M0 and M1) and `src/random_walk_ewma.py`: the gains agree within 0.1 percentage points and the interval ends within 0.2. The weekly-grid rows at 1 week of the same table, and the M0 and EWMA random-walk rows of the weekly futures table, were rerun with Chronos-2 on main's data (303 test origins against 299 and 300 here, because main's data ends a few weeks later): the gains agree within 0.2 percentage points and the interval ends within 0.3. The future-data tests in `tests/` pass on main (10 tests). The results that use the futures, and the other tables, were not rerun: the futures data and the run outputs are not in the repository.
 
 ```
 explore/
