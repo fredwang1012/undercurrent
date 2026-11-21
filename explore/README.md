@@ -33,6 +33,7 @@ python explore/src/driver_search.py                   # wide driver search (then
 python explore/src/market_data.py                     # more same-day markets (Yahoo Finance; exploration only)
 python explore/src/unrestricted.py                    # any data, any model
 python explore/src/new_models_predict.py --model kronos   # Kronos forecasts; Time-MoE needs its own environment (then new_models.py)
+python explore/src/prof_ideas.py                      # instructor's suggestions of 2026-11-20 (needs main's shortlist_bps run)
 ```
 
 The future-data tests:
@@ -532,3 +533,44 @@ Reading:
 | Palm oil, 13 | -146, -105, -80 | -37.3, -23.1, -19.1 |
 
 Every interval of the 24 shorter-context comparisons is below zero. A one-year context removes most of Kronos's range problem at 1 week (-23% and -27% instead of several hundred percent) but leaves it far behind the random walk at every horizon; Time-MoE does not improve. **Over the three contexts, 0 of 36 comparisons are above zero.** Together with Chronos-2, TimesFM-2.5 and TiRex (2026-10-17), five pretrained models have now been tested on these two prices and none adds to a volatility-scaled random walk; the two tested here subtract from it.
+
+### Simple models and seasonality, from the instructor's suggestions (2026-11-20; not registered, run after the meeting)
+
+On 2026-11-20 the course instructor suggested: forecast 1 week ahead first; look at validation before test; get to know the data with an ARIMA fit (differencing, AR and MA orders); check for seasonality; try moving averages, Holt-Winters or SARIMA as baselines; and smooth the noise by forecasting monthly averages. Code: `src/prof_ideas.py`; output: `results/prof_ideas/`. Public data only.
+
+- **Targets and origins:** soybean oil and palm oil (USD), the scored origins of main's `shortlist_bps` run (validation: to 2020, 40 origins; test: from 2021, 72 to 75 origins), horizons 1, 2, 4, 8 and 13 weeks. The script's random walk reproduces main's M0 CRPS on all 1,142 forecasts (largest difference 5e-16).
+- **Models:** each changes only the centre of the forecast. Its distribution is M0's spread shifted by the model's point forecast, so a gain means the point forecast carries signal. Drift; the 4- and 13-week moving average of the price; simple exponential smoothing; Holt-Winters (damped trend, 52-week additive season, last 10 years); ARIMA with the order chosen by BIC on 2007-2015 and refitted at each origin; two annual Fourier pairs on weekly returns (a light SARIMA); and a seasonal mean (the average past return starting within 2 weeks of the same week of the year). `rw_vol` is the EWMA random walk of 2026-10-17 (half-life 26), kept for comparison.
+- **Monthly average:** the target is the mean price over the next 4 weeks against today's price. Comparing one 4-week average with the previous one would make a pure random walk look predictable, because consecutive averages share their trend.
+- **Scoring:** CRPS gain over M0 in percent (positive = better), 95% moving-block bootstrap (block 4), and out-of-sample R² of the point forecast.
+
+**The data, 2007-2015 only.**
+
+| | Soybean oil | Palm oil |
+|---|---|---|
+| Order of differencing (ADF, KPSS) | 1 | 1 |
+| ARIMA order by BIC | (0,1,0): a random walk | (0,1,1); lag-1 autocorrelation of weekly returns 0.15 |
+| Month-of-year effect on weekly returns | none (p = 0.39) | p = 0.011, R² 0.05; 4-week return from December +4.1% (t = 3.4), from May −3.4% (t = −2.0) |
+| Volatility clustering (Ljung-Box on squared returns) | strong (p < 0.001) | strong (p < 0.001) |
+
+**Result.** CRPS gain over M0, percent, 4 weeks ahead, test period (75 origins). Other horizons and the validation period are in `results/prof_ideas/results_*.csv` and in the readings below.
+
+| Model | Soybean oil | Palm oil |
+|---|---|---|
+| Moving average, 4 weeks | **−14.2 [−24.8, −3.3]** | **−16.6 [−30.7, −6.9]** |
+| Moving average, 13 weeks | **−64.8 [−102.1, −28.7]** | **−46.3 [−94.6, −16.2]** |
+| Simple exponential smoothing | 0.0 (fitted smoothing = none) | 0.0 (same) |
+| Holt-Winters, 52-week season | −1.5 [−8.9, +4.8] | **−11.6 [−19.0, −4.4]** |
+| ARIMA | −0.3 [−1.6, +0.9] | +0.8 [−0.6, +2.5] |
+| Annual harmonics | +0.3 [−3.4, +3.7] | +0.1 [−4.9, +4.4] |
+| Seasonal mean | +0.5 [−3.3, +4.0] | −1.5 [−7.2, +3.7] |
+| Monthly average target, ARIMA | −0.2 [−1.4, +0.9] | +1.2 [−0.9, +3.8] |
+| Monthly average target, seasonal mean | +0.4 [−2.9, +3.4] | +1.3 [−3.5, +5.7] |
+| `rw_vol` (spread only, zero centre) | +1.2 [−0.0, +2.8] | −0.4 [−4.1, +2.8] |
+
+Reading:
+1. **None of the simple models beats the random walk.** Moving averages and Holt-Winters are clearly worse: prices trend, so pulling the forecast back to a recent average costs accuracy. Fitted exponential smoothing chooses no smoothing at all and becomes the random walk.
+2. **Seasonality does not carry over out of sample.** The palm oil month-of-year effect is there in 2007-2015, but the seasonal mean and the harmonics give no gain at 4 weeks in either period. At 1 week on the four-weekly origins they show palm gains (seasonal mean +4.4% [+0.9, +7.7], harmonics +3.3% [+0.8, +5.5]), but **on weekly origins (303 test forecasts) the same models give −0.7% [−2.7, +1.3] and −0.1% [−1.8, +1.5]**: the four-weekly result depends on which weeks were picked, as with Chronos-2 on 2026-10-17. On soybean oil the seasonal models are worse than the random walk in validation at 4, 8 and 13 weeks.
+3. **The most consistent small lead is palm oil ARIMA(0,1,1):** +1.3% to +2.0% in validation at 2 and 4 weeks (intervals above zero), +0.8% to +1.1% in test (intervals include zero), and nothing at 1 week on weekly origins (−0.6% [−2.3, +1.1]).
+4. **Forecasting the monthly average, judged fairly against today's price, changes nothing:** every interval includes zero.
+5. **The only thing that improves the score on soybean oil is still the spread:** the EWMA random walk gains +0.9% to +1.9% at every horizon in test (intervals at or just above zero at 4, 8 and 13 weeks), which repeats the result of 2026-10-17.
+6. Together with the earlier runs: simple statistical models, five pretrained models, drivers and a wide driver search all fail to beat a random walk on the forecast centre. These two prices behave as random walks at weekly resolution, with predictable volatility.
