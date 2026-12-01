@@ -33,6 +33,8 @@ python explore/src/driver_search.py                   # wide driver search (then
 python explore/src/market_data.py                     # more same-day markets (Yahoo Finance; exploration only)
 python explore/src/unrestricted.py                    # any data, any model
 python explore/src/new_models_predict.py --model kronos   # Kronos forecasts; Time-MoE needs its own environment (then new_models.py)
+python explore/src/prof_ideas.py                      # instructor's suggestions of 2026-11-20 (needs main's shortlist_bps run)
+PYTHONPATH=src python explore/src/chronos2_finetune.py  # fine-tuned Chronos-2 (CUDA torch; resumes if stopped)
 ```
 
 The future-data tests:
@@ -532,3 +534,84 @@ Reading:
 | Palm oil, 13 | -146, -105, -80 | -37.3, -23.1, -19.1 |
 
 Every interval of the 24 shorter-context comparisons is below zero. A one-year context removes most of Kronos's range problem at 1 week (-23% and -27% instead of several hundred percent) but leaves it far behind the random walk at every horizon; Time-MoE does not improve. **Over the three contexts, 0 of 36 comparisons are above zero.** Together with Chronos-2, TimesFM-2.5 and TiRex (2026-10-17), five pretrained models have now been tested on these two prices and none adds to a volatility-scaled random walk; the two tested here subtract from it.
+
+### Simple models and seasonality, from the instructor's suggestions (2026-11-20; not registered, run after the meeting)
+
+On 2026-11-20 the course instructor suggested: forecast 1 week ahead first; look at validation before test; get to know the data with an ARIMA fit (differencing, AR and MA orders); check for seasonality; try moving averages, Holt-Winters or SARIMA as baselines; and smooth the noise by forecasting monthly averages. Code: `src/prof_ideas.py`; output: `results/prof_ideas/`. Public data only.
+
+- **Targets and origins:** soybean oil and palm oil (USD), the scored origins of main's `shortlist_bps` run (validation: to 2020, 40 origins; test: from 2021, 72 to 75 origins), horizons 1, 2, 4, 8 and 13 weeks. The script's random walk reproduces main's M0 CRPS on all 1,142 forecasts (largest difference 5e-16).
+- **Models:** each changes only the centre of the forecast. Its distribution is M0's spread shifted by the model's point forecast, so a gain means the point forecast carries signal. Drift; the 4- and 13-week moving average of the price; simple exponential smoothing; Holt-Winters (damped trend, 52-week additive season, last 10 years); ARIMA with the order chosen by BIC on 2007-2015 and refitted at each origin; two annual Fourier pairs on weekly returns (a light SARIMA); and a seasonal mean (the average past return starting within 2 weeks of the same week of the year). `rw_vol` is the EWMA random walk of 2026-10-17 (half-life 26), kept for comparison.
+- **Monthly average:** the target is the mean price over the next 4 weeks against today's price. Comparing one 4-week average with the previous one would make a pure random walk look predictable, because consecutive averages share their trend.
+- **Scoring:** CRPS gain over M0 in percent (positive = better), 95% moving-block bootstrap (block 4), and out-of-sample R² of the point forecast.
+
+**The data, 2007-2015 only.**
+
+| | Soybean oil | Palm oil |
+|---|---|---|
+| Order of differencing (ADF, KPSS) | 1 | 1 |
+| ARIMA order by BIC | (0,1,0): a random walk | (0,1,1); lag-1 autocorrelation of weekly returns 0.15 |
+| Month-of-year effect on weekly returns | none (p = 0.39) | p = 0.011, R² 0.05; 4-week return from December +4.1% (t = 3.4), from May −3.4% (t = −2.0) |
+| Volatility clustering (Ljung-Box on squared returns) | strong (p < 0.001) | strong (p < 0.001) |
+
+**Result.** CRPS gain over M0, percent, 4 weeks ahead, test period (75 origins). Other horizons and the validation period are in `results/prof_ideas/results_*.csv` and in the readings below.
+
+| Model | Soybean oil | Palm oil |
+|---|---|---|
+| Moving average, 4 weeks | **−14.2 [−24.8, −3.3]** | **−16.6 [−30.7, −6.9]** |
+| Moving average, 13 weeks | **−64.8 [−102.1, −28.7]** | **−46.3 [−94.6, −16.2]** |
+| Simple exponential smoothing | 0.0 (fitted smoothing = none) | 0.0 (same) |
+| Holt-Winters, 52-week season | −1.5 [−8.9, +4.8] | **−11.6 [−19.0, −4.4]** |
+| ARIMA | −0.3 [−1.6, +0.9] | +0.8 [−0.6, +2.5] |
+| Annual harmonics | +0.3 [−3.4, +3.7] | +0.1 [−4.9, +4.4] |
+| Seasonal mean | +0.5 [−3.3, +4.0] | −1.5 [−7.2, +3.7] |
+| Monthly average target, ARIMA | −0.2 [−1.4, +0.9] | +1.2 [−0.9, +3.8] |
+| Monthly average target, seasonal mean | +0.4 [−2.9, +3.4] | +1.3 [−3.5, +5.7] |
+| `rw_vol` (spread only, zero centre) | +1.2 [−0.0, +2.8] | −0.4 [−4.1, +2.8] |
+
+Reading:
+1. **None of the simple models beats the random walk.** Moving averages and Holt-Winters are clearly worse: prices trend, so pulling the forecast back to a recent average costs accuracy. Fitted exponential smoothing chooses no smoothing at all and becomes the random walk.
+2. **Seasonality does not carry over out of sample.** The palm oil month-of-year effect is there in 2007-2015, but the seasonal mean and the harmonics give no gain at 4 weeks in either period. At 1 week on the four-weekly origins they show palm gains (seasonal mean +4.4% [+0.9, +7.7], harmonics +3.3% [+0.8, +5.5]), but **on weekly origins (303 test forecasts) the same models give −0.7% [−2.7, +1.3] and −0.1% [−1.8, +1.5]**: the four-weekly result depends on which weeks were picked, as with Chronos-2 on 2026-10-17. On soybean oil the seasonal models are worse than the random walk in validation at 4, 8 and 13 weeks.
+3. **The most consistent small lead is palm oil ARIMA(0,1,1):** +1.3% to +2.0% in validation at 2 and 4 weeks (intervals above zero), +0.8% to +1.1% in test (intervals include zero), and nothing at 1 week on weekly origins (−0.6% [−2.3, +1.1]).
+4. **Forecasting the monthly average, judged fairly against today's price, changes nothing:** every interval includes zero.
+5. **The only thing that improves the score on soybean oil is still the spread:** the EWMA random walk gains +0.9% to +1.9% at every horizon in test (intervals at or just above zero at 4, 8 and 13 weeks), which repeats the result of 2026-10-17.
+6. Together with the earlier runs: simple statistical models, five pretrained models, drivers and a wide driver search all fail to beat a random walk on the forecast centre. These two prices behave as random walks at weekly resolution, with predictable volatility.
+
+### Fine-tuned Chronos-2 (design fixed before the run, 2026-11-20; run 2026-11-20 to 21)
+
+The instructor's main question was whether any part of Chronos-2 can be trained. It can: `Chronos2Pipeline.fit` fine-tunes a copy of the model. Code: `src/chronos2_finetune.py`; output: `results/chronos2_finetune/`. Run on a laptop GPU (RTX 3060, 6 GB) with GPU memory capped at 60% and a pause whenever the GPU reached 80 °C.
+
+- **Check:** zero-shot Chronos-2 in this script (same pinned checkpoint, GPU) reproduces main's M1 on all 1,142 forecasts (largest quantile difference 0.0006 in log-return units).
+- **Settings:** full fine-tuning (learning rate 1e-6, the library default; batch 32; 13-week prediction length) on {the two oils; the two oils plus soybeans, corn, wheat, Brent and palm oil in ringgit} × {250, 1000} steps. Inputs are main's M1 inputs: the full weekly price history at each origin.
+- **Protocol:** fine-tune on prices up to the week before the first validation origin (2017-12-22) and score the validation origins (to 2020); pick the setting with the lowest validation CRPS relative to M1 over both oils and all horizons; refit it on prices up to 2021-01-15 and score the test origins once. The other three settings are also refitted and are post hoc.
+- **Reading fixed in advance:** fine-tuning helps if the chosen setting's test CRPS gain over M1 at 4 weeks has an interval above zero.
+- **Change during the run:** the related prices go back decades (Brent to 1987) and the first related setting ran out of GPU memory, so the training context was capped at 768 weeks (1024 also ran out). The oil series are at most 719 weeks long, so the oils settings are unaffected. A half-batch retry was added for memory errors; it was never used.
+
+**Validation:** every setting is worse than zero-shot Chronos-2. Mean CRPS relative to M1: oils 250 steps 1.10, oils 1000 steps 1.26, related 250 steps **1.07 (chosen)**, related 1000 steps 1.11.
+
+**Test, chosen setting (oils plus related prices, 250 steps).** CRPS gain, percent.
+
+| Oil, horizon | vs M1 Chronos-2 zero-shot | vs M0 random walk |
+|---|---|---|
+| Soybean oil, 1 | **−11.1 [−17.9, −4.8]** | **−12.3 [−23.2, −1.9]** |
+| Soybean oil, 4 | +1.3 [−3.4, +5.8] | +1.2 [−6.2, +7.4] |
+| Soybean oil, 13 | −0.4 [−2.6, +2.4] | +3.3 [−5.5, +11.2] |
+| Palm oil, 1 | **−9.8 [−17.0, −2.6]** | **−11.4 [−19.0, −2.9]** |
+| Palm oil, 4 | −1.4 [−4.8, +1.4] | −0.3 [−4.8, +4.0] |
+| Palm oil, 13 | −1.6 [−5.3, +1.4] | −1.6 [−7.0, +4.3] |
+
+At 4 weeks, test: fine-tuning on the oils alone for 1000 steps loses 40% to M1 on palm oil and 38% on soybean oil; no setting has an interval above zero against M1 or M0.
+
+Why it hurts, 4 weeks ahead (both oils pooled):
+
+| Setting | Mean size of the median forecast, test | 90% coverage, test |
+|---|---|---|
+| Zero-shot | 1.2% | 0.83 |
+| Related, 250 steps | 1.6% | 0.86 |
+| Oils, 250 steps | 2.8% | 0.79 |
+| Oils, 1000 steps | 5.9% | 0.66 |
+
+Reading:
+1. **Fine-tuning does not help: by the reading fixed in advance, the answer is no** (palm oil −1.4% [−4.8, +1.4], soybean oil +1.3% [−3.4, +5.8] against M1 at 4 weeks). At 1 week it is clearly worse on both oils.
+2. **The more it trains, the worse it gets.** Fine-tuning teaches the model to make directional calls: the median moves away from zero (1.2% to 5.9% on average) while the intervals stay about as wide, so coverage drops. Two oils give about 1,400 weeks of data in all; the model learns the trends of the training years, and those trends do not continue.
+3. **More series help a little but not enough.** Adding five related prices makes the damage smaller (related settings are closest to zero-shot) but never turns it into a gain.
+4. This answers the instructor's question: Chronos-2 can be trained, and on these prices training it makes it worse. Zero-shot Chronos-2, which stays close to "no change", is the better use of the model.
