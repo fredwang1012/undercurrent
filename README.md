@@ -9,18 +9,17 @@ We forecast palm oil and soybean oil prices 1 to 13 weeks ahead, and ask one que
 - **Path A:** give the drivers straight to Chronos-2, Amazon's pretrained forecasting model.
 - **Path B:** build a small model on the drivers, then combine it with Chronos-2 using Bayesian Predictive Synthesis (BPS).
 
-## What we found (Nov 13)
+## What we found (final, Dec 2)
 
-So far neither path helps, because the drivers we can get publicly don't tell us much about where prices go next.
+Neither path beats a no-change forecast reliably. A small model of our own does: about 3% better at 1 to 4 weeks on public data.
 
-- **Chronos-2 is no better than assuming the price won't change.** That holds at every horizon, for both oils. By average error it ranks anywhere from 1st to 5th of the six models, depending on the oil and the horizon.
-- **Adding our 7 drivers doesn't help,** by either path. So we can't yet say which path is better.
-- **BPS does make the forecast ranges more honest on soybean oil.** Chronos-2's 90% ranges held the real outcome only 79% of the time; with BPS it is 85%. On palm oil BPS overdoes it (97%).
-- **No driver passes a Granger test,** which asks whether a driver's past helps predict the price. We tested each driver alone and all of them together. No driver predicts another driver either.
-- **Forecasting 13 weeks ahead is not shown to be better than 8.** A weather index, Niño 3.4, looked promising at 13 weeks in the 2007–2015 data, but it didn't hold up in the backtest.
-- **The further ahead we forecast, the wider the range:** about 4 times wider at 13 weeks than at 1 week.
-
-These results use forecasts made from 2021 to 2026, one every 4 weeks. On 2018–2020, Chronos-2 did beat the no-change forecast on palm oil (7.3% lower error at 4 weeks [3.5%, 10.8%]); that edge is gone in 2021–2026.
+- **Path A against Path B: no clear winner.** With soybean oil as the driver, Path B with a simple average was 1 to 2 points ahead of Path A over 2018–2026, but the difference could be chance. BPS did worse than a simple average.
+- **Chronos-2 on its own is not enough.** On palm oil it was 5.0% better than the random walk at 2 weeks in 2018–2020, then −0.1% in 2021–2026. It follows trends, and the trends reversed in 2021–2023. Fine-tuning it on our data made it worse (about −10% at 1 week).
+- **Drivers move with palm oil, not before it.** We screened about 25. In the same week, soybean oil's correlation with palm oil is 0.47; one week earlier it is 0.06. Many drivers looked good in 2018–2020 and none held up in 2021–2026.
+- **The size of the next move is predictable; its direction is not.** A random walk whose range follows recent volatility (GARCH) is about 2% better than the plain random walk.
+- **There is one small timing edge.** US soybean oil trades after the Malaysian cash price is set, so on a Friday it holds about one day of news that the cash price doesn't show yet. A small regression on it lifts the gain to about 3%.
+- **A lead, not a result: palm oil futures take it to about 5%.** They have the same timing edge. The futures data came from Yahoo Finance, which the project can't use.
+- **At 8 and 13 weeks nothing beats the random walk.**
 
 ## The models
 
@@ -32,51 +31,46 @@ These results use forecasts made from 2021 to 2026, one every 4 weeks. On 2018�
 | M3 | Driver model | Our own regression of the price change on the drivers |
 | M4 | BPS of M1 + M3 | **Path B** |
 | M5 | Linear pool of M1 + M3 | A simpler way to combine the two |
+| | GARCH random walk | No change, but the range widens and narrows with recent volatility |
+| | Constrained regression | The GARCH range, with its centre moved slightly by palm oil's recent momentum and soybean oil's latest change. Each sign is fixed in advance, and the move is halved and capped |
 
-## Results at 4 weeks
+## Results on palm oil
 
-CRPS is the forecast error: lower is better. Coverage is how often the real outcome fell inside the model's 90% range, so it should be close to 0.90.
+Each number is how much lower the forecast error (CRPS) is than the random walk's, in percent, at 1 / 2 / 4 weeks. **Bold** means the 95% confidence interval is above zero.
 
-| Model | Palm CRPS | Palm coverage | Soybean oil CRPS | Soybean oil coverage |
-|---|---|---|---|---|
-| M0 random walk | 0.0456 | 0.91 | 0.0519 | 0.80 |
-| M1 Chronos-2 | 0.0451 | 0.87 | 0.0519 | 0.79 |
-| M2 Chronos-2 + 7 drivers (Path A) | 0.0457 | 0.88 | 0.0535 | 0.81 |
-| M3 driver model | 0.0469 | 0.88 | 0.0519 | 0.83 |
-| M4 BPS of M1 + M3 (Path B) | 0.0469 | 0.97 | 0.0517 | 0.85 |
-| M5 linear pool of M1 + M3 | 0.0452 | 0.88 | 0.0517 | 0.80 |
-
-The next table compares two models on the same forecast dates. A positive number means the first model had the lower error. The brackets are the 95% confidence interval: if it includes zero, the difference could be chance.
-
-| Comparison | Palm | Soybean oil |
+| Model | 2021–2026 (test) | 2018–2026 |
 |---|---|---|
-| Chronos-2 vs random walk (M1 vs M0) | +1.1% [−2.9%, +5.1%] | −0.1% [−7.0%, +6.1%] |
-| Drivers fed to Chronos-2 (M2 vs M1) | −1.2% [−4.1%, +3.2%] | −3.0% [−6.5%, +2.3%] |
-| Drivers through BPS (M4 vs M1) | −3.9% [−8.2%, +0.3%] | +0.4% [−3.2%, +5.1%] |
-| Path B vs Path A (M4 vs M2) | −2.6% [−8.4%, +1.6%] | +3.3% [−2.2%, +7.9%] |
+| Chronos-2 (M1) | −1.8 / −0.1 / −0.1 | −0.6 / +1.6 / +1.5 |
+| Chronos-2 + soybean oil (M2, Path A) | −0.4 / +0.5 / +0.4 | +0.4 / **+2.3** / +2.3 |
+| BPS of Chronos-2 and the regression (M4, Path B) | +1.3 / +0.7 / −1.2 | **+1.7** / +1.5 / 0.0 |
+| GARCH random walk | **+2.0 / +2.3 / +2.3** | **+2.0 / +1.9** / +1.4 |
+| Constrained regression, soybean oil | **+2.5 / +3.3 / +2.9** | **+2.7 / +3.3 / +2.4** |
+| Constrained regression + palm futures (exploration only) | **+4.7 / +5.4 / +4.7** | **+5.6 / +5.6 / +3.9** |
 
-Every interval here includes zero. Across all five horizons, the only clear differences are on palm oil at 2 weeks, where the driver model and BPS do worse: BPS against Chronos-2 alone is −4.7% [−9.2%, −0.1%], and the driver model against the random walk is −3.2% [−5.9%, −0.3%].
+- These results use one forecast every week. The Nov 13 tables used one every 4 weeks and 7 drivers; they are in [`reports/2026-11-13_meeting_summary.md`](reports/2026-11-13_meeting_summary.md).
+- **The code for the last three rows is not in this repository yet.** The numbers come from the team's process report. The building blocks are in [`explore/`](explore/README.md).
+- The last two rows' setup was chosen after seeing the 2021–2026 results, so it should be confirmed on new data.
+- These models were built for palm oil. On soybean oil, a random walk with a volatility-following range gains 1 to 2% at 4 weeks, and nothing else beat the random walk.
 
 ## Figures
 
-**How each driver lines up with later price moves** (lags of 1 to 13 weeks, 2007–2015 data):
+**Every main model against the random walk, 2018–2026.** Bars are the average gain; lines are 95% intervals.
 
-![Cross-correlation diagram](reports/figures/driver_study/cross_correlation_overview.png)
+![Gain over the random walk by model](reports/figures/process_report/fig7_model_ladder.png)
 
-**What Chronos-2 forecasts on its own, 4 weeks ahead.** The line is its middle forecast, the bands are its 80% and 90% ranges, and the dots are what happened. These show price changes, not prices.
+**When the gains happen.** A line going up means the model is beating the random walk in that period. Chronos-2 wins in trending years and gives it back in the 2021–2023 shocks.
 
-![Chronos-2 zero-shot, palm oil, 4 weeks](reports/figures/shortlist_bps_test/m1_chronos2_palm_oil_usd_h4.png)
-
-![Chronos-2 zero-shot, soybean oil, 4 weeks](reports/figures/shortlist_bps_test/m1_chronos2_soybean_oil_h4.png)
+![Cumulative gain over the random walk](reports/figures/process_report/fig8_cumulative_gain.png)
 
 ## Reports
 
-- Every horizon, more figures and the data search: [`reports/2026-11-13_meeting_summary.md`](reports/2026-11-13_meeting_summary.md)
-- All six models: [`reports/shortlist_bps_evaluation_test.md`](reports/shortlist_bps_evaluation_test.md)
-- Chronos-2 with each driver on its own: [`reports/shortlist_chronos_each_evaluation_test.md`](reports/shortlist_chronos_each_evaluation_test.md)
+- Summary for the Dec 2 meeting: [`reports/2026-12-02_meeting_summary.md`](reports/2026-12-02_meeting_summary.md)
+- The whole project, with all nine figures: [`reports/2026-11-26_process_report.md`](reports/2026-11-26_process_report.md)
+- Exploration runs (volatility models, futures, simple models, seasonality, fine-tuning): [`explore/README.md`](explore/README.md)
+- Nov 13, all six models with 7 drivers: [`reports/2026-11-13_meeting_summary.md`](reports/2026-11-13_meeting_summary.md)
 - How we chose the drivers: [`reports/driver_study.md`](reports/driver_study.md)
 
-## Decisions so far
+## Decisions
 
 | Date | What we decided | Why |
 |---|---|---|
@@ -90,20 +84,12 @@ Every interval here includes zero. Across all five horizons, the only clear diff
 
 The full log, with each rule as written: [`docs/decisions.md`](docs/decisions.md).
 
-## Side exploration (not a deliverable)
-
-Yifei tried ideas outside the project's design, in [`explore/`](explore/README.md):
-
-- **A driver known the same day helps a little at 1 week.** Giving Chronos-2 each oil's own futures price lowers the error by 0.8% [0.0%, 1.6%] on soybean oil and 1.5% [0.6%, 2.4%] on palm. Part of that is simply a fresher price. **The futures data comes from Yahoo Finance, which the project can't use.**
-- **Averaging Chronos-2 with a random walk, no drivers,** beats Chronos-2 alone at 1 week by 3.3% [1.2%, 6.1%] and 2.3% [0.5%, 4.0%], but it doesn't beat the random walk itself. This uses public data, and we reproduced it.
-- **At 4 weeks or longer, nothing helped.**
-
 ## What's next
 
-1. Rerun Path A and Path B with the 6 drivers left after pruning.
-2. Add events: COVID, conflicts, tariffs, Indonesia's export policy.
-3. Train a simple model of our own.
-4. Add Argentina's price series, if H3L approves.
+1. Get palm oil futures from a licensed source (for example Bursa Malaysia FCPO) and rerun the last step.
+2. Confirm the model on data after October 2026.
+3. Widen the 4-week ranges: the 90% range held the real outcome 85% of the time.
+4. Add the final model's code to this repository.
 
 ## Milestones
 
@@ -113,12 +99,13 @@ Yifei tried ideas outside the project's design, in [`explore/`](explore/README.m
 | Task 1: all six models with Brent; first look at 9 drivers (Oct 30) | done: [`reports/earlier_results.md`](reports/earlier_results.md) |
 | Driver study: 15 candidates, shortlist of 7 (Nov 6) | done: [`reports/driver_study.md`](reports/driver_study.md) |
 | Driver selection and the 7-driver backtest (Nov 13) | done: [`reports/2026-11-13_meeting_summary.md`](reports/2026-11-13_meeting_summary.md) |
-| Task 2: more commodities, calm vs shock periods (Nov 27) | started |
-| Final notebook and report (Dec 7) | not started |
+| Simple models, seasonality and fine-tuning (Nov 20) | done: [`explore/README.md`](explore/README.md) |
+| Our own model and the process report (Nov 26) | done: [`reports/2026-11-26_process_report.md`](reports/2026-11-26_process_report.md); the model's code is still to be added |
+| Task 2: more commodities, calm vs shock periods | not done: we went back to the palm oil data instead |
 
 ## Limits
 
-- **The sample is small.** There are 72 to 75 test forecasts per horizon, and only about 25 independent ones at 13 weeks, so differences of a few percent can't be told apart from chance.
+- **The sample is small.** With one forecast every 4 weeks there are 72 to 75 test forecasts per horizon. Weekly forecasts give about 300, but they overlap, so differences of a point or two can't be told apart from chance.
 - **Chronos-2 may have seen these prices.** It was released in October 2025, after most of the test period. That would make it look better, not worse.
 - **Some series have no revision history** (Niño 3.4, rainfall, MPOB). We use today's values with a cautious release delay.
 
