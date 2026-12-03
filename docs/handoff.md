@@ -125,4 +125,4 @@ A full backtest runs overnight on a laptop CPU. It saves its progress and can be
 - **Frederick Wang** is the team coordinator and the main contact.
 - **Haochen Ding, Siyi Zhu and Yifei Zhang** are the other team members.
 
-Everyone's address is on the handoff email. We can answer questions by email until Friday, December 11, 2026. After that, please write to Frederick.
+Everyone's address is on the handoff email. Feel free to email any of us with questions until Friday, December 11, 2026.
