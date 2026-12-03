@@ -142,4 +142,4 @@ src/undercurrent/   data/, models/, backtest/, analysis/
 tests/              pytest, run in CI
 ```
 
-Private repo: no raw data, keys or `.env` in git. Team workflow: [CONTRIBUTING.md](CONTRIBUTING.md).
+This repository is public: no raw data, keys or `.env` in git. Team workflow: [CONTRIBUTING.md](CONTRIBUTING.md).
