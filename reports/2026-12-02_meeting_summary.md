@@ -92,7 +92,7 @@ CRPS gain over the random walk (%), palm oil, at 1 / 2 / 4 weeks. **Bold** means
 ## Limits
 
 - **The final setup was chosen after seeing the test results.** The test period was looked at many times during the project. The setup should be confirmed on data after October 2026.
-- **The code for the GARCH and constrained-regression models is not in the repository yet.** The numbers above come from the process report. The building blocks (a GARCH random walk on weekly returns, the same-day futures signal) are in [`explore/`](../explore/README.md).
+- **The code for the GARCH and constrained-regression models was added after the meeting** (Dec 2). It runs as scripts in [`explore/`](../explore/README.md), under "Palm oil study for the process report", and is not yet part of the main package.
 - **These models were built for palm oil.** On soybean oil, a random walk with a volatility-following range gains 1 to 2% at 4 weeks, and nothing else beat the random walk.
 - **MPOB stocks and production** are not in the final model; their terms for academic use were not confirmed.
 
@@ -101,7 +101,7 @@ CRPS gain over the random walk (%), palm oil, at 1 / 2 / 4 weeks. **Bold** means
 1. **Get palm oil futures from a licensed source** and rerun the futures step.
 2. **Confirm the model on new data,** after October 2026.
 3. **Widen the 4-week ranges** with a simple calibration step.
-4. **Add the final model's code** to the repository.
+4. **Move the final model's code** from `explore/` into the main package.
 
 ## Questions for H3L
 

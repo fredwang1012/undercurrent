@@ -54,8 +54,11 @@ def load_run(run):
 
 
 ref = load_run("palm_ref1")
-ext = [load_run(r) for r in ("palm_c2soy1", "palm_c2x1")
-       if (RESULTS_DIR / r / "forecasts.parquet").exists()]
+ext = [
+    load_run(r)
+    for r in ("palm_c2soy1", "palm_c2x1")
+    if (RESULTS_DIR / r / "forecasts.parquet").exists()
+]
 base = pd.concat([ref] + ext)
 base = base[["model", "origin", "horizon", "y_true"] + QC]
 
@@ -82,12 +85,15 @@ def rw_q(o, h):
     return np.quantile(r - np.median(r), LEVELS)
 
 
-feat = pd.DataFrame({
-    "m1": r1 / sigma,
-    "m4": lp.diff(4) / (sigma * 2),
-    "s1": soy.diff() / soy.diff().pow(2).ewm(halflife=26, min_periods=26).mean().pow(.5),
-    "s4": soy.diff(4) / (2 * soy.diff().pow(2).ewm(halflife=26, min_periods=26).mean().pow(.5)),
-})
+feat = pd.DataFrame(
+    {
+        "m1": r1 / sigma,
+        "m4": lp.diff(4) / (sigma * 2),
+        "s1": soy.diff() / soy.diff().pow(2).ewm(halflife=26, min_periods=26).mean().pow(0.5),
+        "s4": soy.diff(4)
+        / (2 * soy.diff().pow(2).ewm(halflife=26, min_periods=26).mean().pow(0.5)),
+    }
+)
 SETS = {"mom": ["m1", "m4"], "momsoy": ["m1", "m4", "s1", "s4"]}
 
 
@@ -128,9 +134,11 @@ def build():
         out["model"] = name
         return out.reset_index()
 
-    extra = [avg("m1_chronos2", "rwv", "avg_c2_rwv"),
-             avg("m1_chronos2", "mom_half", "avg_c2_momhalf"),
-             avg("m1_chronos2", "momsoy_half", "avg_c2_momsoyhalf")]
+    extra = [
+        avg("m1_chronos2", "rwv", "avg_c2_rwv"),
+        avg("m1_chronos2", "mom_half", "avg_c2_momhalf"),
+        avg("m1_chronos2", "momsoy_half", "avg_c2_momsoyhalf"),
+    ]
     if "c2_soy" in set(allf.model):
         extra.append(avg("c2_soy", "rwv", "avg_c2soy_rwv"))
         extra.append(avg("c2_soy", "momsoy_half", "avg_c2soy_momsoyhalf"))
@@ -161,31 +169,50 @@ def gains(allf, baseline, period):
             c = gm.set_index("origin").crps.reindex(b.index)
             d = ((b - c) / b.mean()).to_numpy()
             lo, hi = block_bootstrap_ci(d, block=max(13, 2 * h))
-            rows.append((period, baseline, h, m, len(d), 100 * d.mean(), 100 * lo, 100 * hi,
-                         gm.cov90.mean()))
-    return pd.DataFrame(rows, columns=["period", "baseline", "h", "model", "n", "gain_%", "lo",
-                                       "hi", "cov90"])
+            rows.append(
+                (
+                    period,
+                    baseline,
+                    h,
+                    m,
+                    len(d),
+                    100 * d.mean(),
+                    100 * lo,
+                    100 * hi,
+                    gm.cov90.mean(),
+                )
+            )
+    return pd.DataFrame(
+        rows, columns=["period", "baseline", "h", "model", "n", "gain_%", "lo", "hi", "cov90"]
+    )
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     allf = build()
     chk = allf[allf.model.isin(["rw_check", "m0_random_walk"])].pivot_table(
-        index=["origin", "horizon"], columns="model", values="crps")
-    print(f"check: own random walk vs main's M0, max CRPS difference "
-          f"{(chk.rw_check - chk.m0_random_walk).abs().max():.1e} over {len(chk)} forecasts")
+        index=["origin", "horizon"], columns="model", values="crps"
+    )
+    print(
+        f"check: own random walk vs main's M0, max CRPS difference "
+        f"{(chk.rw_check - chk.m0_random_walk).abs().max():.1e} over {len(chk)} forecasts"
+    )
     allf.drop(columns=QC).to_parquet(OUT / "scores.parquet")
 
     val = gains(allf, "m0_random_walk", "validation")
-    sel = val[val.h.isin([1, 2, 4])].groupby("model")["gain_%"].mean().sort_values(
-        ascending=False)
+    sel = val[val.h.isin([1, 2, 4])].groupby("model")["gain_%"].mean().sort_values(ascending=False)
     print("\nvalidation, mean CRPS gain over M0 at h = 1, 2, 4 (%):")
     print(sel.round(2).to_string())
     chosen = sel.index[0]
     print(f"primary model (chosen on validation): {chosen}")
 
-    test = pd.concat([gains(allf, "m0_random_walk", "test"), gains(allf, "rwv", "test"),
-                      gains(allf, "m1_chronos2", "test")])
+    test = pd.concat(
+        [
+            gains(allf, "m0_random_walk", "test"),
+            gains(allf, "rwv", "test"),
+            gains(allf, "m1_chronos2", "test"),
+        ]
+    )
     test["chosen"] = test.model == chosen
     pd.concat([val, test]).to_csv(OUT / "gains.csv", index=False)
     pd.set_option("display.width", 200)
@@ -195,12 +222,11 @@ def main():
     for bl in ("m0_random_walk", "rwv", "m1_chronos2"):
         t = test[test.baseline == bl]
         print(f"\n=== TEST, gain over {bl} (%)  [lo, hi]")
-        t = t.assign(cell=t.apply(lambda r: f"{r['gain_%']:+.1f} [{r.lo:+.1f},{r.hi:+.1f}]",
-                                  axis=1))
-        print(t.pivot_table(index="model", columns="h", values="cell", aggfunc="first")
-              .to_string())
-    cov = allf[allf.period == "test"].pivot_table(index="model", columns="horizon",
-                                                  values="cov90")
+        t = t.assign(
+            cell=t.apply(lambda r: f"{r['gain_%']:+.1f} [{r.lo:+.1f},{r.hi:+.1f}]", axis=1)
+        )
+        print(t.pivot_table(index="model", columns="h", values="cell", aggfunc="first").to_string())
+    cov = allf[allf.period == "test"].pivot_table(index="model", columns="horizon", values="cov90")
     print("\n=== test 90% coverage")
     print(cov.round(2).to_string())
 

@@ -8,8 +8,6 @@ matplotlib
 jupyterlab
 torch
 chronos-forecasting>=2.0
-fredapi
-wbgapi
 python-dotenv
 pyyaml
 requests

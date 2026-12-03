@@ -45,8 +45,9 @@ from undercurrent.paths import RESULTS_DIR  # noqa: E402
 
 warnings.filterwarnings("ignore")
 sys.stdout.reconfigure(encoding="utf-8")
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results",
-                   "prof_ideas")
+OUT = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "prof_ideas"
+)
 LEVELS = np.round(np.arange(0.01, 1.0, 0.01), 2)
 HORIZONS = [1, 2, 4, 8, 13]
 TARGETS = ["soybean_oil", "palm_oil_usd"]
@@ -66,8 +67,10 @@ def eda(sid):
     sel = lp.loc[:SEL_END]
     r = sel.diff().dropna()
     print(f"\n=== EDA {sid}: {sel.index[0].date()} to {sel.index[-1].date()}, {len(sel)} weeks")
-    print(f"ADF p (log price) {adfuller(sel)[1]:.3f} | ADF p (weekly return) {adfuller(r)[1]:.4f}"
-          f" | KPSS p (log price) {kpss(sel, nlags='auto')[1]:.3f}  -> d = 1")
+    print(
+        f"ADF p (log price) {adfuller(sel)[1]:.3f} | ADF p (weekly return) {adfuller(r)[1]:.4f}"
+        f" | KPSS p (log price) {kpss(sel, nlags='auto')[1]:.3f}  -> d = 1"
+    )
     grid = []
     for p in range(4):
         for q in range(4):
@@ -80,12 +83,19 @@ def eda(sid):
     best_aic = g.loc[g.aic.idxmin()]
     best_bic = g.loc[g.bic.idxmin()]
     base = g[(g.p == 0) & (g.q == 0)].iloc[0]
-    print(f"ARIMA(p,1,q) grid: best AIC ({int(best_aic.p)},1,{int(best_aic.q)}) "
-          f"dAIC vs (0,1,0) = {best_aic.aic - base.aic:.1f}; best BIC ({int(best_bic.p)},1,"
-          f"{int(best_bic.q)}) dBIC = {best_bic.bic - base.bic:.1f}")
+    print(
+        f"ARIMA(p,1,q) grid: best AIC ({int(best_aic.p)},1,{int(best_aic.q)}) "
+        f"dAIC vs (0,1,0) = {best_aic.aic - base.aic:.1f}; best BIC ({int(best_bic.p)},1,"
+        f"{int(best_bic.q)}) dBIC = {best_bic.bic - base.bic:.1f}"
+    )
     ac = sm.tsa.acf(r, nlags=52)
-    print("ACF weekly returns lag1..4:", np.round(ac[1:5], 3), "| lag 52:", round(ac[52], 3),
-          f"| +-2SE = {2 / np.sqrt(len(r)):.3f}")
+    print(
+        "ACF weekly returns lag1..4:",
+        np.round(ac[1:5], 3),
+        "| lag 52:",
+        round(ac[52], 3),
+        f"| +-2SE = {2 / np.sqrt(len(r)):.3f}",
+    )
     lb = acorr_ljungbox(r, lags=[4, 13, 52], return_df=True)["lb_pvalue"].round(3).tolist()
     lb2 = acorr_ljungbox(r**2, lags=[4, 13, 52], return_df=True)["lb_pvalue"].round(4).tolist()
     print(f"Ljung-Box p, returns (lags 4,13,52): {lb} | squared returns: {lb2}")
@@ -95,8 +105,9 @@ def eda(sid):
         X.index = ser.index
         res = sm.OLS(ser, sm.add_constant(X)).fit(cov_type="HAC", cov_kwds={"maxlags": 4})
         f = res.f_test(np.eye(len(res.params))[1:])
-        print(f"Month-of-year F-test ({label}): p = {float(f.pvalue):.3f}, "
-              f"R^2 = {res.rsquared:.3f}")
+        print(
+            f"Month-of-year F-test ({label}): p = {float(f.pvalue):.3f}, R^2 = {res.rsquared:.3f}"
+        )
     return (int(best_bic.p), 1, int(best_bic.q))  # BIC: the more conservative choice
 
 
@@ -125,12 +136,19 @@ def path_drift(lp, H):
 def make_ma(k):
     def f(lp, H):  # forecast = the k-week moving average of the price
         return np.full(H, np.log(np.exp(lp[-k:]).mean()) - lp[-1])
+
     return f
 
 
 def path_hw(lp, H):  # Holt-Winters: damped trend + additive 52-week season, last 10 years
-    m = ExponentialSmoothing(lp[-520:], trend="add", damped_trend=True, seasonal="add",
-                             seasonal_periods=52, initialization_method="estimated").fit()
+    m = ExponentialSmoothing(
+        lp[-520:],
+        trend="add",
+        damped_trend=True,
+        seasonal="add",
+        seasonal_periods=52,
+        initialization_method="estimated",
+    ).fit()
     return m.forecast(H) - lp[-1]
 
 
@@ -143,6 +161,7 @@ def make_arima(sid):
     def f(lp, H):  # order fixed on 2007-2015, parameters refitted at each origin
         m = ARIMA(lp, order=ORDERS[sid], trend="t").fit()
         return m.forecast(H) - lp[-1]
+
     return f
 
 
@@ -161,12 +180,13 @@ def make_harmonic(K=2):  # weekly return = const + K annual Fourier pairs
 
         beta, *_ = np.linalg.lstsq(X(doy), r, rcond=None)
         return np.cumsum(X(fut) @ beta)
+
     f.needs_dates = True
     return f
 
 
 def make_climatology(window=2):  # mean past h-week return starting within +-window weeks of
-    def f(lp, H, dates):          # this week of the year
+    def f(lp, H, dates):  # this week of the year
         woy = dates.isocalendar().week.to_numpy().astype(int)
         t = len(lp) - 1
         out = np.zeros(H)
@@ -176,6 +196,7 @@ def make_climatology(window=2):  # mean past h-week return starting within +-win
             sel = r[d <= window]
             out[h - 1] = sel.mean() if len(sel) else 0.0
         return out
+
     f.needs_dates = True
     return f
 
@@ -201,7 +222,7 @@ def rw_vol_quantiles(lp, h, halflife=26):
 def avg_target(lp_full, t_idx, n=4):
     """log(mean price over the next n weeks) - log(price at the origin)."""
     p = np.exp(lp_full)
-    return np.log(p[t_idx + 1: t_idx + 1 + n].mean()) - lp_full[t_idx]
+    return np.log(p[t_idx + 1 : t_idx + 1 + n].mean()) - lp_full[t_idx]
 
 
 def summarize(df, label):
@@ -216,10 +237,10 @@ def summarize(df, label):
             d = (base.crps - gm.crps).to_numpy() / base.crps.mean()  # +ve = better than RW
             lo, hi = block_bootstrap_ci(d)
             r2 = 1 - (gm.err**2).sum() / (base.err**2).sum()
-            rows.append((sid, h, per, model, len(d), 100 * d.mean(), 100 * lo, 100 * hi,
-                         100 * r2))
-    out = pd.DataFrame(rows, columns=["series", "h", "period", "model", "n", "crps_gain_%",
-                                      "lo", "hi", "oos_R2_%"])
+            rows.append((sid, h, per, model, len(d), 100 * d.mean(), 100 * lo, 100 * hi, 100 * r2))
+    out = pd.DataFrame(
+        rows, columns=["series", "h", "period", "model", "n", "crps_gain_%", "lo", "hi", "oos_R2_%"]
+    )
     out.to_csv(os.path.join(OUT, f"results_{label}.csv"), index=False)
     return out
 
@@ -259,8 +280,9 @@ def backtest(models, origins_by, target="end", horizons=HORIZONS, targets=TARGET
                     else:
                         H = max(h, 4)
                         try:
-                            path = fn(lp, H, dates) if getattr(fn, "needs_dates", False) \
-                                else fn(lp, H)
+                            path = (
+                                fn(lp, H, dates) if getattr(fn, "needs_dates", False) else fn(lp, H)
+                            )
                         except Exception:
                             FAILED[name] += 1
                             path = np.zeros(H)
@@ -268,8 +290,9 @@ def backtest(models, origins_by, target="end", horizons=HORIZONS, targets=TARGET
                         q = base_q + m
                     c = crps_from_quantiles(q[None], LEVELS, np.array([y]))[0]
                     recs.append((sid, h, t, per, name, c, y - m))
-    return pd.DataFrame(recs, columns=["series_id", "horizon", "origin", "period", "model",
-                                       "crps", "err"])
+    return pd.DataFrame(
+        recs, columns=["series_id", "horizon", "origin", "period", "model", "crps", "err"]
+    )
 
 
 def main():
@@ -279,13 +302,26 @@ def main():
         print("ARIMA order used in backtest:", ORDERS[sid])
         sp = seasonal_profile(sid)
         sp.to_csv(os.path.join(OUT, f"season_{sid}.csv"), index=False)
-        print("4-week return by start month (%), one value per year:\n",
-              (sp.assign(mean=100 * sp["mean"], se=100 * sp["se"], t=sp["mean"] / sp["se"])
-               .round(2).to_string(index=False)))
+        print(
+            "4-week return by start month (%), one value per year:\n",
+            (
+                sp.assign(mean=100 * sp["mean"], se=100 * sp["se"], t=sp["mean"] / sp["se"])
+                .round(2)
+                .to_string(index=False)
+            ),
+        )
 
-    models = {"rw": path_rw, "rw_vol": None, "drift": path_drift, "ma4": make_ma(4),
-              "ma13": make_ma(13), "ses": path_ses, "holt_winters": path_hw,
-              "harmonic": make_harmonic(2), "climatology": make_climatology(2)}
+    models = {
+        "rw": path_rw,
+        "rw_vol": None,
+        "drift": path_drift,
+        "ma4": make_ma(4),
+        "ma13": make_ma(13),
+        "ses": path_ses,
+        "holt_winters": path_hw,
+        "harmonic": make_harmonic(2),
+        "climatology": make_climatology(2),
+    }
 
     def repo_origins(sid, h):
         g = fc[(fc.model == "m0_random_walk") & (fc.series_id == sid) & (fc.horizon == h)]
@@ -314,11 +350,15 @@ def main():
     ours = df_end[df_end.model == "rw"].set_index(["series_id", "horizon", "origin"]).crps
     y = fc[fc.model == "m0_random_walk"]
     qcols = [c for c in fc.columns if c.startswith("q")]
-    m0 = pd.Series(crps_from_quantiles(y[qcols].to_numpy(), LEVELS, y.y_true.to_numpy()),
-                   index=pd.MultiIndex.from_frame(y[["series_id", "horizon", "origin"]]))
+    m0 = pd.Series(
+        crps_from_quantiles(y[qcols].to_numpy(), LEVELS, y.y_true.to_numpy()),
+        index=pd.MultiIndex.from_frame(y[["series_id", "horizon", "origin"]]),
+    )
     j = pd.concat([ours.rename("ours"), m0.rename("main")], axis=1, join="inner")
-    print(f"\nRW check vs main's M0: max abs CRPS difference {np.abs(j.ours - j.main).max():.2e}"
-          f" over {len(j)} forecasts")
+    print(
+        f"\nRW check vs main's M0: max abs CRPS difference {np.abs(j.ours - j.main).max():.2e}"
+        f" over {len(j)} forecasts"
+    )
 
     run("avg_next4", origins_by=repo_origins, target="avg", horizons=[4])
     run("weekly_h1", skip=("holt_winters",), origins_by=weekly_origins, horizons=[1])

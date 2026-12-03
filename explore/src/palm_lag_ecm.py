@@ -11,6 +11,7 @@ Design, fixed before scoring (new models; the test period has been seen for othe
   of each with Chronos-2 (soybean oil + POGO).
 * Selection: best mean validation CRPS gain over M0 over the five horizons; test read once.
 """
+
 import sys
 import warnings
 
@@ -20,6 +21,7 @@ import pandas as pd
 sys.path.insert(0, "explore/src")
 warnings.filterwarnings("ignore")
 import palm_models as pm  # noqa: E402
+
 from undercurrent.backtest.evaluate import block_bootstrap_ci  # noqa: E402
 from undercurrent.backtest.metrics import crps_from_quantiles, pit  # noqa: E402
 from undercurrent.data.weekly import load_weekly  # noqa: E402
@@ -40,13 +42,16 @@ cov = (x * y).cumsum() / n - mx * my
 var = (x * x).cumsum() / n - mx**2
 beta_x = (cov / var).where(n >= 52)
 a = my - beta_x * mx
-ecm = (y - a - beta_x * x)
+ecm = y - a - beta_x * x
 
 pm.feat["p0"], pm.feat["p1"] = rp / vp, rp.shift(1) / vp
 pm.feat["s0"], pm.feat["s1"], pm.feat["s2"] = rs / vs, rs.shift(1) / vs, rs.shift(2) / vs
 pm.feat["ecm"] = ecm / ecm.rolling(156, min_periods=52).std()
-SETS = {"lag": ["p0", "p1", "s0", "s1", "s2"], "ecm": ["ecm"],
-        "lag_ecm": ["p0", "p1", "s0", "s1", "s2", "ecm"]}
+SETS = {
+    "lag": ["p0", "p1", "s0", "s1", "s2"],
+    "ecm": ["ecm"],
+    "lag_ecm": ["p0", "p1", "s0", "s1", "s2", "ecm"],
+}
 
 
 def load(run, model):
@@ -55,15 +60,14 @@ def load(run, model):
 
 
 def main():
-    base = pd.concat([load("palm_ref1", "m0_random_walk"),
-                      load("palm_c2drivers", "c2_soy_pogo")])
+    base = pd.concat([load("palm_ref1", "m0_random_walk"), load("palm_c2drivers", "c2_soy_pogo")])
     m0 = base[base.model == "m0_random_walk"]
     rows = []
     for o, h, yv in m0[["origin", "horizon", "y_true"]].itertuples(index=False):
         qv = pm.rwv_q(o, h)
         for nm, cols in SETS.items():
             c = pm.centre(o, h, cols)
-            rows += [(nm, o, h, yv, *(qv + c)), (nm + "_half", o, h, yv, *(qv + .5 * c))]
+            rows += [(nm, o, h, yv, *(qv + c)), (nm + "_half", o, h, yv, *(qv + 0.5 * c))]
     own = pd.DataFrame(rows, columns=["model", "origin", "horizon", "y_true"] + QC)
     allf = pd.concat([base, own], ignore_index=True)
     C = allf[allf.model == "c2_soy_pogo"].set_index(["origin", "horizon"]).sort_index()
@@ -78,7 +82,7 @@ def main():
     allf[QC] = np.maximum.accumulate(allf[QC].to_numpy(), axis=1)
     allf["crps"] = crps_from_quantiles(allf[QC].to_numpy(), LEVELS, allf.y_true.to_numpy())
     p = pit(allf[QC].to_numpy(), LEVELS, allf.y_true.to_numpy())
-    allf["cov90"] = (p >= .05) & (p <= .95)
+    allf["cov90"] = (p >= 0.05) & (p <= 0.95)
     allf["period"] = np.where(allf.origin <= pm.VAL_END, "validation", "test")
 
     def table(period):
@@ -109,9 +113,13 @@ def main():
     t.index = [("* " if m == chosen else "  ") + m for m in t.index]
     print("\n=== TEST: gain over M0 (%) [95% CI]")
     print(t.drop(columns="mean").to_string())
-    print("\nexpanding soybean-oil beta at 2017-12-29 / 2021-01-01 / end:",
-          [round(float(beta_x.asof(pd.Timestamp(d))), 2) for d in
-           ("2017-12-29", "2021-01-01", "2026-10-30")])
+    print(
+        "\nexpanding soybean-oil beta at 2017-12-29 / 2021-01-01 / end:",
+        [
+            round(float(beta_x.asof(pd.Timestamp(d))), 2)
+            for d in ("2017-12-29", "2021-01-01", "2026-10-30")
+        ],
+    )
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ Q3 Does anything beat the random walk: every model against M0, reported per hori
 Reported beside them: the earlier design run with soybean oil + POGO (old M3), the three-model
 recipe, and 8 and 13 weeks (no reading).
 """
+
 import sys
 import warnings
 
@@ -35,7 +36,7 @@ def scored(df):
     q = np.maximum.accumulate(df[QC].to_numpy(), axis=1)
     df["crps"] = crps_from_quantiles(q, LEVELS, df.y_true.to_numpy())
     p = pit(q, LEVELS, df.y_true.to_numpy())
-    df["cov90"] = (p >= .05) & (p <= .95)
+    df["cov90"] = (p >= 0.05) & (p <= 0.95)
     return df
 
 
@@ -47,8 +48,15 @@ comb = pd.concat([pd.read_parquet(p) for p in OUT.glob("m[45]p_*_h*.parquet")])
 old = pd.read_parquet(RESULTS_DIR / "palm_design_soypogo" / "forecasts.parquet")
 old = old[old.model.isin(["m4_bps", "m5_linear_pool", "m3_driver"])].copy()
 old["model"] = old.model + " (old M3, soy+POGO)"
-A = pd.concat([scored(ref[ref.model.isin(["m0_random_walk", "m1_chronos2"])]),
-               scored(c2[c2.model == "c2_soy"]), scored(m3p), scored(comb), scored(old)])
+A = pd.concat(
+    [
+        scored(ref[ref.model.isin(["m0_random_walk", "m1_chronos2"])]),
+        scored(c2[c2.model == "c2_soy"]),
+        scored(m3p),
+        scored(comb),
+        scored(old),
+    ]
+)
 # EQ' = equal average of M1 and M3'
 m1 = ref[ref.model == "m1_chronos2"].set_index(["origin", "horizon"]).sort_index()
 mm = m3p.set_index(["origin", "horizon"]).reindex(m1.index)
@@ -61,9 +69,13 @@ rec = pd.read_parquet(RESULTS_DIR / "palm_models" / "select_scores.parquet")
 rec = rec[rec.model == "recipe"][["model", "origin", "horizon", "crps", "cov90"]]
 rec["model"] = "three-model recipe (reference)"
 S = pd.concat([S, rec])
-NAMES = {"m1_chronos2": "M1 Chronos-2", "c2_soy": "M2 Chronos-2 + soy (PATH A)",
-         "m3p_ct_soy": "M3' constrained regression", "m4p_bps": "M4' BPS(M1,M3') (PATH B)",
-         "m5p_pool": "M5' pool(M1,M3') (PATH B)"}
+NAMES = {
+    "m1_chronos2": "M1 Chronos-2",
+    "c2_soy": "M2 Chronos-2 + soy (PATH A)",
+    "m3p_ct_soy": "M3' constrained regression",
+    "m4p_bps": "M4' BPS(M1,M3') (PATH B)",
+    "m5p_pool": "M5' pool(M1,M3') (PATH B)",
+}
 S["model"] = S.model.replace(NAMES)
 
 
@@ -92,28 +104,41 @@ def reading(base, other):
 
 
 pd.set_option("display.width", 240)
-order = list(NAMES.values()) + ["EQ' avg(M1, M3')"] + \
-    [m for m in S.model.unique() if "old M3" in m] + ["three-model recipe (reference)"]
-for lab, (a, b) in {"TEST 2021-2026": ("2021-01-01", "2026-12-31"),
-                    "VALIDATION 2018-2020": ("2017-12-01", "2020-12-31")}.items():
+order = (
+    list(NAMES.values())
+    + ["EQ' avg(M1, M3')"]
+    + [m for m in S.model.unique() if "old M3" in m]
+    + ["three-model recipe (reference)"]
+)
+for lab, (a, b) in {
+    "TEST 2021-2026": ("2021-01-01", "2026-12-31"),
+    "VALIDATION 2018-2020": ("2017-12-01", "2020-12-31"),
+}.items():
     t = {m: [cell(pair("m0_random_walk", m, h, a, b)) for h in HS] for m in order}
     n = pair("m0_random_walk", order[0], 4, a, b)[3]
     print(f"=== {lab}: CRPS gain over M0 random walk (%) [95% CI], n = {n} at h=4")
     print(pd.DataFrame(t, index=[f"h{h}" for h in HS]).T.to_string(), "\n")
 
 print("=== Head-to-head, TEST (+ = second model better)")
-pairs = [("M2 Chronos-2 + soy (PATH A)", "M4' BPS(M1,M3') (PATH B)"),
-         ("M2 Chronos-2 + soy (PATH A)", "M5' pool(M1,M3') (PATH B)"),
-         ("EQ' avg(M1, M3')", "M4' BPS(M1,M3') (PATH B)"),
-         ("m4_bps (old M3, soy+POGO)", "M4' BPS(M1,M3') (PATH B)")]
-t = {f"{b}  vs  {a}": [cell(pair(a, b, h, "2021-01-01", "2026-12-31")) for h in HS]
-     for a, b in pairs}
+pairs = [
+    ("M2 Chronos-2 + soy (PATH A)", "M4' BPS(M1,M3') (PATH B)"),
+    ("M2 Chronos-2 + soy (PATH A)", "M5' pool(M1,M3') (PATH B)"),
+    ("EQ' avg(M1, M3')", "M4' BPS(M1,M3') (PATH B)"),
+    ("m4_bps (old M3, soy+POGO)", "M4' BPS(M1,M3') (PATH B)"),
+]
+t = {
+    f"{b}  vs  {a}": [cell(pair(a, b, h, "2021-01-01", "2026-12-31")) for h in HS] for a, b in pairs
+}
 print(pd.DataFrame(t, index=[f"h{h}" for h in HS]).T.to_string(), "\n")
 print("READINGS (fixed in advance, test, h = 1, 2, 4):")
-print("  Q1 Path A vs Path B (BPS):  ", reading("M2 Chronos-2 + soy (PATH A)",
-                                                "M4' BPS(M1,M3') (PATH B)"))
-print("  Q1 Path A vs Path B (pool): ", reading("M2 Chronos-2 + soy (PATH A)",
-                                                "M5' pool(M1,M3') (PATH B)"))
+print(
+    "  Q1 Path A vs Path B (BPS):  ",
+    reading("M2 Chronos-2 + soy (PATH A)", "M4' BPS(M1,M3') (PATH B)"),
+)
+print(
+    "  Q1 Path A vs Path B (pool): ",
+    reading("M2 Chronos-2 + soy (PATH A)", "M5' pool(M1,M3') (PATH B)"),
+)
 print("  Q2 BPS vs simple average:   ", reading("EQ' avg(M1, M3')", "M4' BPS(M1,M3') (PATH B)"))
 cov = S[S.origin >= "2021-01-01"].groupby(["model", "horizon"]).cov90.mean().unstack()
 print("\n=== TEST 90% coverage")

@@ -6,6 +6,7 @@ return. Selection-window slope t (Newey-West) and validation out-of-sample R^2 o
 fit. A placebo (each feature shifted forward by 104 weeks) gives the number of |t| > 2 expected
 by chance.
 """
+
 import sys
 import warnings
 
@@ -56,16 +57,15 @@ for h in (1, 4, 13):
         for placebo in (False, True):
             x = F[f].shift(104) if placebo else F[f]
             d = pd.concat([y, x.rename("x")], axis=1).dropna()
-            sel = d.loc[SEL[0]:SEL[1]]
+            sel = d.loc[SEL[0] : SEL[1]]
             if len(sel) < 200 or sel.x.std() == 0:
                 continue
-            t = nw_t(sel.y.to_numpy(), ((sel.x - sel.x.mean()) / sel.x.std()).to_numpy(),
-                     max(h, 4))
+            t = nw_t(sel.y.to_numpy(), ((sel.x - sel.x.mean()) / sel.x.std()).to_numpy(), max(h, 4))
             r2 = np.nan
             if not placebo:
                 pred, act = [], []
-                for o in d.loc[VAL[0]:VAL[1]].index:
-                    k = d.loc[SEL[0]:o - pd.Timedelta(weeks=h)]
+                for o in d.loc[VAL[0] : VAL[1]].index:
+                    k = d.loc[SEL[0] : o - pd.Timedelta(weeks=h)]
                     b = np.polyfit(k.x, k.y, 1)
                     pred.append(np.polyval(b, d.x[o]))
                     act.append(d.y[o])
@@ -76,9 +76,11 @@ T = pd.DataFrame(rows, columns=["h", "feature", "placebo", "t", "val_oosR2"])
 real, plac = T[~T.placebo], T[T.placebo]
 print(f"{real.feature.nunique()} features from {len(F.columns) // 3} series")
 for h in (1, 4, 13):
-    print(f"h={h:2d}: |t|>2 real {int((real[real.h == h].t.abs() > 2).sum())}, "
-          f"placebo {int((plac[plac.h == h].t.abs() > 2).sum())}; "
-          f"|t|>2 AND validation R2 > 0: {int(((real.h == h) & (real.t.abs() > 2) & (real.val_oosR2 > 0)).sum())}")
+    print(
+        f"h={h:2d}: |t|>2 real {int((real[real.h == h].t.abs() > 2).sum())}, "
+        f"placebo {int((plac[plac.h == h].t.abs() > 2).sum())}; "
+        f"|t|>2 AND validation R2 > 0: {int(((real.h == h) & (real.t.abs() > 2) & (real.val_oosR2 > 0)).sum())}"
+    )
 pd.set_option("display.width", 200)
 print("\nfeatures with |t| > 2 in 2008-2015, and their validation out-of-sample R^2 (%):")
 print(real[real.t.abs() > 2].sort_values(["h", "t"]).round(2).to_string(index=False))

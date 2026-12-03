@@ -30,6 +30,7 @@ Readings (test 2021-2026, h = 1, 2, 4, rule as before):
     R2 clean_ff vs clean (same placebo condition).
 Also reported: 2018-2020, 2018-2026, h = 8 and 13, M3f alone, coverage.
 """
+
 import sys
 import warnings
 from pathlib import Path
@@ -40,6 +41,7 @@ import pandas as pd
 sys.path.insert(0, "explore/src")
 warnings.filterwarnings("ignore")
 import palm_frontier as pf  # noqa: E402
+
 from undercurrent.backtest.evaluate import block_bootstrap_ci  # noqa: E402
 from undercurrent.backtest.metrics import crps_from_quantiles, pit  # noqa: E402
 from undercurrent.data.schema import read_clean  # noqa: E402
@@ -61,24 +63,39 @@ def futures_index(path):
     nxt = np.r_[r[1:], np.nan]
     roll = (np.abs(r) > 5 * sd) & (np.sign(nxt) == -np.sign(r)) & (np.abs(nxt) >= 0.5 * np.abs(r))
     rc = np.where(roll | np.isnan(r), 0.0, r)
-    print(f"futures: {len(f)} days {f.observation_date.min().date()} -> "
-          f"{f.observation_date.max().date()}, roll artefacts removed: {int(roll.sum())}")
-    return pd.DataFrame({"obs": f.observation_date.to_numpy(), "rel": f.release_date.to_numpy(),
-                         "li": np.cumsum(rc)})
+    print(
+        f"futures: {len(f)} days {f.observation_date.min().date()} -> "
+        f"{f.observation_date.max().date()}, roll artefacts removed: {int(roll.sum())}"
+    )
+    return pd.DataFrame(
+        {
+            "obs": f.observation_date.to_numpy(),
+            "rel": f.release_date.to_numpy(),
+            "li": np.cumsum(rc),
+        }
+    )
 
 
 def features(path, shift):
     fi = futures_index(path)
 
     def at(dates):  # log index of the last futures day released by each date
-        k = np.searchsorted(fi.rel.to_numpy(), np.asarray(dates, dtype="datetime64[ns]"),
-                            side="right") - 1
+        k = (
+            np.searchsorted(
+                fi.rel.to_numpy(), np.asarray(dates, dtype="datetime64[ns]"), side="right"
+            )
+            - 1
+        )
         v = fi.li.to_numpy()[np.maximum(k, 0)]
         return np.where(k >= 0, v, np.nan)
 
     def at_obs(dates):  # log index on the last futures day observed by each date
-        k = np.searchsorted(fi.obs.to_numpy(), np.asarray(dates, dtype="datetime64[ns]"),
-                            side="right") - 1
+        k = (
+            np.searchsorted(
+                fi.obs.to_numpy(), np.asarray(dates, dtype="datetime64[ns]"), side="right"
+            )
+            - 1
+        )
         v = fi.li.to_numpy()[np.maximum(k, 0)]
         return np.where(k >= 0, v, np.nan)
 
@@ -88,8 +105,9 @@ def features(path, shift):
     # observation date of the last MPOB cash price known at each Friday
     cash_obs = pf.d.observation_date.to_numpy()[pf.idx]
     gap = lf - pd.Series(at_obs(cash_obs), index=cal)
-    F = pd.DataFrame({"fz0": w / sdw, "fz1": w.shift(1) / sdw, "fgap": gap / sdw,
-                      "lfut": lf}, index=cal)
+    F = pd.DataFrame(
+        {"fz0": w / sdw, "fz1": w.shift(1) / sdw, "fgap": gap / sdw, "lfut": lf}, index=cal
+    )
     return F.shift(shift) if shift else F
 
 
@@ -98,10 +116,12 @@ def ct_centre(o, h, Ff):
     y = ((lp.shift(-h) - lp) / (pf.v26 * np.sqrt(h))).rename("y")
     X = pd.concat([pf.F[BASE_COLS], Ff[FUT_COLS]], axis=1)
     d = pd.concat([y, X], axis=1).loc["2008-06":]
-    tr = d.loc[:o - pd.Timedelta(weeks=h)]
+    tr = d.loc[: o - pd.Timedelta(weeks=h)]
     cols = list(BASE_COLS)
-    if not X.loc[o, FUT_COLS].isna().any() and tr[BASE_COLS + FUT_COLS + ["y"]].dropna().shape[0] \
-            >= 104:
+    if (
+        not X.loc[o, FUT_COLS].isna().any()
+        and tr[BASE_COLS + FUT_COLS + ["y"]].dropna().shape[0] >= 104
+    ):
         cols += FUT_COLS
     tr = tr[cols + ["y"]].dropna()
     x_o = X.loc[o, cols]
@@ -111,8 +131,9 @@ def ct_centre(o, h, Ff):
     while cols:
         A = tr[cols].to_numpy()
         mu = A.mean(0)
-        b = np.linalg.lstsq(np.column_stack([np.ones(len(A)), A - mu]), tr.y.to_numpy(),
-                            rcond=None)[0][1:]
+        b = np.linalg.lstsq(
+            np.column_stack([np.ones(len(A)), A - mu]), tr.y.to_numpy(), rcond=None
+        )[0][1:]
         if (b > 0).all():
             z = float((x_o[cols].to_numpy() - mu) @ b)
             return float(np.clip(0.5 * z, -0.5, 0.5)) * pf.v26.loc[o] * np.sqrt(h), used_f
@@ -132,8 +153,13 @@ def chronos_fut(Ff, tag):
     palm = load_weekly("palm_oil_usd")["value"]
     soy = load_weekly("soybean_oil", weeks=cal)["value"]
     cov = pd.DataFrame({"soybean_oil": np.log(soy), "palm_fut": Ff.lfut}, index=cal)
-    m = Chronos2(name="c2_soyfut", revision="29ec3766d36d6f73f0696f85560a422f50e8498c",
-                 use_covariates=True, covariate_transform="none", seed=0)
+    m = Chronos2(
+        name="c2_soyfut",
+        revision="29ec3766d36d6f73f0696f85560a422f50e8498c",
+        use_covariates=True,
+        covariate_transform="none",
+        seed=0,
+    )
     ref = pd.read_parquet(RESULTS_DIR / "palm_ref1" / "forecasts.parquet")
     origins = sorted(ref[ref.model == "m0_random_walk"].origin.unique())
     inputs = [ForecastInput("palm_oil_usd", o, palm.loc[:o], cov.loc[:o]) for o in origins]
@@ -158,16 +184,22 @@ def main():
     FF = {"real": features(src, 0), "placebo": features(src, SHIFT)}
     if with_chronos:
         for tag, Ff in FF.items():
-            pieces.append(chronos_fut(Ff, tag).assign(model=f"c2_soyfut_{tag}")
-                          .merge(yt, on=["origin", "horizon"]))
+            pieces.append(
+                chronos_fut(Ff, tag)
+                .assign(model=f"c2_soyfut_{tag}")
+                .merge(yt, on=["origin", "horizon"])
+            )
     allq = pd.concat(pieces)
     allq = allq[allq.scored]
     rows, usage = [], []
     for h in HS:
-        names = ["m0_random_walk", "garch_d", "c2_soy"] + \
-            ([f"c2_soyfut_{t}" for t in FF] if with_chronos else [])
-        g = {m: allq[(allq.model == m) & (allq.horizon == h)].set_index("origin").sort_index()
-             for m in names}
+        names = ["m0_random_walk", "garch_d", "c2_soy"] + (
+            [f"c2_soyfut_{t}" for t in FF] if with_chronos else []
+        )
+        g = {
+            m: allq[(allq.model == m) & (allq.horizon == h)].set_index("origin").sort_index()
+            for m in names
+        }
         idx = g["m0_random_walk"].index
         y = g["m0_random_walk"].y_true.to_numpy()
         Q = {m: np.maximum.accumulate(g[m].reindex(idx)[QC].to_numpy(), axis=1) for m in g}
@@ -187,14 +219,25 @@ def main():
                 Q[f"clean_ff_{tag}"] = (G + Q[f"M3f_{tag}"] + Q[f"c2_soyfut_{tag}"]) / 3
         for m, q in Q.items():
             p = pit(q, LEVELS, y)
-            rows.append(pd.DataFrame({"model": m, "origin": idx, "horizon": h,
-                                      "crps": crps_from_quantiles(q, LEVELS, y),
-                                      "cov90": (p >= .05) & (p <= .95)}))
+            rows.append(
+                pd.DataFrame(
+                    {
+                        "model": m,
+                        "origin": idx,
+                        "horizon": h,
+                        "crps": crps_from_quantiles(q, LEVELS, y),
+                        "cov90": (p >= 0.05) & (p <= 0.95),
+                    }
+                )
+            )
     S = pd.concat(rows)
     S.to_parquet(OUT / "scores.parquet")
     print("share of scored origins whose fit used the futures columns:")
-    print(pd.DataFrame(usage, columns=["run", "h", "share"]).pivot(index="run", columns="h",
-                                                                   values="share").round(2))
+    print(
+        pd.DataFrame(usage, columns=["run", "h", "share"])
+        .pivot(index="run", columns="h", values="share")
+        .round(2)
+    )
 
     def gain(base, m, h, a, b):
         s = S[(S.horizon == h) & (S.origin >= a) & (S.origin <= b)]
@@ -205,9 +248,16 @@ def main():
         return 100 * d.mean(), 100 * lo, 100 * hi
 
     def table(base, models, a, b):
-        return pd.DataFrame({m: [f"{t[0]:+.1f} [{t[1]:+.1f},{t[2]:+.1f}]" for t in
-                                 (gain(base, m, h, a, b) for h in HS)] for m in models},
-                            index=[f"h{h}" for h in HS]).T
+        return pd.DataFrame(
+            {
+                m: [
+                    f"{t[0]:+.1f} [{t[1]:+.1f},{t[2]:+.1f}]"
+                    for t in (gain(base, m, h, a, b) for h in HS)
+                ]
+                for m in models
+            },
+            index=[f"h{h}" for h in HS],
+        ).T
 
     def reading(base, m):
         r = [gain(base, m, h, "2021-01-01", "2026-12-31") for h in (1, 2, 4)]
@@ -216,9 +266,11 @@ def main():
 
     sfx = ["clean_f", "M3f"] + (["clean_ff", "c2_soyfut"] if with_chronos else [])
     M = ["c2_soy", "M3''", "clean"] + [f"{s}_{t}" for s in sfx for t in FF]
-    P = {"TEST 2021-2026": ("2021-01-01", "2026-12-31"),
-         "VALIDATION 2018-2020": ("2017-12-01", "2020-12-31"),
-         "ALL 2018-2026": ("2017-12-01", "2026-12-31")}
+    P = {
+        "TEST 2021-2026": ("2021-01-01", "2026-12-31"),
+        "VALIDATION 2018-2020": ("2017-12-01", "2020-12-31"),
+        "ALL 2018-2026": ("2017-12-01", "2026-12-31"),
+    }
     pd.set_option("display.width", 230)
     for lab, (a, b) in P.items():
         print(f"\n=== {lab}: CRPS gain over M0 (%) [95% CI]")
@@ -228,8 +280,9 @@ def main():
     print("\nREADINGS (test, h = 1, 2, 4) vs clean:")
     for s in ["clean_f"] + (["clean_ff"] if with_chronos else []):
         real, plac = reading("clean", f"{s}_real"), reading("clean", f"{s}_placebo")
-        credit = "credited to the futures" if real == "better" and plac != "better" else \
-            "not credited"
+        credit = (
+            "credited to the futures" if real == "better" and plac != "better" else "not credited"
+        )
         print(f"  {s}: real {real}, placebo {plac} -> {credit}")
     cov = S[S.origin >= "2021-01-01"].groupby(["model", "horizon"]).cov90.mean().unstack()
     print("\n=== TEST 90% coverage")

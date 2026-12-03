@@ -25,6 +25,7 @@ Reference, recomputed on the same origins: m0, rwv, rvd, rvhar, mom_half, M1 Chr
 Reading: report only. The best classical model on validation (mean gain at h = 1, 2, 4) is named
 before the test table is printed.
 """
+
 import sys
 import time
 import warnings
@@ -37,6 +38,7 @@ sys.path.insert(0, "explore/src")
 warnings.filterwarnings("ignore")
 import palm_frontier as pf  # noqa: E402
 import palm_models as pm  # noqa: E402
+
 from undercurrent.backtest.evaluate import block_bootstrap_ci  # noqa: E402
 from undercurrent.backtest.metrics import crps_from_quantiles, pit  # noqa: E402
 from undercurrent.paths import RESULTS_DIR  # noqa: E402
@@ -60,7 +62,7 @@ def arma(i, rng):
     r = r_all[:i]  # returns up to y[i]
     n = len(r)
     L = 8
-    X = np.column_stack([np.ones(n - L)] + [r[L - k:n - k] for k in range(1, L + 1)])
+    X = np.column_stack([np.ones(n - L)] + [r[L - k : n - k] for k in range(1, L + 1)])
     b = np.linalg.lstsq(X, r[L:], rcond=None)[0]
     e = np.full(n, np.nan)
     e[L:] = r[L:] - X @ b
@@ -68,8 +70,11 @@ def arma(i, rng):
     best = None
     for p in range(3):
         for q in range(3):
-            cols = [np.ones(n - t0)] + [r[t0 - k:n - k] for k in range(1, p + 1)] + \
-                   [e[t0 - k:n - k] for k in range(1, q + 1)]
+            cols = (
+                [np.ones(n - t0)]
+                + [r[t0 - k : n - k] for k in range(1, p + 1)]
+                + [e[t0 - k : n - k] for k in range(1, q + 1)]
+            )
             A = np.column_stack(cols)
             c = np.linalg.lstsq(A, r[t0:], rcond=None)[0]
             res = r[t0:] - A @ c
@@ -110,8 +115,13 @@ for t in range(1, len(y_all)):
     E_ses[t], LV_ses[t] = e, lv
 C_ses = np.cumsum(E_ses**2, 0)
 
-grid = [(a, bb, ph) for a in np.arange(0.05, 1.001, 0.05) for bb in (0.0, 0.01, 0.02, 0.05, 0.1)
-        for ph in (0.8, 0.9, 0.95, 0.98) if bb <= a]
+grid = [
+    (a, bb, ph)
+    for a in np.arange(0.05, 1.001, 0.05)
+    for bb in (0.0, 0.01, 0.02, 0.05, 0.1)
+    for ph in (0.8, 0.9, 0.95, 0.98)
+    if bb <= a
+]
 GA, GB, GP = (np.array(v) for v in zip(*grid, strict=True))
 E_h = np.empty((len(y_all), len(grid)))
 LV_h, B_h = np.empty_like(E_h), np.empty_like(E_h)
@@ -131,7 +141,7 @@ def ses_theta(i):
     sig = np.sqrt(C_ses[i, j] / i)
     lvl = LV_ses[i, j]
     tt = np.arange(i + 1)
-    slope = np.polyfit(tt, y_all[:i + 1], 1)[0]
+    slope = np.polyfit(tt, y_all[: i + 1], 1)[0]
     ses_q, th_q = {}, {}
     for h in HS:
         sd = sig * np.sqrt(1 + (h - 1) * a * a)
@@ -144,7 +154,7 @@ def ses_theta(i):
 def holt(i, rng):
     j = int(np.argmin(C_h[i]))
     a, bb, ph = GA[j], GB[j], GP[j]
-    e_hist = E_h[1:i + 1, j]
+    e_hist = E_h[1 : i + 1, j]
     lv = np.full(NP, LV_h[i, j])
     bs = np.full(NP, B_h[i, j])
     eps = rng.choice(e_hist - e_hist.mean(), size=(NP, K))
@@ -243,19 +253,28 @@ def build():
             q_rwv = pm.rwv_q(o, h)
             q_rvd = pf.fhs_q(o, h, pf.sig_d.loc[o], pf.sig_d)
             ag = q_gd[h] - np.median(q_gd[h]) + np.median(q_arma[h])
-            for name, q in (("arma", q_arma[h]), ("ses", q_ses[h]), ("theta", q_th[h]),
-                            ("holt_d", q_holt[h]), ("garch_w", q_gw[h]), ("garch_d", q_gd[h]),
-                            ("arma_garch", ag), ("season", q_rwv + season_centre(i, h)),
-                            ("rwv", q_rwv), ("rvd", q_rvd),
-                            ("rvhar", pf.fhs_q(o, h, pf.har_sigma(o, h), pf.sig_d)),
-                            ("mom_half", q_rwv + 0.5 * pm.centre(o, h, ["m1", "m4"]))):
+            for name, q in (
+                ("arma", q_arma[h]),
+                ("ses", q_ses[h]),
+                ("theta", q_th[h]),
+                ("holt_d", q_holt[h]),
+                ("garch_w", q_gw[h]),
+                ("garch_d", q_gd[h]),
+                ("arma_garch", ag),
+                ("season", q_rwv + season_centre(i, h)),
+                ("rwv", q_rwv),
+                ("rvd", q_rvd),
+                ("rvhar", pf.fhs_q(o, h, pf.har_sigma(o, h), pf.sig_d)),
+                ("mom_half", q_rwv + 0.5 * pm.centre(o, h, ["m1", "m4"])),
+            ):
                 rows.append((name, o, h, *np.maximum.accumulate(q)))
         if n % 100 == 0:
             print(f"  origin {n}: {o.date()}  {time.time() - t0:.0f}s", flush=True)
     own = pd.DataFrame(rows, columns=["model", "origin", "horizon"] + QC)
     own = own.merge(keys, on=["origin", "horizon"])
     base = ref[ref.model.isin(["m0_random_walk", "m1_chronos2"])][
-        ["model", "origin", "horizon", "y_true", "scored"] + QC]
+        ["model", "origin", "horizon", "y_true", "scored"] + QC
+    ]
     allf = pd.concat([base, own], ignore_index=True)
     OUT.mkdir(parents=True, exist_ok=True)
     allf.to_parquet(OUT / "forecasts.parquet", index=False)
@@ -269,7 +288,7 @@ def main():
     q = np.maximum.accumulate(f[QC].to_numpy(), axis=1)
     f["crps"] = crps_from_quantiles(q, LEVELS, f.y_true.to_numpy())
     p = pit(q, LEVELS, f.y_true.to_numpy())
-    f["cov90"] = (p >= .05) & (p <= .95)
+    f["cov90"] = (p >= 0.05) & (p <= 0.95)
     S = f[["model", "origin", "horizon", "crps", "cov90"]]
     CLASSIC = ["arma", "ses", "theta", "holt_d", "garch_w", "garch_d", "arma_garch", "season"]
     REF = ["rwv", "rvd", "rvhar", "mom_half", "m1_chronos2"]
@@ -283,16 +302,22 @@ def main():
         return 100 * d.mean(), 100 * lo, 100 * hi
 
     def table(base, models, a, b):
-        return pd.DataFrame({m: [f"{t[0]:+.1f} [{t[1]:+.1f},{t[2]:+.1f}]" for t in
-                                 (gain(base, m, h, a, b) for h in HS)] for m in models},
-                            index=[f"h{h}" for h in HS]).T
+        return pd.DataFrame(
+            {
+                m: [
+                    f"{t[0]:+.1f} [{t[1]:+.1f},{t[2]:+.1f}]"
+                    for t in (gain(base, m, h, a, b) for h in HS)
+                ]
+                for m in models
+            },
+            index=[f"h{h}" for h in HS],
+        ).T
 
     VAL, TEST = ("2017-12-01", "2020-12-31"), ("2021-01-01", "2026-12-31")
     pd.set_option("display.width", 230)
     print("\n=== VALIDATION 2018-2020: CRPS gain over M0 (%) [95% CI]")
     print(table("m0_random_walk", CLASSIC + REF, *VAL).to_string())
-    vm = {m: np.mean([gain("m0_random_walk", m, h, *VAL)[0] for h in (1, 2, 4)])
-          for m in CLASSIC}
+    vm = {m: np.mean([gain("m0_random_walk", m, h, *VAL)[0] for h in (1, 2, 4)]) for m in CLASSIC}
     best = max(vm, key=vm.get)
     print("\nvalidation mean gain h=1,2,4:", {k: round(v, 2) for k, v in vm.items()})
     print("best classical model on validation (named before the test table):", best)
@@ -307,8 +332,9 @@ def main():
     print(cov.loc[["m0_random_walk"] + CLASSIC + REF].round(2).to_string())
     o = pd.read_parquet(OUT / "arma_orders.parquet")
     print("\nARMA orders chosen by BIC (share of origins):")
-    print((o.p.astype(str) + "," + o.q.astype(str)).value_counts(normalize=True).round(2)
-          .to_string())
+    print(
+        (o.p.astype(str) + "," + o.q.astype(str)).value_counts(normalize=True).round(2).to_string()
+    )
 
 
 if __name__ == "__main__":

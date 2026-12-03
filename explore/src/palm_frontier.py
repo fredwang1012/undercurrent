@@ -27,6 +27,7 @@ Also reported: regime switch (chosen model in calm weeks, M0 otherwise) as a sec
 Caveats: MPOB stocks/production are today's vintage (revisions unknown); release date = 15th of
 the next month (later than MPOB's actual ~10th, so conservative).
 """
+
 import itertools
 import sys
 import warnings
@@ -37,6 +38,7 @@ import pandas as pd
 sys.path.insert(0, "explore/src")
 warnings.filterwarnings("ignore")
 import palm_models as pm  # noqa: E402
+
 from undercurrent.backtest.evaluate import block_bootstrap_ci  # noqa: E402
 from undercurrent.backtest.metrics import crps_from_quantiles, pit  # noqa: E402
 from undercurrent.data.schema import read_clean  # noqa: E402
@@ -58,8 +60,9 @@ sig_d = pd.Series(np.sqrt(ewv[idx] * 5), index=cal)  # weekly vol from daily EWM
 sq = pd.Series(dr**2).fillna(0).cumsum().to_numpy()
 rv_w = pd.Series(sq[idx] - sq[np.maximum(idx - 5, 0)], index=cal)  # last 5 trading days
 rv_w = rv_w.clip(lower=1e-6)
-HAR = pd.DataFrame({"d": np.log(rv_w), "w": np.log(rv_w.rolling(4).mean()),
-                    "q": np.log(rv_w.rolling(13).mean())})
+HAR = pd.DataFrame(
+    {"d": np.log(rv_w), "w": np.log(rv_w.rolling(4).mean()), "q": np.log(rv_w.rolling(13).mean())}
+)
 
 
 def fhs_q(o, h, sig_now, sig_hist):
@@ -72,7 +75,7 @@ def fhs_q(o, h, sig_now, sig_hist):
 def har_sigma(o, h):
     tgt = np.log(rv_w[::-1].rolling(h).mean()[::-1].shift(-1))  # mean RV over t+1..t+h
     dd = pd.concat([tgt.rename("y"), HAR], axis=1).loc["2008-06":].dropna()
-    tr = dd.loc[:o - pd.Timedelta(weeks=h)]
+    tr = dd.loc[: o - pd.Timedelta(weeks=h)]
     X = np.column_stack([np.ones(len(tr)), tr[["d", "w", "q"]].to_numpy()])
     b = np.linalg.lstsq(X, tr.y.to_numpy(), rcond=None)[0]
     resid_var = np.var(tr.y.to_numpy() - X @ b)
@@ -84,13 +87,17 @@ def har_sigma(o, h):
 mp = pd.read_parquet("explore/data/mpob_stocks_production.parquet")
 mp["calm"] = mp.month.dt.month
 mp["stock_dev"] = np.log(mp.stocks_t) - np.log(mp.stocks_t).groupby(mp.calm).transform(
-    lambda s: s.shift(1).rolling(5, min_periods=3).mean())
+    lambda s: s.shift(1).rolling(5, min_periods=3).mean()
+)
 mp["stock_chg"] = np.log(mp.stocks_t).diff()
 mp["prod_yoy"] = np.log(mp.production_t).diff(12)
 mp["release_date"] = mp.release_date.astype("datetime64[ns]")
-mpw = pd.merge_asof(pd.DataFrame({"week": cal.astype("datetime64[ns]")}),
-                    mp.sort_values("release_date"),
-                    left_on="week", right_on="release_date").set_index("week")
+mpw = pd.merge_asof(
+    pd.DataFrame({"week": cal.astype("datetime64[ns]")}),
+    mp.sort_values("release_date"),
+    left_on="week",
+    right_on="release_date",
+).set_index("week")
 nino = load_weekly("nino34", weeks=cal)["value"]
 nino_lag = nino.shift(39).rolling(14, min_periods=10).mean()  # weeks t-52..t-39
 soy = np.log(load_weekly("soybean_oil", weeks=cal)["value"])
@@ -99,12 +106,28 @@ vs = np.sqrt((rs**2).ewm(halflife=26, min_periods=26).mean())
 r1 = lp.diff()
 v26 = pm.sigma
 
-F = pd.DataFrame({
-    "m1": r1 / v26, "m4": lp.diff(4) / (2 * v26), "s0": rs / vs, "s1": rs.shift(1) / vs,
-    "stock_dev": mpw.stock_dev, "stock_chg": mpw.stock_chg, "prod_yoy": mpw.prod_yoy,
-    "nino_lag": nino_lag})
-SIGN = {"m1": 1, "m4": 1, "s0": 1, "s1": 1, "stock_dev": -1, "stock_chg": -1, "prod_yoy": -1,
-        "nino_lag": 1}
+F = pd.DataFrame(
+    {
+        "m1": r1 / v26,
+        "m4": lp.diff(4) / (2 * v26),
+        "s0": rs / vs,
+        "s1": rs.shift(1) / vs,
+        "stock_dev": mpw.stock_dev,
+        "stock_chg": mpw.stock_chg,
+        "prod_yoy": mpw.prod_yoy,
+        "nino_lag": nino_lag,
+    }
+)
+SIGN = {
+    "m1": 1,
+    "m4": 1,
+    "s0": 1,
+    "s1": 1,
+    "stock_dev": -1,
+    "stock_chg": -1,
+    "prod_yoy": -1,
+    "nino_lag": 1,
+}
 FUND = ["stock_dev", "stock_chg", "prod_yoy", "nino_lag"]
 
 
@@ -139,15 +162,16 @@ def ct_centre(o, h):
     cols = list(COLS[h])
     y = ((lp.shift(-h) - lp) / (v26 * np.sqrt(h))).rename("y")
     dd = pd.concat([y, F[cols]], axis=1).loc["2008-06":].dropna()
-    tr = dd.loc[:o - pd.Timedelta(weeks=h)]
+    tr = dd.loc[: o - pd.Timedelta(weeks=h)]
     x_o = F.loc[o, cols]
     if x_o.isna().any():
         return 0.0
     while cols:
         X = tr[cols].to_numpy()
         mu = X.mean(0)
-        b = np.linalg.lstsq(np.column_stack([np.ones(len(X)), X - mu]), tr.y.to_numpy(),
-                            rcond=None)[0][1:]
+        b = np.linalg.lstsq(
+            np.column_stack([np.ones(len(X)), X - mu]), tr.y.to_numpy(), rcond=None
+        )[0][1:]
         wrong = [c for c, bb in zip(cols, b, strict=True) if np.sign(bb) != SIGN[c]]
         if not wrong:
             z = float((x_o[cols].to_numpy() - mu) @ b)
@@ -166,8 +190,8 @@ def score(df):
     df[QC] = q
     df["crps"] = crps_from_quantiles(q, LEVELS, df.y_true.to_numpy())
     p = pit(q, LEVELS, df.y_true.to_numpy())
-    df["cov90"] = (p >= .05) & (p <= .95)
-    df["cov80"] = (p >= .10) & (p <= .90)
+    df["cov90"] = (p >= 0.05) & (p <= 0.95)
+    df["cov80"] = (p >= 0.10) & (p <= 0.90)
     df["period"] = np.where(df.origin <= pm.VAL_END, "validation", "test")
     return df
 
@@ -176,8 +200,11 @@ def learn_weights(models_q, y, h):
     """Online per-horizon simplex weights (grid 0.1) on the last 156 resolved origins."""
     names = list(models_q)
     Q = np.stack([models_q[m] for m in names])  # (k, n, 99)
-    grid = [w for w in itertools.product(np.arange(0, 1.01, .1), repeat=len(names))
-            if abs(sum(w) - 1) < 1e-9]
+    grid = [
+        w
+        for w in itertools.product(np.arange(0, 1.01, 0.1), repeat=len(names))
+        if abs(sum(w) - 1) < 1e-9
+    ]
     W = np.array(grid)
     n = Q.shape[1]
     out = np.empty((n, 99))
@@ -220,9 +247,13 @@ def main():
         q_har = fhs_q(o, h, har_sigma(o, h), sig_d)
         q_rwv = pm.rwv_q(o, h)
         c = ct_centre(o, h)
-        rows += [("rwv", o, h, yv, *q_rwv), ("rvd", o, h, yv, *q_rvd),
-                 ("rvhar", o, h, yv, *q_har), ("ct_rvd", o, h, yv, *(q_rvd + c)),
-                 ("ct_rwv", o, h, yv, *(q_rwv + c))]
+        rows += [
+            ("rwv", o, h, yv, *q_rwv),
+            ("rvd", o, h, yv, *q_rvd),
+            ("rvhar", o, h, yv, *q_har),
+            ("ct_rvd", o, h, yv, *(q_rvd + c)),
+            ("ct_rwv", o, h, yv, *(q_rwv + c)),
+        ]
     own = pd.DataFrame(rows, columns=["model", "origin", "horizon", "y_true"] + QC)
     allf = pd.concat([base, own], ignore_index=True)
 
@@ -238,8 +269,9 @@ def main():
         avg[QC] = (C[QC].to_numpy() + R[QC].to_numpy()) / 2
         avg["model"] = "avg"
         lw = C.copy()
-        lw[QC] = learn_weights({"c2": C[QC].to_numpy(), "ct": R[QC].to_numpy(),
-                                "rvd": V[QC].to_numpy()}, y, h)
+        lw[QC] = learn_weights(
+            {"c2": C[QC].to_numpy(), "ct": R[QC].to_numpy(), "rvd": V[QC].to_numpy()}, y, h
+        )
         lw["model"] = "learn"
         extra += [avg, lw]
         for nm, src in (("c2_soy_pogo", C), ("avg", avg), ("learn", lw), ("ct_rvd", R)):
@@ -266,7 +298,8 @@ def main():
                 cells.append(f"{100 * dd.mean():+.1f} [{100 * lo:+.1f},{100 * hi:+.1f}]")
             out[m] = cells + [np.mean(vals)]
         return pd.DataFrame(out, index=[f"h{h}" for h in HS] + ["mean"]).T.sort_values(
-            "mean", ascending=False)
+            "mean", ascending=False
+        )
 
     pd.set_option("display.width", 230)
     pd.set_option("display.max_rows", 200)
@@ -277,8 +310,9 @@ def main():
     for nm in ("c2_soy_pogo", "avg", "learn", "ct_rvd"):
         cand = [f"{nm}_aci{g}" for g in (0.01, 0.03, 0.1)]
         fam[nm] = v.loc[cand, "mean"].astype(float).idxmax()
-    finalists = ["rwv", "rvd", "rvhar", "ct_rvd", "ct_rwv", "c2_soy_pogo", "avg", "learn"] + \
-        list(fam.values())
+    finalists = ["rwv", "rvd", "rvhar", "ct_rvd", "ct_rwv", "c2_soy_pogo", "avg", "learn"] + list(
+        fam.values()
+    )
     vf = v.loc[finalists]
     print("\n=== validation: CRPS gain over M0 (%) [95% CI]")
     print(vf.to_string())

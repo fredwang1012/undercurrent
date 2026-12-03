@@ -64,6 +64,7 @@ Each number is how much lower the forecast error (CRPS) is than the random walk'
 
 ## Reports
 
+- Handoff to H3L (what we built, status, access, how to run, next steps): [`docs/handoff.md`](docs/handoff.md)
 - Summary for the Dec 2 meeting: [`reports/2026-12-02_meeting_summary.md`](reports/2026-12-02_meeting_summary.md)
 - The whole project, with all nine figures: [`reports/2026-11-26_process_report.md`](reports/2026-11-26_process_report.md)
 - Exploration runs (volatility models, futures, simple models, seasonality, fine-tuning): [`explore/README.md`](explore/README.md)
@@ -100,7 +101,7 @@ The full log, with each rule as written: [`docs/decisions.md`](docs/decisions.md
 | Driver study: 15 candidates, shortlist of 7 (Nov 6) | done: [`reports/driver_study.md`](reports/driver_study.md) |
 | Driver selection and the 7-driver backtest (Nov 13) | done: [`reports/2026-11-13_meeting_summary.md`](reports/2026-11-13_meeting_summary.md) |
 | Simple models, seasonality and fine-tuning (Nov 20) | done: [`explore/README.md`](explore/README.md) |
-| Our own model and the process report (Nov 26) | done: [`reports/2026-11-26_process_report.md`](reports/2026-11-26_process_report.md); the model's code is still to be added |
+| Our own model and the process report (Nov 26) | done: [`reports/2026-11-26_process_report.md`](reports/2026-11-26_process_report.md); code in [`explore/`](explore/README.md) |
 | Task 2: more commodities, calm vs shock periods | not done: we went back to the palm oil data instead |
 
 ## Limits
@@ -134,7 +135,8 @@ Build the data first: each series has `python -m undercurrent.data.<id>.fetch_<i
 configs/            run configs and series.yaml
 data/               raw/ and clean/, gitignored
 docs/               pipeline, models, drivers, decisions, how to run
-explore/            exploration runs, not deliverables
+explore/            exploration runs, and the scripts for the final palm oil model
+notebooks/          the Task 1 notebook (outputs stripped)
 reports/            results
 src/undercurrent/   data/, models/, backtest/, analysis/
 tests/              pytest, run in CI

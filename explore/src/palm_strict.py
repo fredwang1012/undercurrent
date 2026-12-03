@@ -15,6 +15,7 @@ Usage: python explore/src/palm_strict.py build            (M3' forecasts for eve
        python explore/src/palm_strict.py combine 4 1      (M4', M5' for the listed horizons)
 Each (model, horizon) table is written to results/palm_strict/ as soon as it is done.
 """
+
 import sys
 import warnings
 
@@ -24,6 +25,7 @@ import pandas as pd
 sys.path.insert(0, "explore/src")
 warnings.filterwarnings("ignore")
 import palm_frontier as pf  # noqa: E402
+
 from undercurrent.backtest.runner import make_origins, run_combination  # noqa: E402
 from undercurrent.data.weekly import load_weekly  # noqa: E402
 from undercurrent.models.bps import BPS  # noqa: E402
@@ -56,17 +58,21 @@ def build():
 
 def combine(horizons):
     f = ref()
-    agents = pd.concat([f[f.model == "m1_chronos2"][["series_id", "model", "origin", "horizon"]
-                                                    + QC],
-                        pd.read_parquet(OUT / "m3p_ct_soy.parquet")])
+    agents = pd.concat(
+        [
+            f[f.model == "m1_chronos2"][["series_id", "model", "origin", "horizon"] + QC],
+            pd.read_parquet(OUT / "m3p_ct_soy.parquet"),
+        ]
+    )
     weekly = {SID: load_weekly(SID)["value"]}
     origins = make_origins("2016-01-01", weekly[SID].index.max(), 1)
     levels = np.round(np.arange(0.01, 0.99 + 0.005, 0.01), 4)
     for h in horizons:
         tab = agents[agents.horizon == h]
-        for model in (LinearPool(name="m5p_pool", agents=["m1_chronos2", "m3p_ct_soy"]),
-                      BPS(name="m4p_bps", agents=["m1_chronos2", "m3p_ct_soy"], beta=0.99,
-                          delta=0.95)):
+        for model in (
+            LinearPool(name="m5p_pool", agents=["m1_chronos2", "m3p_ct_soy"]),
+            BPS(name="m4p_bps", agents=["m1_chronos2", "m3p_ct_soy"], beta=0.99, delta=0.95),
+        ):
             path = OUT / f"{model.name}_h{h}.parquet"
             if path.exists():
                 print(f"  {model.name} h={h}: already done")
