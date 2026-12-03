@@ -1,0 +1,20 @@
+run_name: palm_ref1
+targets: [palm_oil_usd]
+drivers: []
+horizon: [1, 2, 4, 8, 13]
+origins:
+  start: 2016-01-01
+  end: null
+  step_weeks: 1
+warmup_origins: 104
+quantile_levels: {start: 0.01, stop: 0.99, step: 0.01}
+models:
+  - type: random_walk
+    name: m0_random_walk
+  - type: chronos2
+    name: m1_chronos2
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda
+    batch_size: 64
+    drivers: []
