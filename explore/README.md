@@ -37,6 +37,9 @@ python explore/src/prof_ideas.py                      # instructor's suggestions
 PYTHONPATH=src python explore/src/chronos2_finetune.py  # fine-tuned Chronos-2 (CUDA torch; resumes if stopped)
 ```
 
+The palm oil study behind `reports/2026-11-26_process_report.md` has its own run order: see
+"Palm oil study for the process report" at the end of this file.
+
 The future-data tests:
 
 ```bash
@@ -615,3 +618,53 @@ Reading:
 2. **The more it trains, the worse it gets.** Fine-tuning teaches the model to make directional calls: the median moves away from zero (1.2% to 5.9% on average) while the intervals stay about as wide, so coverage drops. Two oils give about 1,400 weeks of data in all; the model learns the trends of the training years, and those trends do not continue.
 3. **More series help a little but not enough.** Adding five related prices makes the damage smaller (related settings are closest to zero-shot) but never turns it into a gain.
 4. This answers the instructor's question: Chronos-2 can be trained, and on these prices training it makes it worse. Zero-shot Chronos-2, which stays close to "no change", is the better use of the model.
+
+### Palm oil study for the process report (2026-11-23 to 2026-11-26)
+
+The code behind `reports/2026-11-26_process_report.md` and its figures. Target: palm oil (USD), the h-week log return, weekly Friday origins from 2016 (main's `palm_ref1` grid, 104 warm-up origins, scored from 2017-12-29), validation = origins to 2020-12-31, test = from 2021-01-01. Every model is refitted at each origin on the data released by then. Scores: CRPS on 99 quantiles, gain over the random walk with a 95% moving-block bootstrap (block max(13, 2h)). Each script's docstring states its design and, where one was fixed before the run, its reading.
+
+**Data rules.** `fetch_mpob_stocks.py` scrapes MPOB monthly stocks and production into `explore/data/` (gitignored): MPOB's terms for academic use are not confirmed, so the data is not shared and is not used by the final model; `palm_frontier.py` reads it for the fundamentals screen. `palm_futures.py` and `report_figs.py` read the Yahoo Finance palm oil futures (`CPO=F`) written by `futures_data.py`: exploration only, as for every futures result in this file. `palm_levels.py` plots price levels and is for local use only.
+
+Run from the repository root with main's data built:
+
+```bash
+# 1. main-runner backtests (configs in explore/configs; outputs in results/<run_name>)
+for c in palm_ref1 palm_ref4 palm_c2soy1 palm_c2x1 palm_c2drivers palm_design_soypogo soy_ref1; do
+  OMP_NUM_THREADS=4 python -m undercurrent.backtest.run --config explore/configs/$c.yaml
+done
+# 2. exploration data
+python explore/src/fetch_mpob_stocks.py               # MPOB stocks and production (not shared)
+python explore/src/futures_data.py                    # Yahoo futures, incl. CPO=F (exploration only)
+# 3. EDA and first models
+python explore/src/palm_screen.py                     # 2008-2015 screen: momentum, seasonality
+python explore/src/palm_models.py                     # random walk variants, momentum, Chronos-2 variants
+python explore/src/palm_diag.py                       # out-of-sample R² of each centre, by year (post hoc)
+python explore/src/palm_pred_vs_actual.py <fig dir> 4 # predicted vs actual 4-week change
+python explore/src/palm_monthly.py                    # monthly aggregation
+python explore/src/palm_waves.py <fig dir>            # why overlapping 4-week changes look seasonal
+python explore/src/palm_leadlag.py <fig dir>          # lead-lag with soybean oil
+python explore/src/palm_lag_ecm.py                    # lags and error correction (soybean oil)
+python explore/src/palm_driver_screen.py              # Chronos-2 + each driver
+python explore/src/palm_drivers_final.py              # driver regression chosen on validation (winner's curse)
+python explore/src/palm_regime.py                     # calm / turbulent switching
+python explore/src/palm_events.py <fig dir>           # errors over time and events
+# 4. volatility, constrained regression, selection, combinations
+python explore/src/palm_frontier.py                   # rvd, HAR, constrained regression, ACI
+python explore/src/palm_select.py                     # online model selection vs equal average
+python explore/src/soy_replicate.py                   # the recipe transferred to soybean oil
+python explore/src/palm_design_compare.py             # project design M0-M5 vs the recipe
+python explore/src/palm_strict.py build && python explore/src/palm_strict.py combine 1 2 4 8 13
+python explore/src/palm_strict_compare.py             # strict Path A vs Path B, soybean oil only
+python explore/src/palm_stats.py                      # ARMA, ETS, Theta, Holt, GARCH, seasonal mean
+python explore/src/palm_recipe_garch.py               # GARCH in place of rvd; the clean version
+# 5. other model families
+python explore/src/palm_tirex2.py && python explore/src/palm_tirex2_score.py   # TiRex-2 (explore/.packages)
+python explore/src/palm_lgb.py build && python explore/src/palm_lgb.py score   # LightGBM (explore/.packages)
+# 6. futures and the report
+python explore/src/palm_futures.py explore/data/clean # futures in the constrained regression, with placebo
+python explore/src/report_figs.py reports/figures/process_report explore/data/clean
+```
+
+Extra packages for step 5, installed only into `explore/.packages`: `pip install --no-deps --target explore/.packages tirex-2==0.5.0 narwhals==2.29.0 lightgbm==4.7.0 scipy==1.18.1`.
+
+Final model (process report, Section 7): daily GARCH(1,1) spread plus the constrained-regression centre with palm momentum, soybean oil and three palm futures features; CRPS gain over the random walk +5.6 / +5.6 / +3.9% at 1 / 2 / 4 weeks over 2018-2026, every interval above zero; the random walk at 8 and 13 weeks. The final configuration was chosen after the test period had been seen (from three futures variants); the futures effect itself passed a reading fixed in advance and a placebo with the futures shifted by 104 weeks.

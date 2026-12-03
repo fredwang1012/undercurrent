@@ -48,7 +48,7 @@ Each number is how much lower the forecast error (CRPS) is than the random walk'
 | Constrained regression + palm futures (exploration only) | **+4.7 / +5.4 / +4.7** | **+5.6 / +5.6 / +3.9** |
 
 - These results use one forecast every week. The Nov 13 tables used one every 4 weeks and 7 drivers; they are in [`reports/2026-11-13_meeting_summary.md`](reports/2026-11-13_meeting_summary.md).
-- **The code for the last three rows is not in this repository yet.** The numbers come from the team's process report. The building blocks are in [`explore/`](explore/README.md).
+- **The code for the last three rows is in [`explore/`](explore/README.md#palm-oil-study-for-the-process-report-2026-11-23-to-2026-11-26):** `palm_stats.py` (GARCH random walk), `palm_recipe_garch.py` (constrained regression), `palm_futures.py` (the futures step, with its placebo), and `report_figs.py`, which computes this table and the figures. The run order is in that section.
 - The last two rows' setup was chosen after seeing the 2021–2026 results, so it should be confirmed on new data.
 - These models were built for palm oil. On soybean oil, a random walk with a volatility-following range gains 1 to 2% at 4 weeks, and nothing else beat the random walk.
 
@@ -89,7 +89,7 @@ The full log, with each rule as written: [`docs/decisions.md`](docs/decisions.md
 1. Get palm oil futures from a licensed source (for example Bursa Malaysia FCPO) and rerun the last step.
 2. Confirm the model on data after October 2026.
 3. Widen the 4-week ranges: the 90% range held the real outcome 85% of the time.
-4. Add the final model's code to this repository.
+4. Move the final model from `explore/` into the main package, so it runs through the main backtest runner.
 
 ## Milestones
 

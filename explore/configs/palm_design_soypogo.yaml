@@ -1,0 +1,47 @@
+# Project design (M0-M5, as configs/shortlist_bps.yaml) on palm oil only, with the drivers chosen
+# in this exploration: soybean oil and POGO. Weekly origins (palm_ref1 grid) so the scores line up
+# with the three-model recipe. Extra, not in the design: m3_driver_lag (own price lag on).
+run_name: palm_design_soypogo
+targets: [palm_oil_usd]
+drivers: [soybean_oil, pogo]
+horizon: [4, 1, 2, 8, 13]
+origins:
+  start: 2016-01-01
+  end: null
+  step_weeks: 1
+warmup_origins: 104
+quantile_levels: {start: 0.01, stop: 0.99, step: 0.01}
+models:
+  - type: random_walk
+    name: m0_random_walk
+  - type: chronos2
+    name: m1_chronos2
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda
+    batch_size: 64
+    drivers: []
+  - type: chronos2
+    name: m2_chronos2_drivers
+    model_id: amazon/chronos-2
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    device: cuda
+    batch_size: 64
+    use_covariates: true
+    covariate_transform: {soybean_oil: log, pogo: log}
+  - type: driver_model
+    name: m3_driver
+    features: {soybean_oil: log_change, pogo: log_change}
+    own_lag: false
+  - type: driver_model
+    name: m3_driver_lag
+    features: {soybean_oil: log_change, pogo: log_change}
+    own_lag: true
+  - type: bps
+    name: m4_bps
+    agents: [m1_chronos2, m3_driver]
+    beta: 0.99
+    delta: 0.95
+  - type: linear_pool
+    name: m5_linear_pool
+    agents: [m1_chronos2, m3_driver]

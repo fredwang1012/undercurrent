@@ -1,0 +1,331 @@
+run_name: palm_c2drivers
+targets:
+- palm_oil_usd
+drivers: &id001
+- soybean_oil
+- brent
+- palm_oil_exports
+- pogo
+- usdmyr_bnm
+- ulsd_nyh_fred
+- nino34
+- rain_palm
+- freight_ppi
+- brl_usd
+- cny_usd
+- cad_usd
+- inr_usd
+- usd_index
+- diesel_gulf
+- natural_gas
+- corn
+- soybeans
+- wheat
+- palm_oil
+- soyoil_imf
+horizon:
+- 1
+- 2
+- 4
+- 8
+- 13
+origins:
+  start: '2016-01-01'
+  end: null
+  step_weeks: 1
+warmup_origins: 104
+quantile_levels:
+  start: 0.01
+  stop: 0.99
+  step: 0.01
+models:
+- type: chronos2
+  name: c2_soy_brent
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - brent
+  covariate_transform:
+    soybean_oil: log
+    brent: log
+- type: chronos2
+  name: c2_soy_palm_oil_exports
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - palm_oil_exports
+  covariate_transform:
+    soybean_oil: log
+    palm_oil_exports: log
+- type: chronos2
+  name: c2_soy_pogo
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - pogo
+  covariate_transform:
+    soybean_oil: log
+    pogo: log
+- type: chronos2
+  name: c2_soy_usdmyr_bnm
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - usdmyr_bnm
+  covariate_transform:
+    soybean_oil: log
+    usdmyr_bnm: log
+- type: chronos2
+  name: c2_soy_ulsd_nyh_fred
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - ulsd_nyh_fred
+  covariate_transform:
+    soybean_oil: log
+    ulsd_nyh_fred: log
+- type: chronos2
+  name: c2_soy_nino34
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - nino34
+  covariate_transform:
+    soybean_oil: log
+    nino34: none
+- type: chronos2
+  name: c2_soy_rain_palm
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - rain_palm
+  covariate_transform:
+    soybean_oil: log
+    rain_palm: none
+- type: chronos2
+  name: c2_soy_freight_ppi
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - freight_ppi
+  covariate_transform:
+    soybean_oil: log
+    freight_ppi: log
+- type: chronos2
+  name: c2_soy_brl_usd
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - brl_usd
+  covariate_transform:
+    soybean_oil: log
+    brl_usd: log
+- type: chronos2
+  name: c2_soy_cny_usd
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - cny_usd
+  covariate_transform:
+    soybean_oil: log
+    cny_usd: log
+- type: chronos2
+  name: c2_soy_cad_usd
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - cad_usd
+  covariate_transform:
+    soybean_oil: log
+    cad_usd: log
+- type: chronos2
+  name: c2_soy_inr_usd
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - inr_usd
+  covariate_transform:
+    soybean_oil: log
+    inr_usd: log
+- type: chronos2
+  name: c2_soy_usd_index
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - usd_index
+  covariate_transform:
+    soybean_oil: log
+    usd_index: log
+- type: chronos2
+  name: c2_soy_diesel_gulf
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - diesel_gulf
+  covariate_transform:
+    soybean_oil: log
+    diesel_gulf: log
+- type: chronos2
+  name: c2_soy_natural_gas
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - natural_gas
+  covariate_transform:
+    soybean_oil: log
+    natural_gas: log
+- type: chronos2
+  name: c2_soy_corn
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - corn
+  covariate_transform:
+    soybean_oil: log
+    corn: log
+- type: chronos2
+  name: c2_soy_soybeans
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - soybeans
+  covariate_transform:
+    soybean_oil: log
+    soybeans: log
+- type: chronos2
+  name: c2_soy_wheat
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - wheat
+  covariate_transform:
+    soybean_oil: log
+    wheat: log
+- type: chronos2
+  name: c2_soy_palm_oil
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - palm_oil
+  covariate_transform:
+    soybean_oil: log
+    palm_oil: log
+- type: chronos2
+  name: c2_soy_soyoil_imf
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers:
+  - soybean_oil
+  - soyoil_imf
+  covariate_transform:
+    soybean_oil: log
+    soyoil_imf: log
+- type: chronos2
+  name: c2_soy_all
+  model_id: amazon/chronos-2
+  revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+  device: cuda
+  batch_size: 64
+  use_covariates: true
+  drivers: *id001
+  covariate_transform:
+    soybean_oil: log
+    brent: log
+    palm_oil_exports: log
+    pogo: log
+    usdmyr_bnm: log
+    ulsd_nyh_fred: log
+    nino34: none
+    rain_palm: none
+    freight_ppi: log
+    brl_usd: log
+    cny_usd: log
+    cad_usd: log
+    inr_usd: log
+    usd_index: log
+    diesel_gulf: log
+    natural_gas: log
+    corn: log
+    soybeans: log
+    wheat: log
+    palm_oil: log
+    soyoil_imf: log
