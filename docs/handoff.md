@@ -68,7 +68,7 @@ The full account, with figures: [`reports/2026-11-26_process_report.md`](../repo
 | The whole project in one report | [`reports/2026-11-26_process_report.md`](../reports/2026-11-26_process_report.md) | in the repository |
 | Summary for the last meeting (Dec 2) | [`reports/2026-12-02_meeting_summary.md`](../reports/2026-12-02_meeting_summary.md) | in the repository |
 | Every decision, with its date and reason | [`docs/decisions.md`](decisions.md) | in the repository |
-| Final presentation | Google Slides, "Final Report" | link in the handoff email |
+| Final presentation | slide deck | link in the handoff email |
 | Data | not in the repository | rebuilt from the public sources by the fetch scripts, see Section 5 |
 
 **There are no shared accounts or passwords.** The pipeline needs two free API keys, which each user registers for: a FRED key (<https://fred.stlouisfed.org/docs/api/api_key.html>) and, only for the Iowa soybean oil driver, a USDA MyMarketNews key. They go in a local `.env` file that is never committed.
@@ -125,4 +125,4 @@ A full backtest runs overnight on a laptop CPU. It saves its progress and can be
 - **Frederick Wang** is the team coordinator and the main contact.
 - **Haochen Ding, Siyi Zhu and Yifei Zhang** are the other team members.
 
-Everyone's address is on the handoff email. We can answer questions by email until December 31, 2026. After that, please write to Frederick.
+Everyone's address is on the handoff email. We can answer questions by email until Friday, December 11, 2026. After that, please write to Frederick.
