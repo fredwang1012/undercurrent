@@ -63,7 +63,7 @@ The full account, with figures: [`reports/2026-11-26_process_report.md`](../repo
 
 | What | Where | Access |
 |---|---|---|
-| Code, reports, documentation | <https://github.com/fredwang1012/undercurrent> (private) | The four team members and Khashayar Bayati have write access. Quanhong Liu will be invited once we have his GitHub username. |
+| Code, reports, documentation | <https://github.com/fredwang1012/undercurrent> (public) | Anyone can open and clone it, no invitation needed. The four team members and Khashayar Bayati have write access. Quanhong Liu can have write access on request. |
 | Start here | [`README.md`](../README.md) | in the repository |
 | The whole project in one report | [`reports/2026-11-26_process_report.md`](../reports/2026-11-26_process_report.md) | in the repository |
 | Summary for the last meeting (Dec 2) | [`reports/2026-12-02_meeting_summary.md`](../reports/2026-12-02_meeting_summary.md) | in the repository |
@@ -118,7 +118,7 @@ A full backtest runs overnight on a laptop CPU. It saves its progress and can be
 
 1. Can H3L get palm oil futures through a data provider?
 2. Are MPOB, CARD (Iowa State) and USDA's Grain Transportation Report acceptable sources for H3L's own use? We used them as public data for a course project.
-3. Does H3L want the repository transferred to a Unilever GitHub organisation, or is access to the current one enough?
+3. Does H3L want the repository transferred to a Unilever GitHub organisation, or is the current public repository enough?
 
 ## 9. Contacts
 
