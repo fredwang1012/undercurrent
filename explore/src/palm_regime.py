@@ -20,6 +20,7 @@ Spread models (all use only prices up to the origin; filtered historical simulat
     vmax     sigma = max(half-life 8, half-life 26): widens fast, narrows slowly
     v13loc   half-life 13, standardised returns from the last 156 weeks only (local tails)
 """
+
 import sys
 import warnings
 
@@ -29,6 +30,7 @@ import pandas as pd
 sys.path.insert(0, "explore/src")
 warnings.filterwarnings("ignore")
 import palm_models as pm  # noqa: E402
+
 from undercurrent.backtest.evaluate import block_bootstrap_ci  # noqa: E402
 from undercurrent.backtest.metrics import crps_from_quantiles, pit  # noqa: E402
 
@@ -36,10 +38,14 @@ LEVELS, QC, lp = pm.LEVELS, pm.QC, pm.lp
 r1 = lp.diff()
 SIG = {hl: np.sqrt((r1**2).ewm(halflife=hl, min_periods=26).mean()) for hl in (8, 13, 26)}
 SIG["max"] = np.maximum(SIG[8], SIG[26])
-vol_rank = SIG[26].rolling(156, min_periods=104).apply(lambda x: (x[:-1] < x[-1]).mean(),
-                                                       raw=True)
-SPREADS = {"v26": (26, None), "v13": (13, None), "v8": (8, None), "vmax": ("max", None),
-           "v13loc": (13, 156)}
+vol_rank = SIG[26].rolling(156, min_periods=104).apply(lambda x: (x[:-1] < x[-1]).mean(), raw=True)
+SPREADS = {
+    "v26": (26, None),
+    "v13": (13, None),
+    "v8": (8, None),
+    "vmax": ("max", None),
+    "v13loc": (13, 156),
+}
 
 
 def spread_q(o, h, key, window):
@@ -72,7 +78,7 @@ def main():
     allf[QC] = np.maximum.accumulate(allf[QC].to_numpy(), axis=1)
     allf["crps"] = crps_from_quantiles(allf[QC].to_numpy(), LEVELS, allf.y_true.to_numpy())
     p = pit(allf[QC].to_numpy(), LEVELS, allf.y_true.to_numpy())
-    allf["cov90"] = (p >= .05) & (p <= .95)
+    allf["cov90"] = (p >= 0.05) & (p <= 0.95)
     allf["calm"] = (vol_rank.reindex(allf.origin) < 1 / 3).to_numpy()
 
     def gain(models, period, mask_calm):
@@ -80,8 +86,7 @@ def main():
         for m in models:
             gs = []
             for h in pm.HS:
-                g = allf[(allf.period == period) & (allf.horizon == h) &
-                         (allf.calm == mask_calm)]
+                g = allf[(allf.period == period) & (allf.horizon == h) & (allf.calm == mask_calm)]
                 b = g[g.model == "m0_random_walk"].set_index("origin").crps
                 c = g[g.model == m].set_index("origin").crps.reindex(b.index)
                 gs.append(100 * (b - c).sum() / b.sum())
@@ -126,11 +131,11 @@ def main():
                 cells.append(f"{100 * d.mean():+.1f} [{100 * lo:+.1f},{100 * hi:+.1f}]")
             line.append((m, *cells))
         print(f"--- vs {base}")
-        print(pd.DataFrame(line, columns=["model"] + [f"h{h}" for h in pm.HS])
-              .to_string(index=False))
+        print(
+            pd.DataFrame(line, columns=["model"] + [f"h{h}" for h in pm.HS]).to_string(index=False)
+        )
     print("\n=== TEST, turbulent origins only: gain over M0 (%)")
-    print(gain([turb, "rwv", "v8_zero", "vmax_zero", "c2_soy"], "test", False).round(1)
-          .to_string())
+    print(gain([turb, "rwv", "v8_zero", "vmax_zero", "c2_soy"], "test", False).round(1).to_string())
     t = allf[allf.period == "test"]
     cov = t.groupby(["model", "calm", "horizon"]).cov90.mean().unstack()
     print("\n=== TEST 90% coverage (calm=True / turbulent=False)")

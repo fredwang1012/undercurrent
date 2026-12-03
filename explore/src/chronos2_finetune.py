@@ -73,8 +73,9 @@ SETTINGS = {
 LR, BATCH, FIT_LENGTH, SEED = 1e-6, 32, 13, 0
 FIT_CONTEXT = 768  # weeks; added after the related-price settings ran out of GPU memory
 VALIDATION_END = pd.Timestamp("2020-12-31")
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results",
-                   "chronos2_finetune")
+OUT = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "chronos2_finetune"
+)
 CKPT = os.path.join(OUT, "_checkpoints")  # deleted after each setting
 
 prices = {s: load_weekly(s)["value"].dropna() for s in TARGETS + RELATED}
@@ -84,8 +85,11 @@ fc["period"] = np.where(fc.origin <= VALIDATION_END, "validation", "test")
 
 
 def gpu_temp() -> int:
-    out = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader"],
-                         capture_output=True, text=True)
+    out = subprocess.run(
+        ["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader"],
+        capture_output=True,
+        text=True,
+    )
     return int(float(out.stdout.strip().splitlines()[0]))
 
 
@@ -108,8 +112,12 @@ def forecast(pipe: Chronos2Pipeline, name: str, period: str) -> pd.DataFrame:
         ser = prices[sid]
         origins = list(g.origin)
         contexts = [ser.loc[:t].to_numpy(np.float64) for t in origins]
-        q, _ = pipe.predict_quantiles(contexts, prediction_length=int(h),
-                                      quantile_levels=[float(x) for x in LEVELS], batch_size=64)
+        q, _ = pipe.predict_quantiles(
+            contexts,
+            prediction_length=int(h),
+            quantile_levels=[float(x) for x in LEVELS],
+            batch_size=64,
+        )
         at_h = np.stack([x[0, h - 1, :].float().cpu().numpy() for x in q]).astype(np.float64)
         ret = np.log(np.clip(at_h, 1e-9, None)) - np.log([c[-1] for c in contexts])[:, None]
         ret = np.sort(ret, axis=1)
@@ -135,21 +143,32 @@ def finetune(series: list[str], steps: int, cutoff: pd.Timestamp, tag: str) -> C
         torch.manual_seed(SEED)
         t0 = time.time()
         try:
-            pipe = load_base().fit(train, prediction_length=FIT_LENGTH, learning_rate=LR,
-                                   num_steps=steps, batch_size=batch,
-                                   context_length=FIT_CONTEXT,
-                                   output_dir=os.path.join(CKPT, tag), seed=SEED,
-                                   remove_printer_callback=True, report_to="none")
+            pipe = load_base().fit(
+                train,
+                prediction_length=FIT_LENGTH,
+                learning_rate=LR,
+                num_steps=steps,
+                batch_size=batch,
+                context_length=FIT_CONTEXT,
+                output_dir=os.path.join(CKPT, tag),
+                seed=SEED,
+                remove_printer_callback=True,
+                report_to="none",
+            )
             break
         except torch.OutOfMemoryError:
             if batch != BATCH:
                 raise
-            print(f"  {tag}: out of GPU memory at batch {batch}, retrying at {batch // 2}",
-                  flush=True)
-    print(f"  fine-tuned {tag}: {len(series)} series to {cutoff.date()}, {steps} steps, "
-          f"batch {batch}, "
-          f"{time.time() - t0:.0f} s, GPU memory before {before:.2f} GB, peak "
-          f"{torch.cuda.max_memory_allocated() / 2**30:.2f} GB, GPU {gpu_temp()} C", flush=True)
+            print(
+                f"  {tag}: out of GPU memory at batch {batch}, retrying at {batch // 2}", flush=True
+            )
+    print(
+        f"  fine-tuned {tag}: {len(series)} series to {cutoff.date()}, {steps} steps, "
+        f"batch {batch}, "
+        f"{time.time() - t0:.0f} s, GPU memory before {before:.2f} GB, peak "
+        f"{torch.cuda.max_memory_allocated() / 2**30:.2f} GB, GPU {gpu_temp()} C",
+        flush=True,
+    )
     return pipe
 
 
@@ -175,10 +194,10 @@ def compare(scored: pd.DataFrame, baseline: str) -> pd.DataFrame:
             gm = gm.set_index("origin").loc[base.index]
             d = (base.crps - gm.crps).to_numpy() / base.crps.mean()  # +ve = better
             lo, hi = block_bootstrap_ci(d)
-            rows.append((sid, h, per, model, baseline, len(d), 100 * d.mean(), 100 * lo,
-                         100 * hi))
-    return pd.DataFrame(rows, columns=["series", "h", "period", "model", "baseline", "n",
-                                       "crps_gain_%", "lo", "hi"])
+            rows.append((sid, h, per, model, baseline, len(d), 100 * d.mean(), 100 * lo, 100 * hi))
+    return pd.DataFrame(
+        rows, columns=["series", "h", "period", "model", "baseline", "n", "crps_gain_%", "lo", "hi"]
+    )
 
 
 def main() -> None:
@@ -188,8 +207,10 @@ def main() -> None:
 
     first_val = fc[fc.period == "validation"].origin.min()
     first_test = fc[fc.period == "test"].origin.min()
-    cut = {"validation": first_val - pd.Timedelta(weeks=1),
-           "test": first_test - pd.Timedelta(weeks=1)}
+    cut = {
+        "validation": first_val - pd.Timedelta(weeks=1),
+        "test": first_test - pd.Timedelta(weeks=1),
+    }
     print(f"fine-tune cutoffs: validation {cut['validation'].date()}, test {cut['test'].date()}")
 
     # Resume: forecasts of finished steps are saved after each step
@@ -203,8 +224,10 @@ def main() -> None:
     m1 = fc[fc.model == "m1_chronos2"].set_index(["series_id", "horizon", "origin"])[QCOLS]
     mine = zs.set_index(["series_id", "horizon", "origin"])[QCOLS].loc[m1.index]
     diff = np.abs(mine.to_numpy() - m1.to_numpy())
-    print(f"zero-shot vs main's M1: max abs quantile difference {diff.max():.2e}, "
-          f"median {np.median(diff):.2e} (log-return units) over {len(m1)} forecasts")
+    print(
+        f"zero-shot vs main's M1: max abs quantile difference {diff.max():.2e}, "
+        f"median {np.median(diff):.2e} (log-return units) over {len(m1)} forecasts"
+    )
     del base
     free_gpu()
 
@@ -223,11 +246,13 @@ def main() -> None:
             pd.concat(results).to_parquet(os.path.join(OUT, "forecasts.parquet"))
 
     keep = ["series_id", "horizon", "origin", "period", "model", "crps"]
-    scored = pd.concat([pd.concat(results)[keep], m_rows("m0_random_walk"),
-                        m_rows("m1_chronos2")])
+    scored = pd.concat([pd.concat(results)[keep], m_rows("m0_random_walk"), m_rows("m1_chronos2")])
     val = scored[scored.period == "validation"]
-    rel = (val.pivot_table(index=["series_id", "horizon"], columns="model", values="crps")
-           .pipe(lambda t: t[list(SETTINGS)].div(t["m1_chronos2"], axis=0)).mean())
+    rel = (
+        val.pivot_table(index=["series_id", "horizon"], columns="model", values="crps")
+        .pipe(lambda t: t[list(SETTINGS)].div(t["m1_chronos2"], axis=0))
+        .mean()
+    )
     chosen = rel.idxmin()
     print("\nvalidation mean CRPS relative to M1 (lower = better):\n", rel.round(4).to_string())
     print(f"chosen setting: {chosen}")
@@ -236,10 +261,19 @@ def main() -> None:
     tables["chosen"] = tables.model == chosen
     tables.to_csv(os.path.join(OUT, "comparisons.csv"), index=False)
     with open(os.path.join(OUT, "run_meta.json"), "w") as fh:
-        json.dump({"chosen": chosen, "validation_relative_crps": rel.to_dict(),
-                   "cutoffs": {k: str(v.date()) for k, v in cut.items()},
-                   "torch": torch.__version__, "lr": LR, "batch": BATCH, "seed": SEED}, fh,
-                  indent=2)
+        json.dump(
+            {
+                "chosen": chosen,
+                "validation_relative_crps": rel.to_dict(),
+                "cutoffs": {k: str(v.date()) for k, v in cut.items()},
+                "torch": torch.__version__,
+                "lr": LR,
+                "batch": BATCH,
+                "seed": SEED,
+            },
+            fh,
+            indent=2,
+        )
     pd.set_option("display.width", 200)
     for baseline in ("m1_chronos2", "m0_random_walk"):
         t = tables[(tables.baseline == baseline)]

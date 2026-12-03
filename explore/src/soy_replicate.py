@@ -16,6 +16,7 @@ Reading fixed in advance, on origins 2021-01-01 onward (weekly), against M0:
     "strong"      and at least one of those three intervals (block max(13, 2h)) above zero
 Also reported, not part of the reading: 2018-2020, h = 8 and 13, the parts alone, coverage.
 """
+
 import sys
 import warnings
 
@@ -40,8 +41,9 @@ palm = np.log(load_weekly("palm_oil_usd", weeks=cal)["value"])
 r1, rp = lp.diff(), palm.diff()
 sig = np.sqrt((r1**2).ewm(halflife=26, min_periods=26).mean())
 sp = np.sqrt((rp**2).ewm(halflife=26, min_periods=26).mean())
-F = pd.DataFrame({"m1": r1 / sig, "m4": lp.diff(4) / (2 * sig), "s0": rp / sp,
-                  "s1": rp.shift(1) / sp})
+F = pd.DataFrame(
+    {"m1": r1 / sig, "m4": lp.diff(4) / (2 * sig), "s0": rp / sp, "s1": rp.shift(1) / sp}
+)
 COLS = ["m1", "m4", "s0", "s1"]
 
 
@@ -55,15 +57,16 @@ def ct_centre(o, h):
     cols = list(COLS)
     y = ((lp.shift(-h) - lp) / (sig * np.sqrt(h))).rename("y")
     d = pd.concat([y, F[cols]], axis=1).loc["2008-06":].dropna()
-    tr = d.loc[:o - pd.Timedelta(weeks=h)]
+    tr = d.loc[: o - pd.Timedelta(weeks=h)]
     x_o = F.loc[o, cols]
     if x_o.isna().any():
         return 0.0
     while cols:
         X = tr[cols].to_numpy()
         mu = X.mean(0)
-        b = np.linalg.lstsq(np.column_stack([np.ones(len(X)), X - mu]), tr.y.to_numpy(),
-                            rcond=None)[0][1:]
+        b = np.linalg.lstsq(
+            np.column_stack([np.ones(len(X)), X - mu]), tr.y.to_numpy(), rcond=None
+        )[0][1:]
         if (b > 0).all():
             z = float((x_o[cols].to_numpy() - mu) @ b)
             return float(np.clip(0.5 * z, -0.5, 0.5)) * sig.loc[o] * np.sqrt(h)
@@ -76,8 +79,10 @@ def main():
     f = f[f.scored & (f.series_id == "soybean_oil")]
     rows = []
     for h in HS:
-        g = {m: f[(f.model == m) & (f.horizon == h)].set_index("origin").sort_index()
-             for m in ("m0_random_walk", "m1_chronos2", "c2_palm_diesel")}
+        g = {
+            m: f[(f.model == m) & (f.horizon == h)].set_index("origin").sort_index()
+            for m in ("m0_random_walk", "m1_chronos2", "c2_palm_diesel")
+        }
         idx = g["m0_random_walk"].index
         y = g["m0_random_walk"].y_true.to_numpy()
         Q = {m: np.maximum.accumulate(g[m].reindex(idx)[QC].to_numpy(), axis=1) for m in g}
@@ -87,14 +92,24 @@ def main():
         Q["avg_c2_ct"] = (Q["c2_palm_diesel"] + Q["ct_rwv"]) / 2
         for m, q in Q.items():
             p = pit(q, LEVELS, y)
-            rows.append(pd.DataFrame({"model": m, "origin": idx, "horizon": h,
-                                      "crps": crps_from_quantiles(q, LEVELS, y),
-                                      "cov90": (p >= .05) & (p <= .95)}))
+            rows.append(
+                pd.DataFrame(
+                    {
+                        "model": m,
+                        "origin": idx,
+                        "horizon": h,
+                        "crps": crps_from_quantiles(q, LEVELS, y),
+                        "cov90": (p >= 0.05) & (p <= 0.95),
+                    }
+                )
+            )
     S = pd.concat(rows)
     pd.set_option("display.width", 220)
     verdict = None
-    for lab, (a, b) in {"2021-2026 (replication period)": ("2021-01-01", "2026-12-31"),
-                        "2018-2020": ("2017-12-01", "2020-12-31")}.items():
+    for lab, (a, b) in {
+        "2021-2026 (replication period)": ("2021-01-01", "2026-12-31"),
+        "2018-2020": ("2017-12-01", "2020-12-31"),
+    }.items():
         res, gains = {}, {}
         for m in ["recipe", "avg_c2_ct", "ct_rwv", "rwv", "c2_palm_diesel", "m1_chronos2"]:
             cells = []
@@ -107,14 +122,14 @@ def main():
                 cells.append(f"{100 * d.mean():+.1f} [{100 * lo:+.1f},{100 * hi:+.1f}]")
                 gains[(m, h)] = (d.mean(), lo)
             res[m] = cells
-        print(f"\n=== soybean oil, {lab}: CRPS gain over M0 (%) [95% CI], n per h = "
-              f"{len(bb)}")
+        print(f"\n=== soybean oil, {lab}: CRPS gain over M0 (%) [95% CI], n per h = {len(bb)}")
         print(pd.DataFrame(res, index=[f"h{h}" for h in HS]).T.to_string())
         if verdict is None:
             pos = all(gains[("recipe", h)][0] > 0 for h in (1, 2, 4))
             strong = pos and any(gains[("recipe", h)][1] > 0 for h in (1, 2, 4))
-            verdict = "strong replication" if strong else ("replicates" if pos else
-                                                           "does not replicate")
+            verdict = (
+                "strong replication" if strong else ("replicates" if pos else "does not replicate")
+            )
     print("\nREADING (fixed in advance):", verdict)
     cov = S[S.origin >= "2021-01-01"].groupby(["model", "horizon"]).cov90.mean().unstack()
     print("\n2021-2026 90% coverage:\n", cov.round(2).to_string())

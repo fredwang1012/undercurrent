@@ -13,6 +13,7 @@ Candidates:
   its past 3 years), M0 otherwise.
 Selection: highest mean validation CRPS gain over M0 over all five horizons. Test read once.
 """
+
 import sys
 import warnings
 
@@ -22,6 +23,7 @@ import pandas as pd
 sys.path.insert(0, "explore/src")
 warnings.filterwarnings("ignore")
 import palm_models as pm  # noqa: E402
+
 from undercurrent.backtest.evaluate import block_bootstrap_ci  # noqa: E402
 from undercurrent.backtest.metrics import crps_from_quantiles, pit  # noqa: E402
 from undercurrent.data.weekly import load_weekly  # noqa: E402
@@ -59,17 +61,22 @@ def main():
     for o, h, y in m0[["origin", "horizon", "y_true"]].itertuples(index=False):
         qv = pm.rwv_q(o, h)
         c = pm.centre(o, h, COLS[h])
-        rows += [("rwv", o, h, y, *qv), ("reg_drv", o, h, y, *(qv + c)),
-                 ("reg_drv_half", o, h, y, *(qv + 0.5 * c))]
-    allf = pd.concat([allf, pd.DataFrame(rows, columns=["model", "origin", "horizon",
-                                                        "y_true"] + QC)], ignore_index=True)
+        rows += [
+            ("rwv", o, h, y, *qv),
+            ("reg_drv", o, h, y, *(qv + c)),
+            ("reg_drv_half", o, h, y, *(qv + 0.5 * c)),
+        ]
+    allf = pd.concat(
+        [allf, pd.DataFrame(rows, columns=["model", "origin", "horizon", "y_true"] + QC)],
+        ignore_index=True,
+    )
     allf["period"] = np.where(allf.origin <= pm.VAL_END, "validation", "test")
 
     def score(df):
         df[QC] = np.maximum.accumulate(df[QC].to_numpy(), axis=1)
         df["crps"] = crps_from_quantiles(df[QC].to_numpy(), LEVELS, df.y_true.to_numpy())
         p = pit(df[QC].to_numpy(), LEVELS, df.y_true.to_numpy())
-        df["cov90"] = (p >= .05) & (p <= .95)
+        df["cov90"] = (p >= 0.05) & (p <= 0.95)
         return df
 
     allf = score(allf)
@@ -80,8 +87,10 @@ def main():
         out = {}
         for m in models:
             c = g[g.model == m].set_index(["origin", "horizon"]).crps.reindex(b.index)
-            out[m] = [100 * (b.xs(h, level=1) - c.xs(h, level=1)).sum() / b.xs(h, level=1).sum()
-                      for h in pm.HS]
+            out[m] = [
+                100 * (b.xs(h, level=1) - c.xs(h, level=1)).sum() / b.xs(h, level=1).sum()
+                for h in pm.HS
+            ]
         t = pd.DataFrame(out, index=pm.HS).T
         t["mean"] = t.mean(1)
         return t.sort_values("mean", ascending=False)
@@ -115,8 +124,16 @@ def main():
         X["model"] = f"switch_{m}"
         allf = pd.concat([allf, X.reset_index()], ignore_index=True)
     allf = score(allf)
-    cands = [best_c2, "c2_soy", "reg_drv", "reg_drv_half", f"avg_{best_c2}_reg_drv_half",
-             f"avg_{best_c2}_rwv", f"switch_{best_c2}", f"switch_avg_{best_c2}_reg_drv_half"]
+    cands = [
+        best_c2,
+        "c2_soy",
+        "reg_drv",
+        "reg_drv_half",
+        f"avg_{best_c2}_reg_drv_half",
+        f"avg_{best_c2}_rwv",
+        f"switch_{best_c2}",
+        f"switch_avg_{best_c2}_reg_drv_half",
+    ]
     cands = list(dict.fromkeys(cands))
     v2 = vgain(allf, cands)
     print("\n=== validation, final candidates")
@@ -137,12 +154,14 @@ def main():
             cells.append(f"{100 * d.mean():+.1f} [{100 * lo:+.1f},{100 * hi:+.1f}]")
         rows.append(("* " if m == chosen else "  ") + m)
         rows[-1] = (rows[-1], *cells)
-    print(pd.DataFrame(rows, columns=["model"] + [f"h{h}" for h in pm.HS]).drop_duplicates()
-          .to_string(index=False))
+    print(
+        pd.DataFrame(rows, columns=["model"] + [f"h{h}" for h in pm.HS])
+        .drop_duplicates()
+        .to_string(index=False)
+    )
     cov = allf[allf.period == "test"].groupby(["model", "horizon"]).cov90.mean().unstack()
     print("\ntest 90% coverage:")
-    print(cov.loc[[c for c in cands if c in cov.index] + ["m0_random_walk"]].round(2)
-          .to_string())
+    print(cov.loc[[c for c in cands if c in cov.index] + ["m0_random_walk"]].round(2).to_string())
     allf.drop(columns=QC).to_parquet(RESULTS_DIR / "palm_models" / "drivers_scores.parquet")
 
 

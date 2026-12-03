@@ -18,6 +18,7 @@ Readings (test 2021-2026, h = 1, 2, 4, rule as before: some 95% interval above z
   R1 tx2 vs M1 Chronos-2 (both univariate)
   R2 clean version with tx2_soy in place of c2_soy vs the clean version
 """
+
 import os
 
 os.environ["TORCHDYNAMO_DISABLE"] = "1"
@@ -68,22 +69,30 @@ def main():
     ref = pd.read_parquet(RESULTS_DIR / "palm_ref1" / "forecasts.parquet")
     ref = ref[(ref.series_id == "palm_oil_usd") & (ref.model == "m0_random_walk")]
     origins = sorted(ref.origin.unique())
-    model = load_model("NX-AI/TiRex-2", device="cuda",
-                       hf_kwargs={"revision": "352636173653592b6dceb3fbeee9224ca97952a9"})
+    model = load_model(
+        "NX-AI/TiRex-2",
+        device="cuda",
+        hf_kwargs={"revision": "352636173653592b6dceb3fbeee9224ca97952a9"},
+    )
     rows = []
     for name in ("tx2", "tx2_soy"):
         series, last = [], []
         for o in origins:
             p = palm.loc[:o]
             if name == "tx2":
-                ts = TimeseriesType(target=torch.tensor(p.to_numpy(), dtype=torch.float32)[None],
-                                    past_covariates=None, future_covariates=None)
+                ts = TimeseriesType(
+                    target=torch.tensor(p.to_numpy(), dtype=torch.float32)[None],
+                    past_covariates=None,
+                    future_covariates=None,
+                )
             else:
                 p = p.loc[s0:]
                 c = soy.loc[s0:o].ffill().to_numpy()
-                ts = TimeseriesType(target=torch.tensor(p.to_numpy(), dtype=torch.float32)[None],
-                                    past_covariates=torch.tensor(c, dtype=torch.float32)[None],
-                                    future_covariates=None)
+                ts = TimeseriesType(
+                    target=torch.tensor(p.to_numpy(), dtype=torch.float32)[None],
+                    past_covariates=torch.tensor(c, dtype=torch.float32)[None],
+                    future_covariates=None,
+                )
             series.append(ts)
             last.append(np.log(p.iloc[-1]))
         fc = model.forecast(series, prediction_length=13, output_type="numpy", batch_size=64)
@@ -95,8 +104,7 @@ def main():
             for o, qq, dd in zip(origins, q, dec, strict=True):
                 rows.append((name, o, h, *qq, *dd))
         print(name, "done", flush=True)
-    t = pd.DataFrame(rows, columns=["model", "origin", "horizon"] + QC +
-                     [f"d{x:g}" for x in DEC])
+    t = pd.DataFrame(rows, columns=["model", "origin", "horizon"] + QC + [f"d{x:g}" for x in DEC])
     OUT.mkdir(parents=True, exist_ok=True)
     t.to_parquet(OUT / "forecasts.parquet", index=False)
     print("rows", len(t))
