@@ -77,7 +77,7 @@ The full account, with figures: [`reports/2026-11-26_process_report.md`](../repo
 
 ## 5. How to run it
 
-Python 3.10 or later. From the repository root:
+Python 3.11 is what the results were produced with (3.10 or later should work). From the repository root:
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt && pip install -e .

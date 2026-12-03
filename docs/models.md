@@ -90,9 +90,9 @@ The pool is the mixture of the agents' CDFs, exact for piecewise-linear quantile
 
 Quantile forecasts are treated as distributions with a quantile function linear between the 99 levels and continued with the outermost slope down to level 0 and up to level 1 (`models/quantiles.py`). Sampling, moments and mixtures all use that one convention.
 
-## Not yet done
+## Notes and open items
 
-- **Real-data results.** The first scored run of `poc_bps.yaml` (2026-10-28) is in `reports/poc_bps_evaluation.md`; `poc_bps_palm.yaml` has not been run yet.
-- **Two evaluation implementations.** `backtest/evaluate.py` here and `backtest/comparison.py` on the `yifei` branch share the bootstrap interface (`block_bootstrap_ci`); merge them into one when both reach main.
+- **Real-data results.** The first scored run of `poc_bps.yaml` (2026-10-28) is in `reports/poc_bps_evaluation.md`; `poc_bps_palm.yaml` was not run: the shortlist configs, which cover both oils, replaced it.
+- **One evaluation implementation.** `backtest/evaluate.py` is the only one on main. The exploration scripts in `explore/` import its bootstrap (`block_bootstrap_ci`) or carry their own scoring; see `explore/README.md`.
 - **Horizons: decided.** H3L asked on Nov 6 for 1, 2, 4, 8 and 13 weeks, and the shortlist configs run all five; 4 weeks stays the primary horizon (the 2026-10-28 Task 1 settings in `docs/decisions.md`). `poc_bps.yaml` (Task 1, 2026-10-28) ran 1, 4, 8 and 13 and is kept as it was run.
 - **Design-doc check.** The priors and sampler settings above are defaults, not values taken from the partner's design document (Sections 3–4). Check them against it, and change them only before scored results are inspected.

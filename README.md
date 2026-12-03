@@ -135,7 +135,8 @@ Build the data first: each series has `python -m undercurrent.data.<id>.fetch_<i
 configs/            run configs and series.yaml
 data/               raw/ and clean/, gitignored
 docs/               pipeline, models, drivers, decisions, how to run
-explore/            exploration runs, not deliverables
+explore/            exploration runs, and the scripts for the final palm oil model
+notebooks/          the Task 1 notebook (outputs stripped)
 reports/            results
 src/undercurrent/   data/, models/, backtest/, analysis/
 tests/              pytest, run in CI
