@@ -52,7 +52,7 @@ The full account, with figures: [`reports/2026-11-26_process_report.md`](../repo
 | Done | Path A against Path B, on both oils | [`reports/2026-11-13_meeting_summary.md`](../reports/2026-11-13_meeting_summary.md) |
 | Done | Our own palm oil model and the report on it | [`reports/2026-11-26_process_report.md`](../reports/2026-11-26_process_report.md) |
 | Done | Tests, run on every change, including a test that no forecast uses future data | `tests/`, `.github/workflows/ci.yml` |
-| Partly done | The final model's code runs as scripts in `explore/`. It is not yet part of the main package and its runner. | [`explore/README.md`](../explore/README.md) |
+| Partly done | The final model's code runs as scripts in `explore/`. It is not yet part of the main package and its runner. Includes Yahoo Finance futures, exploration only. | [`explore/README.md`](../explore/README.md) |
 | Partly done | The futures step uses Yahoo Finance data. It needs a licensed source before it can count. | process report, Section 7 |
 | Partly done | Soybean oil: only the volatility range helps (1 to 2% at 4 weeks). The rest of our model was built for palm oil. | process report |
 | Not done | Task 2 of the original plan: more commodities, and calm against shock periods. We went back to the palm oil data instead. | |
@@ -111,7 +111,7 @@ A full backtest runs overnight on a laptop CPU. It saves its progress and can be
 1. **Get palm oil futures from a licensed source** (for example Bursa Malaysia FCPO) and rerun the futures step. This is the largest gain we saw.
 2. **Confirm the model on new data**, after October 2026, without changing it.
 3. **Widen the 4-week ranges** with a simple calibration step.
-4. **Move the final model from `explore/` into the main package**, so it runs through the main backtest runner and its tests.
+4. **Move the final model from `explore/` into the main package**, so it runs through the main backtest runner and its tests. Includes Yahoo Finance futures, exploration only.
 5. **Try the same recipe on other commodities.** The volatility range should carry over; the soybean oil timing signal is specific to palm oil.
 
 ## 8. Open questions for H3L
