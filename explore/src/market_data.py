@@ -1,4 +1,6 @@
-"""Daily closes of related markets (Yahoo Finance) for the unrestricted forecast run.
+"""Requires a licensed data source; do not run as is.
+
+Daily closes of related markets (Yahoo Finance) for the unrestricted forecast run.
 
 Protocol: README, "Unrestricted forecast: any data, any model". Same source and release rule
 as ``futures_data.py`` (a close is public at the end of its trading day); internal exploration

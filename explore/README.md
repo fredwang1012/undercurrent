@@ -1,6 +1,6 @@
 # explore/
 
-**Requires a licensed data source; do not run as is.**
+**Do not run the download scripts as they are.** `src/futures_data.py` and `src/market_data.py` download from Yahoo Finance, and `src/fetch_mpob_stocks.py` scrapes MPOB stocks and production. They need a licensed data source first. Every result here that uses their data is exploration only.
 
 Sandbox for exploratory models and runs. **Nothing outside this folder is changed**: code here imports the main `undercurrent` package read-only, and any main-package code that needs changes is copied into `explore/src/` first. Deleting `explore/` returns the project to exactly its previous state.
 
@@ -625,7 +625,7 @@ Reading:
 
 The code behind `reports/2026-11-26_process_report.md` and its figures. Target: palm oil (USD), the h-week log return, weekly Friday origins from 2016 (main's `palm_ref1` grid, 104 warm-up origins, scored from 2017-12-29), validation = origins to 2020-12-31, test = from 2021-01-01. Every model is refitted at each origin on the data released by then. Scores: CRPS on 99 quantiles, gain over the random walk with a 95% moving-block bootstrap (block max(13, 2h)). Each script's docstring states its design and, where one was fixed before the run, its reading.
 
-**Data rules.** `fetch_mpob_stocks.py` scrapes MPOB monthly stocks and production into `explore/data/` (gitignored): MPOB's terms for academic use are not confirmed, so the data is not shared and is not used by the final model; `palm_frontier.py` reads it for the fundamentals screen. `palm_futures.py` and `report_figs.py` read the Yahoo Finance palm oil futures (`CPO=F`) written by `futures_data.py`: exploration only, as for every futures result in this file. `palm_levels.py` plots price levels and is for local use only.
+**Data rules.** `fetch_mpob_stocks.py` scrapes MPOB monthly stocks and production into `explore/data/` (gitignored): MPOB's terms for academic use are not confirmed, so the data is not shared and is not used by the final model; `palm_frontier.py` reads it for the fundamentals screen. It loads the file when it is imported, so every script that imports it, including `palm_stats.py` and `palm_recipe_garch.py`, needs the file to exist even where the model does not use it. `palm_futures.py` and `report_figs.py` read the Yahoo Finance palm oil futures (`CPO=F`) written by `futures_data.py`: exploration only, as for every futures result in this file. `palm_levels.py` plots price levels and is for local use only.
 
 Run from the repository root with main's data built:
 
@@ -669,4 +669,4 @@ python explore/src/report_figs.py reports/figures/process_report explore/data/cl
 
 Extra packages for step 5, installed only into `explore/.packages`: `pip install --no-deps --target explore/.packages tirex-2==0.5.0 narwhals==2.29.0 lightgbm==4.7.0 scipy==1.18.1`.
 
-Final model (process report, Section 7): daily GARCH(1,1) spread plus the constrained-regression centre with palm momentum, soybean oil and three palm futures features; CRPS gain over the random walk +5.6 / +5.6 / +3.9% at 1 / 2 / 4 weeks over 2018-2026, every interval above zero; the random walk at 8 and 13 weeks. The final configuration was chosen after the test period had been seen (from three futures variants); the futures effect itself passed a reading fixed in advance and a placebo with the futures shifted by 104 weeks.
+The process report's final model (Section 7), exploration only because its futures are from Yahoo Finance: daily GARCH(1,1) spread plus the constrained-regression centre with palm momentum, soybean oil and three palm futures features; CRPS gain over the random walk +5.6 / +5.6 / +3.9% at 1 / 2 / 4 weeks over 2018-2026, every interval above zero; the random walk at 8 and 13 weeks. The final configuration was chosen after the test period had been seen (from three futures variants); the futures effect itself passed a reading fixed in advance and a placebo with the futures shifted by 104 weeks. The model in the handoff document is the public-data version, the same without the futures features: +2.7 / +3.3 / +2.4% over 2018-2026.
