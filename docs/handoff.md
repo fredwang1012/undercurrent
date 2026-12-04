@@ -92,7 +92,7 @@ OMP_NUM_THREADS=4 python -m undercurrent.backtest.run --config configs/shortlist
 python -m undercurrent.backtest.evaluate --run shortlist_bps --period test
 ```
 
-3. **Run our own palm oil model.** The run order is in [`explore/README.md`](../explore/README.md), under "Palm oil study for the process report". The three scripts that matter are `palm_stats.py` (GARCH random walk), `palm_recipe_garch.py` (constrained regression) and `report_figs.py` (the results table and figures).
+3. **Run our own palm oil model.** The run order is in [`explore/README.md`](../explore/README.md), under "Palm oil study for the process report". The two scripts that matter are `palm_stats.py` (GARCH random walk) and `palm_recipe_garch.py` (constrained regression).
 4. **Run the tests:** `python -m pytest`.
 
 A full backtest runs overnight on a laptop CPU. It saves its progress and can be resumed: [`docs/run_backtests.md`](run_backtests.md).

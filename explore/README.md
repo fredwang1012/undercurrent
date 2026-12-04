@@ -1,5 +1,7 @@
 # explore/
 
+**Requires a licensed data source; do not run as is.**
+
 Sandbox for exploratory models and runs. **Nothing outside this folder is changed**: code here imports the main `undercurrent` package read-only, and any main-package code that needs changes is copied into `explore/src/` first. Deleting `explore/` returns the project to exactly its previous state.
 
 **What runs on main.** All the code named below is in `src/`, with its configs and tests. The scripts of the 2026-11-11 and 2026-11-12 runs import the current `undercurrent` package and run as they are. The October runner, `src/experiment.py`, imports the package layout from before the October restructuring and does not run on the current main; its configs are kept as the record of those runs. The tests in `tests/` run on main and pass.

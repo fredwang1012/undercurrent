@@ -1,4 +1,6 @@
-"""MPOB monthly palm oil closing stocks (report 11, 'TOTAL PALM OIL') and crude palm oil
+"""Requires a licensed data source; do not run as is.
+
+MPOB monthly palm oil closing stocks (report 11, 'TOTAL PALM OIL') and crude palm oil
 production (report 44, 'MALAYSIA' total), 2004 onward. Exploration only (MPOB terms: academic
 use not yet confirmed; do not share). Release date: the same conservative rule as palm oil
 exports (15th of the next month, or the next weekday), from palm_oil_exports.release.
