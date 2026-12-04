@@ -15,7 +15,8 @@ weekly backtests on palm oil (USD) as of November 2026.*
 - **What worked:** a small, constrained regression that uses (1) good volatility modelling and
   (2) information the cash price has not absorbed yet (soybean oil and palm oil futures that
   trade a day later). Final model: about **5.6% better than the random walk at 1 to 2 weeks
-  and 3.9% at 4 weeks** (CRPS, 2018 to 2026, every interval above zero). Nothing beats the
+  and 3.9% at 4 weeks** (CRPS, 2018 to 2026, every interval above zero). Includes Yahoo
+  Finance futures, exploration only. Nothing beats the
   random walk at 8 to 13 weeks.
 - **What did not work:** seasonality, monthly averaging, more drivers, fundamentals (stocks,
   El Nino), a time-series foundation model on its own (Chronos-2, TiRex-2), gradient boosting,
@@ -248,6 +249,8 @@ lesson for an ML audience.
 
 ![CRPS gain over the random walk, 2018-2026](figures/process_report/fig7_model_ladder.png)
 
+*Includes Yahoo Finance futures, exploration only.*
+
 CRPS gain over the random walk (%), 1 / 2 / 4 weeks; **bold** = 95% interval above zero.
 
 | Model | 2018-2026 | Test 2021-2026 | Validation 2018-2020 |
@@ -275,6 +278,8 @@ How to read it:
 
 ![Cumulative gain over the random walk](figures/process_report/fig8_cumulative_gain.png)
 
+*Includes Yahoo Finance futures, exploration only.*
+
 - Chronos-2 (orange) wins in trending years (2019 to 2020, 2024 to 2026) and gives it all back in
   the 2021 to 2023 shocks, when trends reversed. It behaves like a trend follower. This explains
   why it looked strong on validation and weak on test.
@@ -284,6 +289,8 @@ How to read it:
 ### 7.3 What a forecast looks like
 
 ![1-week fan chart](figures/process_report/fig9_fan_chart_1w.png)
+
+*Includes Yahoo Finance futures, exploration only.*
 
 - The median (blue line) leans a little in the right direction; the real value is the band. It
   widens when the market is nervous and narrows when it is calm, while the random walk's band

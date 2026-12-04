@@ -1,4 +1,6 @@
-"""Daily front-month futures settlements (Yahoo Finance) into the data contract.
+"""Requires a licensed data source; do not run as is.
+
+Daily front-month futures settlements (Yahoo Finance) into the data contract.
 
 Same-day drivers: a futures close is public at the end of its trading day, so
 ``release_date = observation_date``, the same rule as the USDA Iowa soybean oil
