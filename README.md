@@ -48,17 +48,17 @@ Each number is how much lower the forecast error (CRPS) is than the random walk'
 | Constrained regression + palm futures (exploration only) | **+4.7 / +5.4 / +4.7** | **+5.6 / +5.6 / +3.9** |
 
 - These results use one forecast every week. The Nov 13 tables used one every 4 weeks and 7 drivers; they are in [`reports/2026-11-13_meeting_summary.md`](reports/2026-11-13_meeting_summary.md).
-- **The code for the last three rows is in [`explore/`](explore/README.md#palm-oil-study-for-the-process-report-2026-11-23-to-2026-11-26):** `palm_stats.py` (GARCH random walk), `palm_recipe_garch.py` (constrained regression), `palm_futures.py` (the futures step, with its placebo), and `report_figs.py`, which computes this table and the figures. The run order is in that section.
+- **The code for the last three rows is in [`explore/src/`](explore/README.md#palm-oil-study-for-the-process-report-2026-11-23-to-2026-11-26):** `palm_stats.py` (GARCH random walk), `palm_recipe_garch.py` (constrained regression), `palm_futures.py` (the futures step, with its placebo), and `report_figs.py`, which computes this table and the figures. The run order is in that section. Two limits: `palm_futures.py` and `report_figs.py` read the Yahoo Finance futures, and `palm_stats.py` and `palm_recipe_garch.py` load the MPOB stocks file when they start, although the soybean oil model does not use it. Neither file is shared.
 - The last two rows' setup was chosen after seeing the 2021–2026 results, so it should be confirmed on new data.
 - These models were built for palm oil. On soybean oil, a random walk with a volatility-following range gains 1 to 2% at 4 weeks, and nothing else beat the random walk.
 
 ## Figures
 
-**Every main model against the random walk, 2018–2026.** Bars are the average gain; lines are 95% intervals.
+**Every main model against the random walk, 2018–2026.** Bars are the average gain; lines are 95% intervals. The last group, "Constrained regression + futures (final)", includes Yahoo Finance futures, exploration only.
 
 ![Gain over the random walk by model](reports/figures/process_report/fig7_model_ladder.png)
 
-**When the gains happen.** A line going up means the model is beating the random walk in that period. Chronos-2 wins in trending years and gives it back in the 2021–2023 shocks.
+**When the gains happen.** A line going up means the model is beating the random walk in that period. Chronos-2 wins in trending years and gives it back in the 2021–2023 shocks. The blue line includes Yahoo Finance futures, exploration only.
 
 ![Cumulative gain over the random walk](reports/figures/process_report/fig8_cumulative_gain.png)
 
@@ -90,7 +90,7 @@ The full log, with each rule as written: [`docs/decisions.md`](docs/decisions.md
 1. Get palm oil futures from a licensed source (for example Bursa Malaysia FCPO) and rerun the last step.
 2. Confirm the model on data after October 2026.
 3. Widen the 4-week ranges: the 90% range held the real outcome 85% of the time.
-4. Move the final model from `explore/` into the main package, so it runs through the main backtest runner.
+4. Move our palm oil model from `explore/src/` into the main package, so it runs through the main backtest runner.
 
 ## Milestones
 
