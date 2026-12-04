@@ -57,7 +57,6 @@ The full account, with figures: [`reports/2026-11-26_process_report.md`](../repo
 | Partly done | Soybean oil: only the volatility range helps (1 to 2% at 4 weeks). The rest of our model was built for palm oil. | process report |
 | Not done | Task 2 of the original plan: more commodities, and calm against shock periods. We went back to the palm oil data instead. | |
 | Not done | Events (COVID, conflicts, export bans) as model inputs. We tried event and regime switching and found no reliable gain. | process report |
-| Not done | Argentina's price series. | |
 
 ## 4. Where everything is
 
@@ -99,12 +98,11 @@ A full backtest runs overnight on a laptop CPU. It saves its progress and can be
 
 ## 6. Known issues
 
-- **The final setup was chosen after seeing the test results.** The 2021–2026 period was looked at many times during the project. The gains should be confirmed on data after October 2026 before anyone relies on them.
-- **The 4-week ranges are slightly too narrow.** The 90% range held the real outcome 85% of the time.
-- **The sample is small.** About 300 weekly forecasts in the test period, and they overlap, so differences of a point or two cannot be told apart from chance.
-- **The gains are small.** A 3% lower forecast error is real but modest. We have not measured what it is worth in purchasing terms.
+- **The gains should be confirmed on new data.** We settled the final setup after seeing the 2021–2026 results, so check it on data after October 2026.
+- **The gains are modest.** About 3%, measured on about 300 overlapping weekly forecasts, so a difference of a point or two can be chance.
+- **The 4-week ranges are slightly narrow.** The 90% range held the real outcome 85% of the time.
 - **Chronos-2 gives slightly different numbers on a CPU and a GPU.** Start and finish a run on the same machine.
-- **Some October exploration scripts no longer run** on the current code. They are kept as a record and are marked in `explore/README.md`.
+- **Some October exploration scripts no longer run.** They are kept as a record and marked in `explore/README.md`.
 
 ## 7. Recommended next steps
 
@@ -118,7 +116,6 @@ A full backtest runs overnight on a laptop CPU. It saves its progress and can be
 
 1. Can H3L get palm oil futures through a data provider?
 2. Are MPOB, CARD (Iowa State) and USDA's Grain Transportation Report acceptable sources for H3L's own use? We used them as public data for a course project.
-3. Does H3L want the repository transferred to a Unilever GitHub organisation, or is the current public repository enough?
 
 ## 9. Contacts
 
